@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useTheme } from "@/app/theme-provider";
 import { THEMES } from "@/lib/themes";
 
@@ -20,10 +19,16 @@ export function NavLogo({ size = 36, eager = false }: { size?: number; eager?: b
   //
   // The cheap-looking fix is CSS — `var(--logo)` is already per-theme and the
   // pre-hydration script settles `data-theme` before first paint, which is why
-  // app/loading-wrapper.tsx:72 uses it. Not here: that hands the file to the
-  // browser raw, and these are 80-142KB PNGs drawn at 36px. The splash is
-  // behind a full-screen cover on pages the student has already signed in to;
-  // this sits in the nav of `/` and `/try`, where the traffic we pay for lands.
+  // app/loading-wrapper.tsx:72 uses it. Not here: a background has no alt
+  // text, and this is the one place the nav says the product's name to a
+  // screen reader.
+  //
+  // A plain <img> of the 224 px WebP (lib/themes.ts `logo224`, 6-9 KB, the
+  // same file the splash draws), not next/image. This was the only next/image
+  // in the app, and it put the image component (about 5 kB over the wire) in
+  // the first scripts of every route, to ask /_next/image to shrink an
+  // 80-142 KB PNG for a box of 26 to 56 px. 224 px covers the largest of
+  // those on a 4x screen, and comes straight from the CDN.
   const { theme, ready } = useTheme();
 
   if (!ready) {
@@ -31,14 +36,16 @@ export function NavLogo({ size = 36, eager = false }: { size?: number; eager?: b
   }
 
   return (
-    <Image
-      src={`/${THEMES[theme].logo}`}
+    // eslint-disable-next-line @next/next/no-img-element -- a 6-9 KB WebP already at the size it is drawn; next/image cost every route about 5 kB of script to resize it
+    <img
+      src={`/${THEMES[theme].logo224}`}
       alt="Stydra"
       width={size}
       height={size}
       // Above the fold on the pages the adverts buy, and it only mounts after
       // `ready` — lazy loading added a second wait on top of that one.
-      loading={eager ? "eager" : undefined}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
       className="shrink-0 rounded-md"
     />
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { supabase } from "@/lib/supabase";
+import { loadSupabase } from "@/lib/supabase-lazy";
 import { S } from "@/lib/theme-tokens";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { billingFor, checkoutUrl, firstPaymentUsd, type Billing, type CheckoutMeta, type PaidPlan } from "@/lib/checkout";
@@ -216,8 +216,16 @@ export function CheckoutLink({
       // getSession() reads local storage. getUser() is a network round-trip
       // that can transiently answer null, which here would mean bouncing a
       // signed-in student to the sign-in page mid-purchase.
-      const { data } = await supabase.auth.getSession();
-      const user = data.session?.user;
+      //
+      // The client is asked for on the press rather than imported at the top
+      // of the file, because /upgrade draws this button for a signed-out
+      // reader and the import put the auth SDK in front of that page's first
+      // paint. Wherever the client is already loaded (every signed-in screen)
+      // this resolves at once. Where the file cannot be fetched, the press
+      // goes where it goes when no session is found: the sign-in page, which
+      // sends a signed-in student straight back here.
+      const supabase = await loadSupabase().catch(() => null);
+      const user = supabase ? (await supabase.auth.getSession()).data.session?.user : undefined;
       if (user) {
         // The plan-refresh listener spots a purchase by the href of the anchor
         // that was clicked (lib/use-plan-refresh.ts), and there is no anchor on

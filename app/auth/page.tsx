@@ -40,7 +40,6 @@ import { track } from "@/lib/pixel-boot";
 import { BrowserHint } from "@/components/BrowserHint";
 import { authWarmTargets, warmRoutes } from "@/lib/route-warm";
 import { HINT_CLEAR_ATTR, hintPrepaintScript } from "@/lib/webview-prepaint";
-import { readStashedPack } from "@/lib/pending-pack";
 import { SITE_NAME } from "@/lib/public-pages";
 import { FP_GLOBAL, fpLang, fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 import { withReadersLanguage } from "@/lib/i18n/account-language";
@@ -344,11 +343,20 @@ function AuthForm() {
    */
   const [stashedCards, setStashedCards] = useState<number | null>(null);
   useEffect(() => {
-    const stash = readStashedPack();
-    if (stash) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads localStorage once on mount, the same way components/PendingPackBanner.tsx does; there is no other place a client may ask
-      setStashedCards(stash.flashcards.length);
-    }
+    // Fetched, not imported at the top of the file: the reader of the stash
+    // brings the pack-shape validator and the LaTeX cleaner with it (about
+    // 9 kB over the wire), and this page wants one number from it, after the
+    // form is already on the screen. A fetch that fails leaves the strip
+    // absent, which is what "no stash" already draws.
+    let cancelled = false;
+    void import("@/lib/pending-pack")
+      .then(({ readStashedPack }) => {
+        if (cancelled) return;
+        const stash = readStashedPack();
+        if (stash) setStashedCards(stash.flashcards.length);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
   }, []);
   const holdsStash = stashedCards !== null;
   const [email, setEmail] = useState("");

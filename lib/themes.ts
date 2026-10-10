@@ -1,10 +1,12 @@
 /**
  * Master theme definitions. Each key maps to a data-theme attribute value.
  *
- * `logo` is the display mark (512x512, used through next/image and as the
- * splash background). `icon` is the favicon and nothing else — a separate,
- * much smaller file because the browser fetches it on every page load and
- * paints it at 16-32px.
+ * `logo` is the display mark as it was drawn (512x512, 80-142 KB) and
+ * `logo224` is the same mark at 224 px as WebP (6-12 KB): the file the nav
+ * and the splash actually fetch, enough for the largest box either draws it
+ * in (56 px) on a 4x screen. `icon` is the favicon and nothing else — a
+ * separate, much smaller file because the browser fetches it on every page
+ * load and paints it at 16-32px.
  *
  * The runtime copy of these colours is in app/globals.css, as the CSS custom
  * properties everything actually renders with; tests/theme-contrast.test.ts
@@ -37,6 +39,7 @@ export const THEMES = {
     name: "Forest",
     emoji: "🌿",
     logo: "logo.png",
+    logo224: "logo-224.webp",
     icon: "icon-forest.png",
     bg: "#0A1510",
     surface: "#111D16",
@@ -51,6 +54,7 @@ export const THEMES = {
     name: "Ocean",
     emoji: "🌊",
     logo: "logo1.png",
+    logo224: "logo1-224.webp",
     icon: "icon-ocean.png",
     bg: "#08111F",
     surface: "#0D1A2E",
@@ -65,6 +69,7 @@ export const THEMES = {
     name: "Dusk",
     emoji: "🌆",
     logo: "logo2.png",
+    logo224: "logo2-224.webp",
     icon: "icon-dusk.png",
     bg: "#0C0917",
     surface: "#13102A",
@@ -79,6 +84,7 @@ export const THEMES = {
     name: "Ember",
     emoji: "🔥",
     logo: "logo3.png",
+    logo224: "logo3-224.webp",
     icon: "icon-ember.png",
     bg: "#130900",
     surface: "#1E1005",
@@ -93,6 +99,7 @@ export const THEMES = {
     name: "Arctic",
     emoji: "🧊",
     logo: "logo4.png",
+    logo224: "logo4-224.webp",
     icon: "icon-arctic.png",
     bg: "#03111A",
     surface: "#071C27",

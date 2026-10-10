@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { supabase } from "@/lib/supabase";
+import { loadSupabase } from "@/lib/supabase-lazy";
 import { sharedGetUser } from "@/lib/shared-user";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -166,6 +166,27 @@ export default function UpgradePage() {
   useEffect(() => {
     let alive = true;
     void (async () => {
+      // The client is fetched here, after the prices are on the screen, not
+      // imported at the top of the file: this is the page an advert, a share
+      // and a mail land a stranger on, and the import put the whole auth SDK
+      // (about 60 kB over the wire) in front of its first paint, for a
+      // session most of them do not have. See lib/supabase-lazy.
+      //
+      // The fetch is a network request and can fail like one. A reader whose
+      // client never arrived is one whose session nobody read, which is the
+      // outage sentence below and not the signed-out one: no buy button for
+      // somebody who may be subscribed, and a Try again (which, with a chunk
+      // lost, reloads; components/LoadFailed).
+      let supabase: Awaited<ReturnType<typeof loadSupabase>>;
+      try {
+        supabase = await loadSupabase();
+      } catch (e) {
+        if (!alive) return;
+        console.error("[upgrade] couldn't load the Supabase client:", e);
+        setPlanFailed(true);
+        return;
+      }
+      if (!alive) return;
       const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       // Signed out is a reader, not an error. This route left PROTECTED_ROUTES
