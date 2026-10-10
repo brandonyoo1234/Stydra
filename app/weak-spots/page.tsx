@@ -16,7 +16,7 @@ import { SessionNavLink } from "@/components/SessionNavLink";
 import { ReviewSession, useSessionWarnings, type SessionCard } from "@/components/ReviewSession";
 import { retired } from "@/lib/review-session";
 import { weakSpotsTitle } from "@/lib/weak-spots-title";
-import { hasRatedCard, weakSpotsEmpty } from "@/lib/weak-spots-empty";
+import { hasRatedCard, weakSpotsDoor, weakSpotsEmpty } from "@/lib/weak-spots-empty";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
@@ -52,6 +52,10 @@ export default function WeakSpotsPage() {
   // student who cleared the list from one who never had one. See
   // lib/weak-spots-empty.ts.
   const [rated, setRated] = useState(false);
+  // How many packs the account holds, owned or joined; `null` until they have
+  // been read. Zero is what turns the empty list's bright button from Daily
+  // Review to making a pack. See `weakSpotsDoor`.
+  const [packCount, setPackCount] = useState<number | null>(null);
   // Pack -> exam date, for the clamp in `gradeCard`. Its own state and not
   // part of `loadFailed`: see `readExamDates`.
   const [examDates, setExamDates] = useState<ReadonlyMap<number, string>>(new Map());
@@ -155,6 +159,7 @@ export default function WeakSpotsPage() {
 
       setQueue(weak);
       setRated(hasRatedCard(packs, progress));
+      setPackCount(packs.length);
       setLoading(false);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
@@ -192,6 +197,11 @@ export default function WeakSpotsPage() {
   // load is neither student: `empty` below draws the could-not-load screen
   // for it and this panel is never shown.
   const cleared = weakSpotsEmpty({ failed: loadFailed, rated }) === "cleared";
+  // With no pack there is nothing for Daily Review to deal: it offers the
+  // dashboard, whose quick action leads back here. The bright button then
+  // goes to the one screen that makes a pack, under the words the quiz
+  // picker already uses for the same door.
+  const door = weakSpotsDoor({ failed: loadFailed, packs: packCount });
   const emptyState = (
     <div className="panel mt-12 p-6">
       <h1 className="font-semibold font-display text-2xl sm:text-3xl">{t("weakSpots.noWeakSpots")}</h1>
@@ -201,9 +211,14 @@ export default function WeakSpotsPage() {
           .map((part, i) => (part === "{hard}" ? <span key={i} style={{ color: "#F87171" }}>{t("weakSpots.hard")}</span> : <span key={i}>{part}</span>))}
       </p>
       <div className="mt-6 flex flex-col sm:flex-row gap-3">
-        <Link href="/review" className="btn-glow text-sm px-5 py-2.5"
-          >{t("weakSpots.goToReview")}</Link>
-        <Link href="/dashboard" className="btn-ghost text-sm px-5 py-2.5"
+        {door === "upload" ? (
+          <Link href="/upload" className="btn-glow min-h-11 text-sm px-5 py-2.5"
+            >{t("quiz.noPacksCta")}</Link>
+        ) : (
+          <Link href="/review" className="btn-glow min-h-11 text-sm px-5 py-2.5"
+            >{t("weakSpots.goToReview")}</Link>
+        )}
+        <Link href="/dashboard" className="btn-ghost min-h-11 text-sm px-5 py-2.5"
           >{t("weakSpots.backToDashboard")}</Link>
       </div>
     </div>

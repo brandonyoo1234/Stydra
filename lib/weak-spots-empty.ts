@@ -44,3 +44,26 @@ export function weakSpotsEmpty(load: { failed: boolean; rated: boolean }): WeakS
 export function hasRatedCard(packs: readonly QueuePack[], progress: readonly QueueProgress[]): boolean {
   return EASES.some((ease) => ratedCardsByPack(packs, progress, ease).size > 0);
 }
+
+/**
+ * Where the bright button on an empty list leads.
+ *
+ * It always led to Daily Review. For an account with no pack that is a second
+ * empty screen: /review has nothing to deal and offers the dashboard, and the
+ * dashboard's quick action leads back here. Three screens, each pointing at
+ * the next, and none of them at the one place a first pack is made.
+ *
+ * - `upload`: the pack read finished, without an error, and holds no pack,
+ *   owned or joined. There is nothing to review until one exists.
+ * - `review`: there is at least one pack, rated or not. Also the answer while
+ *   the packs have not been read (`packs` is `null`): no count is not a count
+ *   of zero, and the door stays the one it has always been.
+ * - `null`: a read failed or stopped partway. No rows is then no evidence of
+ *   no packs, and the page draws its could-not-load screen with neither door.
+ */
+export type WeakSpotsDoor = "upload" | "review";
+
+export function weakSpotsDoor(load: { failed: boolean; packs: number | null }): WeakSpotsDoor | null {
+  if (load.failed) return null;
+  return load.packs === 0 ? "upload" : "review";
+}
