@@ -13497,3 +13497,303 @@ New owner calls from w53:
      send; WebKit may let the smooth scroll to the reply win on reopen.
 5. **Split the harness's auth/v1/user count by method,** so "one read"
    on a hard /dashboard and /upload is a number and not a reading.
+
+## Session 64 — w54, twelve fixes on the Mac: a pack's owner can add a card by hand, a card turned over on /review is still turned over after a minute away and the day's new cards come from the pack with the nearest exam, the dashboard stays as it is on a same-day return over a failing connection, a Live Notes Try again clears the ratings of the half it writes over, a monthly sale named for a year is reported monthly and the crash screen is dark, Got it keeps spacing out to two and three weeks, the demo keeps no row for a visitor who has not agreed, a notes file saved in EUC-KR, Shift-JIS, GBK or windows-1252 is read as the text it is and a .hwp or HEIC is told what to do, a locked, empty or fake PDF is named instead of "try again", a recorded livestream's Share link is a YouTube link, the landing reel rests while it is out of view, and seven funnel events the live table refused are kept
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w54 script (`28ad190a`): a plan of 12 → 12 built
+and landed. The wave was lean again: implementers and reviewers ran no
+build and no full suite. Two reviews came back blocking and each has a
+fix commit, landed with its item: pack-add-card (a free owner who typed
+an eleventh card onto the ordinary 10-card pack was told it was "built at
+Pro size" and lost the capped offer) and upload-file-pick (the GBK
+decoder, which never fails, took a Korean file with hanja, a Japanese
+file with no kana and UTF-8 with one bad byte). Nothing was dropped and
+the first full gate was green with no integrator repair beyond the key
+count. tsc and the item's own test files ran after every pick, all 0
+fail.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **9241 pass
+/ 0 fail / 0 skipped** (Session 63: 9019; +222), run as `STYDRA_GATE=1 npm
+test` twice, once after the build against the harness's fake Supabase and
+once after the normal-env build, same totals · build **87/87** against
+the fake and 87/87 again with the normal `.env.local` after the harness
+was stopped (the last carries no harness URL; AGENTS.md untouched). Main
+was `c7ca008d` + the script commit; 14 cherry-picks, one conflict, on the
+handoff's key-count line only (two items each moved it). Seven dictionary
+keys were added in all ten locales (pack-add-card 1, upload-file-pick 4,
+pdf-locked 2): 1,678 → **1,685**, set in `HANDOFF-CONVERSION.md` by
+`1a8fb9f4`.
+- `pack-add-card` 87d65341 → 5d5bebf6, fix bcc2184d → 07b2f277 ·
+  `review-quiet-and-exam-first` 5ba4ae76 → 45e6c206 ·
+  `dashboard-quiet-return` d14bbf87 → 1611b2fc · `notes-half-progress`
+  17eebfc1 → 59fd8e0f · `yearly-name-and-error-scheme` 06e357ab →
+  1d94067d · `got-it-grows` 20611bf2 → 0d632dca · `try-refusal-consent`
+  7dd5f891 → 11672429 · `upload-file-pick` af3e2fcf → 66a8265c, fix
+  4cb8a231 → 25ead57c · `pdf-locked` 882492de → cf1b71bd ·
+  `youtube-live-links` c1f6a678 → d41d5b56 · `landing-reel-offscreen`
+  05635982 → c69c1026 · `events-fallback-and-locale` f51a6a64 → ac1fb4db
+  · briefs e1313982 (`.claude/million/waves/w54-briefs/`).
+
+**Deploy.** The integrator pushed `c7ca008d..e1313982` at 15:05:26 UTC on
+2026-10-10 (00:05 KST on 10-11); `stydra-27ockosss`
+(dpl_A4eFfqgrzpaY1QGNrPDr1dV6d2bS) Ready (Production) by 15:07:37. Seen
+only by curl at 15:07:51 UTC: `/api/health/ai` `{"ok":true}`; `/`, `/try`,
+`/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200; `/upgrade`
+has 149.99. Signed-out markers: among the 43 scripts and sheets `/`,
+/upload, /pack/1, /review, /dashboard, /notes, /try and /upgrade name,
+one carries "File > Save as PDF", one `euc-kr` and `shift_jis`, one
+"password-protected", six `pdfLocked`, one "Add a card" and `added:!0`,
+one `colorScheme:"dark"`, and two an IntersectionObserver `rootMargin`.
+youtube-live-links, notes-half-progress, got-it-grows, try-refusal-consent,
+the yearly name and the events fallback are server or signed-in code and
+have no signed-out marker. `npm run indexnow` ran once, at 15:08 UTC:
+"IndexNow 200: submitted 23 URLs for stydra.xyz". /api/generate and
+/api/try were never called on production; no browser on production; the
+reminder cron was not triggered, no mail or push sent, and no webhook was
+posted to production.
+
+**Every before/after read of w54 starts from about 15:08 UTC on 2026-10-10.**
+Evidence is under `scratchpad/w54/<item>/` and `scratchpad/w54/integrate/`
+(`h/walk1.out`–`walk4.out`, `proofs.mts`, `proofs2.mts`). Traffic is about
+33 visitors a week with no paying customer: nothing below claims a funnel
+effect, only what the screen or the route now does.
+
+### (a) What shipped
+
+"Before" is the implementer's measurement on main; "after" is the
+integrator's on the merged production build (`next start` on 3797, fake
+Supabase on 3798, kill switch, headless Chrome, /api answered in the
+page), en 390x844 unless said. 0 non-local requests left the harness and
+the kill switch blocked none. `/` and `/try` in en and si: `lang` right,
+0 hydration warnings, 0 console messages, no sideways scroll. A hard
+/dashboard and a hard /upload each made one `GET auth/v1/user`, now
+counted by method in the fake's log (Session 63 (d) 5).
+
+**pack-add-card.** Before: the editor on a 12-card pack had 26 textareas
+and no way to add a card. After: Add a card gives 28 textareas with focus
+on the new question; Save sends one PATCH of `["flashcards"]` with 13
+cards, the first 12 byte-identical and the thirteenth
+`{"question","answer","added":true}`, and the editor closes. With the
+fix, ten cards and one typed in still reads "stopped at 10 cards", also
+after a reload.
+
+**review-quiet-and-exam-first.** Before: Show answer, 31 s away, and the
+tap on "Got it" found no button (reads 1 / writes 0), with the card back
+face down on another question. After: Show answer, hidden with the clock
+40 s on, back, "Got it" 300 ms later: card_progress reads 1 / writes 1,
+0 spinner samples, on to "2 / 14". The exam-first deal (twenty new cards
+from the pack with the exam in 3 days) is the implementer's and the test
+file's; it was not walked here.
+
+**dashboard-quiet-return.** Before: each same-day return over a failing
+card_progress read removed the banner and added a new one, and a library
+that never arrived showed the skeleton each time. After: three failing
+returns, 1 packs + 1 card_progress read each, the same alert node on
+returns 2 and 3 (out 0 / in 0), skeleton 0; on a return that succeeds the
+banner is gone and "14 cards ready for review" is drawn, skeleton 0.
+
+**notes-half-progress.** Before (stub PostgREST): a whole pack written
+over a held half left the student's five ratings on the new cards, and a
+shorter second half linked row 326 whether or not it existed. After, in
+the merged suite only: PATCH packs then DELETE card_progress for that
+pack and that user; a shorter half reads the row first and inserts when
+it is gone. No browser.
+
+**yearly-name-and-error-scheme.** Before: a monthly variant named "Pro
+first year offer" or "New Year promo" was reported yearly. After, on the
+merged tree: `billingFromVariantId(1771486, {}, …)` answers monthly for
+both names and yearly for "Stydra Pro Yearly". app/global-error.tsx now
+sends `color-scheme:dark` on its own `<html>`; seen in the markup and in
+one production chunk, not in a browser.
+
+**got-it-grows.** Before: six Got its gave 1, 3, 7, 7, 7, 7 days, and 120
+days of them was 19 ratings. After: 1, 3, 7, 14, 21, 21, and **9**
+ratings (the brief said 8; the test pins 9). On the merged tree rung 3
+answers 14 days and rungs 4 and up 21.
+
+**try-refusal-consent.** Before: /api/try wrote a `demo_refused` row for
+an unanswered visitor in Germany, one who said no and one sending Global
+Privacy Control. After, in the merged suite only: 0 rows and one log line
+with the refusal code for each; a visitor who agreed still leaves one
+row; /api/try and /api/events agree over 84 combinations.
+
+**upload-file-pick.** Before: a CP949 file filled the notes box with 456
+characters, 312 of them U+FFFD; a .hwp got "Unsupported file"; a 25 KB
+PDF was labelled "0.0 MB". After: the integrator's own CP949 file gives
+67 characters, 0 U+FFFD, Korean; a .hwp gets "Hangul (.hwp) files can't
+be read here. In Hangul, choose File > Save as PDF and upload the PDF.";
+no sideways scroll at 390 or 320. The fix, on the integrator's fixtures
+in all four reader locales: CP949 with hanja reads Korean, kanji-only
+Shift-JIS Japanese, French UTF-8 with one bad byte the text with one
+U+FFFD, GBK Chinese, Big5 refused.
+
+**pdf-locked.** Before: a locked PDF, a zip named .pdf and a 0-byte file
+each reached the vision call and the meter. After, in the merged suite
+only: 400 `pdf_locked` / `pdf_invalid` / `pdf_invalid` with 0 provider
+calls and 0 api_usage requests; a blank-page scan still goes to vision.
+
+**youtube-live-links.** Before: `https://www.youtube.com/live/<id>?si=…`
+was answered `bad_youtube_url`. After, on the merged tree:
+`youtubeVideoId` gives the id for that link and null for `/@name/live`;
+the third provider is handed the id. No provider was called.
+
+**landing-reel-offscreen.** Before: at the footer of a 13,193 px page the
+hero panel took 213 and 254 DOM mutations in two 10 s windows. After: 232
+mutations in 9.5 s at the top, **0 and 0** mutations and 0 rAF in two
+10 s windows at the footer, 346 on scrolling back; no hydration or
+console message.
+
+**events-fallback-and-locale.** Before (stub): seven events
+(demo_sample, signup_submitted, share_created, share_saved, first_study,
+return_visit, checkout_intent) were refused by the table's check and left
+no row. After, in the merged suite only: each is kept as a `page_view`
+with `refusal_code` `ev_<name>`, and every event carries the reader's
+locale.
+
+### (b) Unverified
+
+- **notes-half-progress may do nothing in production.** Its DELETE on
+  card_progress is the only one made by the browser client; the repo
+  holds no RLS policy text for that table, and without an owner DELETE
+  policy PostgREST answers success with nothing removed. Read
+  `pg_policies` for card_progress.
+- **The events fallback has only met the stub.** It fires when
+  production's 23514 message names `funnel_events_event_check`. Look for
+  `[events] row dropped` in the Vercel logs.
+- notes-half-progress, try-refusal-consent, pdf-locked,
+  events-fallback-and-locale and the yearly name were proven by their
+  test files in the merged suite, with no browser. youtube-live-links and
+  got-it-grows by the suite and a call into the merged lib. No real
+  livestream was imported and no real locked PDF was picked on a phone.
+- The crash screen's dark scheme was not seen in a browser.
+- The upload walk at 320 was meant to be Korean and rendered English (the
+  fake profile's language is en); ko, ja and si at 320 are the
+  implementer's.
+- /upgrade's 149.99 is absent on this Mac (no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`, as in Session 63); production's curl
+  has it.
+- An owner-password-only PDF is said not to throw in pdf.js; nobody built
+  one.
+- Single runs, headless Chrome only; no Safari, no Firefox, no device.
+  Every "before" is the implementer's.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided). Item 6 (re-run the funnel_events
+alter block) now also ends the second round trip each of the seven
+renamed events costs.
+
+Carried owner calls from Sessions 46–63, unchanged, except that w54
+closes five of Session 63's: the untouched /review re-dealt after 30 s
+(review-quiet-and-exam-first; a first load that was partial still takes
+the loud Retry), the dashboard's morning callback on every same-day
+return (dashboard-quiet-return), the shorter second Live Notes half
+linking a row that is gone (notes-half-progress), and from its (d) the
+"first year offer" read as yearly and the crash screen's light scheme.
+Add a card, dropped by three planners, is in.
+
+New owner calls from w54:
+- **Got it now reaches 14 and then 21 days, and no row was migrated.**
+  Every card already at `review_count` ≥ 4 goes 21 days out (was 7) the
+  next time it is rated Got it on or after its due day, including cards
+  whose counts were inflated before the ladder-offset fix. An early Got
+  it at a high rung pulls a card in to 14 or 21 days where it pulled to 7.
+- **The yearly name rule understates rather than overstates.** "Yearly –
+  1 month free" and "Pro Yearly ($8.75/month)" read monthly ("2 months
+  free" reads yearly); "Pro Year Plan" and "Pro 2 years" read monthly;
+  "Pro first year" still reads yearly. Production has never set
+  `LS_VARIANT_PRO_YEARLY`, so the name is the only signal: set it, or
+  keep "month" out of the yearly variant's name. "Stydra Pro Yearly" is
+  unaffected.
+- **Page-view counts over-count from 15:08 UTC on 10-10** unless the
+  query adds `refusal_code is null or refusal_code not like 'ev\_%'`,
+  and **share_saved lands twice per save** (the old labelled page_view
+  and the new `ev_share_saved`): count one label. Rows lost before the
+  deploy are not backfilled.
+- **`demo_refused` now undercounts.** Refusals of unanswered EEA/UK
+  visitors, of those who said no and of GPC browsers exist only as a
+  `console.warn` line; "is the cap turning paid clicks away" needs the
+  Vercel logs too.
+- **Every PDF pdf.js calls invalid is refused before vision,** which
+  includes a truncated download and an HTML error page saved as .pdf. On
+  main these went to the vision call; whether it could read any was not
+  tested.
+- **Big5 and EUC-JP notes files are refused** with the unreadable-file
+  line. Traditional Chinese saved as GBK reads.
+- **A card added and left blank before a second, typed one is saved
+  blank,** and there is no delete. It stays out of study but shows in the
+  list and counts in the pack's total.
+- **Three new lib files sit outside their items' owned lists:**
+  `lib/reel-gate.ts`, `lib/pdf-refusal.ts` and `lib/request-consent.ts`.
+  The events route still has its private `requestConsent`, held to the
+  lib's by a word-for-word source test. The reel's `show` is the repo's
+  first `useEffectEvent`.
+- **At 320x568 the hero panel starts below the fold,** so the reel does
+  not draw until about 15 px of scroll.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w54 after a week** (Session 62's dates; w53
+   10-17 from 09:43 UTC 10-10; w54 10-17 from 15:08 UTC 10-10), read-only
+   SQL with hashed ids, with the page-view filter above. Read
+   `pg_policies` for card_progress and the logs for `[events] row
+   dropped` first.
+2. **Session 59 (d) 2 and 3 and the rest of its (d) 4 carried; Session 53
+   (d) 1–6 stand as carried there.** From Session 63 (d), w54 closed: (d)
+   3's Add a card, (d) 4's "first year offer" and global-error scheme,
+   and (d) 5 (the harness counts auth/v1/user by method). The rest of
+   Session 63 (d) 3–4 stands.
+3. **Dropped by the w54 planner:** a cap on due cards with overdue first;
+   a YouTube-link hint in the notes box; the notes character count with
+   emoji; `waitForOtherTab`'s two mutants and the carried-subject guard;
+   `useDeferredValue` on the dashboard search; memoising the tutor
+   transcript; signup attribution without consent; `signup_submitted`'s
+   user id (nothing to fix); three Terms/Privacy wording mismatches
+   (owner); stale "Last updated" dates on Privacy (Aug 25) and Terms
+   (Jul 28); a unique index on `funnel_events.event_id` (DDL, owner); the
+   exam-intent line on the pack page near :2731.
+4. **Left non-blocking by the w54 reviews:**
+   - pack-add-card: an editor opened on an empty pack shows "no study
+     guide" and a Create new pack link under Add a card, and a press
+     leaves with the edit unsaved; text typed during the save round trip
+     is taken off the screen; the trailing-blank rule above.
+   - review-quiet-and-exam-first: a quiet read whose exam-date request
+     alone fails deals a different twenty and drops the exam clamp (keep
+     the previous dates when the map comes back empty); `sameCards`
+     compares pack and index only, so cards edited elsewhere keep their
+     old text in an untouched tab.
+   - dashboard-quiet-return: on main since w53, a same-day return whose
+     pack read fails replaces a library on screen with the LoadFailed
+     panel (`setPacks(owned)` is unconditional); the banner's X over a
+     library that never arrived draws "Let's build your first pack"; the
+     achievements guard walker is slightly weaker.
+   - notes-half-progress: the catch branch of `clearRatings` is untested;
+     ratings in the offline outbox or a second tab can land on the new
+     cards after the clear; a shared member's rows on a replaced half are
+     not cleared.
+   - yearly-name-and-error-scheme: the monthly guard is pinned by one
+     assertion; a webhook-level "Pro monthly / year" case would pin it
+     end to end.
+   - got-it-grows: the gradeCard doc sentence "medium on a card two weeks
+     out brings it to a week" is true only for rung 2.
+   - try-refusal-consent: only the lifetime-cap refusal is driven end to
+     end; the no-consent `console.warn` is unsampled; other server-side
+     funnel_events writers (the photo demo route) were not audited for
+     the same gap.
+   - upload-file-pick: two surviving mutants (the cut-tail trim on the
+     UTF-8-with-BOM path; `MAX_BAD` 0.05 → 1); a 0-byte file is labelled
+     "<1 KB".
+   - pdf-locked: owner-password PDFs above; tests/vision-void.test.ts's
+     over-cap case was changed to suit.
+   - youtube-live-links: `/live/<idA>?…&v=<idB>` gives idA where main
+     gave idB (no real link has the shape, no row pins it); the path is
+     case-sensitive, as on main.
+   - landing-reel-offscreen: about 0.10–0.16 s of task time per idle 10 s
+     window remains with no script in it, source not isolated.
+   - events-fallback-and-locale: `lib/funnel.ts` imports `isLocale` at
+     runtime (/auth's first-chunk check passed in the gate); the
+     provider-in-step test is a source regex.
+5. **Import `requestConsent` from `lib/request-consent.ts` in the events
+   route,** so the two cannot drift and the source test can go.
