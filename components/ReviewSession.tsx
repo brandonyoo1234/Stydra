@@ -33,7 +33,7 @@ import { finishNextReview, offersCalendar, waitingOnPause, type ScheduledElsewhe
 import { isStreakMilestone } from "@/lib/finish-milestone";
 import { proseLinesOf } from "@/lib/model-prose";
 import { localDateKey } from "@/lib/dates";
-import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
+import { isShortcutBlocked, pressesAButton, ratingKey } from "@/lib/keyboard";
 import { START, armsBackGuard, flipCard, focusIsLost, followsInTab, leaveBy, onSecondLook, pressExit, rateCard, retired, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
 import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
@@ -114,6 +114,7 @@ export function ReviewSession({
   scheduledElsewhere,
   warnings,
   examDates,
+  onRated,
 }: {
   userId: string | null;
   cards: SessionCard[];
@@ -128,6 +129,12 @@ export function ReviewSession({
    * a failed read means, which here is an empty Map rather than a banner.
    */
   examDates?: ReadonlyMap<number, string>;
+  /**
+   * Called on the session's first rating, for a page that deals the queue
+   * again when it comes back to the front and must not deal over a session
+   * somebody has started (/review, lib/use-new-day.ts).
+   */
+  onRated?: () => void;
   /**
    * Required rather than optional: a session with nowhere to put a failed
    * write is a session that swallows it, and defaulting to state of its own
@@ -433,6 +440,7 @@ export function ReviewSession({
       // never from an effect: Chrome's Back skips an entry pushed by a page
       // nobody touched (lib/session-back-guard.ts).
       if (armsBackGuard(session)) backGuard.arm();
+      if (session.rated === 0) onRated?.();
 
       // The card moves now; the write follows it. Awaiting the write here is
       // what used to hold a rated card on screen for the length of a slow
@@ -528,7 +536,7 @@ export function ReviewSession({
         }
       }, refused);
     },
-    [userId, card, session, current, step, secondLook, total, raise, examDates, backGuard]
+    [userId, card, session, current, step, secondLook, total, raise, examDates, backGuard, onRated]
   );
 
   /**
@@ -576,10 +584,15 @@ export function ReviewSession({
       // this session, and Space is both "flip the card" and a character.
       if (isShortcutBlocked(e)) return;
       if (e.code === "Space") {
+        // Still not the page's to scroll, at any repeat.
         e.preventDefault();
-        setSession(flipCard);
+        // A key held down turns the card once, on the way down: at the
+        // keyboard's repeat rate the card landed on whichever face the last
+        // repeat left it.
+        if (!e.repeat) setSession(flipCard);
         return;
       }
+      if (e.repeat) return;
       // Physical keys, same as the pack screen: `e.key === "1"` asked an
       // AZERTY keyboard for Shift+& and a Russian one for a letter.
       const rating = flipped ? ratingKey(e) : null;
@@ -1058,6 +1071,12 @@ export function ReviewSession({
           the NEXT card's answer — two or three frames of the answer the student
           was about to be asked to recall. `step` rather than `current` because a
           second look deals an index twice. */}
+      {/* A held Enter or Space is one press. Show answer pressed from the
+          keyboard hands its focus to this card (the effect on `flipped`), so
+          the same key's repeats arrived here as clicks and turned the answer
+          face down and up again for as long as it was held. A repeat is
+          stopped before the browser makes a click of it; the first press and
+          the release are left alone. */}
       {/* "3 in a row" sits in the card's corner, over the card's own padding
           and beside its label, so it arriving and leaving moves nothing and it
           is never over the title, Exit or the bar above. It is the button's
@@ -1066,7 +1085,7 @@ export function ReviewSession({
           around the card for it: a wrapper is one more box that is on the
           page while the header above is still settling, and the browser
           counts it as moved where it never counted the card. */}
-      <button key={step} ref={firstCard} type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="study-fx-card-in relative w-full min-w-0 [perspective:1200px] text-left">
+      <button key={step} ref={firstCard} type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} onKeyDown={(e) => { if (e.repeat && pressesAButton(e.key)) e.preventDefault(); }} className="study-fx-card-in relative w-full min-w-0 [perspective:1200px] text-left">
         <div className={`transition-transform duration-base ease-out relative grid min-h-[min(18rem,40svh)] w-full min-w-0 grid-cols-[minmax(0,1fr)] rounded-xl sm:min-h-80 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
           <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [overflow-wrap:anywhere] [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>

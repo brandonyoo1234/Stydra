@@ -791,6 +791,12 @@ export default function Dashboard() {
   // LoadFailed panel, and clearing the error without the skeleton draws
   // "Let's build your first pack" over an intact library until the read
   // lands. That one is a Retry. See lib/use-new-day.ts.
+  //
+  // The hook calls this one callback for its second trigger too, the page
+  // back the same day after half a minute or more away, and every sentence
+  // above holds there: a queue cleared on another device left "14 cards ready
+  // for review" on this screen until a reload, the library is still the
+  // student's, and a banner from the read before is this read's to put back.
   useNewDay(() => {
     // `studyPacks`, the gate's own list, is declared further down.
     if (loadError === "loadFailed" && packs.length === 0 && sharedPacks.length === 0) {

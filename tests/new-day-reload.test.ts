@@ -11,6 +11,13 @@
  *
  * lib/use-new-day.ts is driven here with bare EventTargets and a fake clock;
  * the three screens are pinned to call it with their own re-read.
+ *
+ * And the same day, since w53. A queue of 14 cleared on a second device left
+ * the first one's dashboard and home on "14 cards ready for review" and
+ * /review on card 1 of 14: on main, a local build with the page hidden and
+ * blurred for 31 s and then shown and focused made 0 packs/card_progress
+ * reads on all three. The hook's second trigger is driven below the same way,
+ * with a fake millisecond clock and a connection that can be taken away.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -125,20 +132,275 @@ test("the hook keeps the latest callback in a ref and binds its listeners once p
   const body = src.slice(src.indexOf("export function useNewDay"));
   assert.match(body, /useRef\(onNewDay\)/);
   assert.match(body, /latest\.current = onNewDay/);
-  assert.match(body, /watchNewDay\(document, window, \(\) => localDateKey\(\), \(\) => latest\.current\(\)\)/);
+  assert.match(body, /watchNewDay\(document, window, \(\) => localDateKey\(\), \(\) => latest\.current\(\), \{/);
   assert.match(body, /\[\],?\s*\)/, "the binding effect should have no dependencies");
+});
+
+test("the hook hands the same-day trigger the real clock, the browser's word on the connection and the latest onReturn", () => {
+  const src = withoutComments(read(HOOK));
+  const body = src.slice(src.indexOf("export function useNewDay"));
+  // The dashboard passes one callback and is re-read by it on both triggers.
+  assert.match(body, /^export function useNewDay\(onNewDay: \(\) => void, onReturn: \(\) => void = onNewDay\): void \{/);
+  assert.match(body, /useRef\(onReturn\)/);
+  assert.match(body, /latestReturn\.current = onReturn;/);
+  assert.match(body, /now: \(\) => Date\.now\(\),/);
+  assert.match(body, /online: \(\) => navigator\.onLine !== false,/);
+  assert.match(body, /onReturn: \(\) => latestReturn\.current\(\),/);
+});
+
+// The same day. `rig` above with a millisecond clock, a connection, and the
+// two ways a page goes away kept apart from the two ways it comes back.
+function away(startDay = "2026-10-10") {
+  const r = rig(startDay);
+  let ms = 1_000_000;
+  let online = true;
+  let returns = 0;
+  return {
+    doc: r.doc, win: r.win, today: r.today, onNewDay: r.onNewDay, setDay: r.setDay,
+    get calls() { return r.calls; },
+    get returns() { return returns; },
+    sameDay: { now: () => ms, online: () => online, onReturn: () => { returns++; } },
+    wait: (seconds: number) => { ms += seconds * 1000; },
+    setOnline: (on: boolean) => { online = on; },
+    hide() { r.doc.visibilityState = "hidden"; r.doc.dispatchEvent(new Event("visibilitychange")); },
+    unhide() { r.doc.visibilityState = "visible"; r.doc.dispatchEvent(new Event("visibilitychange")); },
+    blur() { r.win.dispatchEvent(new Event("blur")); },
+    focus() { r.win.dispatchEvent(new Event("focus")); },
+  };
+}
+
+test("AWAY_MS is half a minute", async () => {
+  const { AWAY_MS } = await hook();
+  assert.equal(AWAY_MS, 30_000);
+});
+
+test("hidden, then visible 31 s later the same day: onReturn once, onNewDay never", async () => {
+  const { watchNewDay } = await hook();
+  const r = away();
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+  r.hide();
+  r.wait(31);
+  r.unhide();
+  assert.equal(r.returns, 1);
+  assert.equal(r.calls, 0);
+  // The focus and pageshow that arrive with the same resume read nothing more.
+  r.focus();
+  r.win.dispatchEvent(new Event("pageshow"));
+  assert.equal(r.returns, 1);
+  stop();
+});
+
+test("hidden, then visible 5 s later: nothing, and the 5 s are not carried into the next glance", async () => {
+  const { watchNewDay } = await hook();
+  const r = away();
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+  for (let i = 0; i < 10; i++) {
+    r.hide();
+    r.wait(5);
+    r.unhide();
+    r.wait(60);
+  }
+  assert.equal(r.returns, 0);
+  assert.equal(r.calls, 0);
+  stop();
+});
+
+test("the threshold is the half minute itself: 29.999 s is a glance, 30 s is away", async () => {
+  const { watchNewDay } = await hook();
+  const r = away();
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+  r.hide(); r.wait(29.999); r.unhide();
+  assert.equal(r.returns, 0);
+  r.hide(); r.wait(30); r.unhide();
+  assert.equal(r.returns, 1);
+  stop();
+});
+
+test("a window left for another one and focused again: blur is the leaving, focus the return", async () => {
+  const { watchNewDay } = await hook();
+  const r = away();
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+  r.blur();
+  r.wait(45);
+  r.focus();
+  assert.equal(r.returns, 1);
+  stop();
+});
+
+test("blurred and then hidden is one leaving, timed from the first", async () => {
+  const { watchNewDay } = await hook();
+  const r = away();
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+  r.blur();
+  r.wait(20);
+  r.hide();
+  r.wait(15);
+  r.unhide();
+  r.focus();
+  assert.equal(r.returns, 1);
+  stop();
+});
+
+test("a page that never went away is not back: focus and pageshow on their own do nothing", async () => {
+  const { watchNewDay } = await hook();
+  const r = away();
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+  r.wait(600);
+  r.focus();
+  r.win.dispatchEvent(new Event("pageshow"));
+  r.unhide();
+  assert.equal(r.returns, 0);
+  stop();
+});
+
+for (const [name, fire] of [
+  ["visibilitychange", (r: ReturnType<typeof away>) => r.unhide()],
+  ["focus", (r: ReturnType<typeof away>) => r.focus()],
+] as const) {
+  test(`a date change answered by ${name} calls onNewDay once and onReturn never`, async () => {
+    const { watchNewDay } = await hook();
+    const r = away("2026-10-10");
+    const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+    r.hide();
+    r.blur();
+    r.wait(8 * 3600);
+    r.setDay("2026-10-11");
+    fire(r);
+    // Every other event of that resume, in any order.
+    r.unhide();
+    r.focus();
+    r.win.dispatchEvent(new Event("pageshow"));
+    assert.equal(r.calls, 1);
+    assert.equal(r.returns, 0);
+    // And the new day's own afternoon away is a same-day return again.
+    r.hide(); r.wait(31); r.unhide();
+    assert.equal(r.calls, 1);
+    assert.equal(r.returns, 1);
+    stop();
+  });
+}
+
+test("offline, a same-day return reads nothing; the next return online does", async () => {
+  const { watchNewDay } = await hook();
+  const r = away();
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+  r.setOnline(false);
+  r.hide(); r.wait(31); r.unhide();
+  r.focus();
+  assert.equal(r.returns, 0);
+  // Back on the network, the window focused: the leaving was kept.
+  r.setOnline(true);
+  r.focus();
+  assert.equal(r.returns, 1);
+  r.focus();
+  assert.equal(r.returns, 1);
+  stop();
+});
+
+test("offline does not hold back a new day's re-read, which was never gated on it", async () => {
+  const { watchNewDay } = await hook();
+  const r = away("2026-10-10");
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+  r.setOnline(false);
+  r.hide(); r.wait(8 * 3600); r.setDay("2026-10-11"); r.unhide();
+  assert.equal(r.calls, 1);
+  assert.equal(r.returns, 0);
+  stop();
+});
+
+test("unmounting unbinds the leaving and the return too", async () => {
+  const { watchNewDay } = await hook();
+  const r = away();
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay, r.sameDay);
+  r.hide();
+  stop();
+  r.wait(31);
+  r.unhide();
+  r.focus();
+  assert.equal(r.returns, 0);
+});
+
+test("every listener bound is unbound: four on, the same four off", async () => {
+  // A leaked listener on a dead binding calls nothing a test can see, so the
+  // binding itself is counted.
+  const { watchNewDay } = await hook();
+  class Counted extends EventTarget {
+    on: string[] = [];
+    off: string[] = [];
+    addEventListener(...args: Parameters<EventTarget["addEventListener"]>) { this.on.push(args[0]); super.addEventListener(...args); }
+    removeEventListener(...args: Parameters<EventTarget["removeEventListener"]>) { this.off.push(args[0]); super.removeEventListener(...args); }
+  }
+  const doc = Object.assign(new Counted(), { visibilityState: "visible" });
+  const win = new Counted();
+  const r = away();
+  watchNewDay(doc, win, r.today, r.onNewDay, r.sameDay)();
+  assert.deepEqual(doc.on, ["visibilitychange"]);
+  assert.deepEqual(win.on.sort(), ["blur", "focus", "pageshow"]);
+  assert.deepEqual(doc.off, doc.on);
+  assert.deepEqual(win.off.sort(), win.on);
+});
+
+test("without the second trigger's argument only the day is watched, as before", async () => {
+  const { watchNewDay } = await hook();
+  const r = away();
+  const stop = watchNewDay(r.doc, r.win, r.today, r.onNewDay);
+  r.hide(); r.blur(); r.wait(31); r.unhide(); r.focus();
+  assert.equal(r.returns, 0);
+  assert.equal(r.calls, 0);
+  stop();
 });
 
 // The three screens, each calling the hook with its own re-read.
 const SCREENS: { file: string; call: RegExp; why: string }[] = [
-  { file: "app/signed-in-home.tsx", call: /useNewDay\(retry\);/, why: "Retry, which keeps the screen up while it reads" },
-  { file: "app/review/page.tsx", call: /useNewDay\(retry\);/, why: "Retry, which deals today's queue" },
+  {
+    file: "app/signed-in-home.tsx",
+    call: /useNewDay\(retry, retry\);/,
+    why: "Retry, which keeps the screen up while it reads, and the same on a same-day return",
+  },
+  {
+    file: "app/review/page.tsx",
+    call: /useNewDay\(retry, \(\) => \{\s*if \(!touched\.current\) retry\(\);\s*\}\);/,
+    why: "Retry, which deals today's queue, and on a same-day return only an untouched session",
+  },
   {
     file: "app/dashboard/page.tsx",
     call: /useNewDay\(\(\) => \{/,
     why: "its own callback: last night's error cleared, then a reload-key bump",
   },
 ];
+
+test("the dashboard's one callback is both triggers': the hook's onReturn defaults to onNewDay", () => {
+  // tests/library-not-yet-read and tests/library-total-counted let exactly one
+  // quiet `setReloadKey` stand on the dashboard, the one inside this callback,
+  // so the same-day return is the same callback and not a second handler.
+  dashboardNewDay();
+  assert.match(withoutComments(read(HOOK)), /onReturn: \(\) => void = onNewDay/);
+});
+
+test("/review knows an untouched session from the session itself, and forgets at each deal", () => {
+  const page = withoutComments(read("app/review/page.tsx"));
+  assert.match(page, /const touched = useRef\(false\);/);
+  // Raised by the session's first rating, through a function that does not
+  // change between renders (the session's key listener is bound on it).
+  assert.match(page, /const onRated = useCallback\(\(\) => \{ touched\.current = true; \}, \[\]\);/);
+  assert.match(page, /<ReviewSession[\s\S]*?onRated=\{onRated\}[\s\S]*?\/>/);
+  // Put down as each deal starts, in the effect that runs once per reloadKey
+  // and outside the `load` that tests/review-load.test.ts lifts: Keep going,
+  // Retry and a re-deal all start untouched.
+  assert.match(page, /\n    touched\.current = false;\s*load\(\)\.catch\(/);
+  const load = page.slice(page.indexOf("async function load()"), page.indexOf("touched.current = false;"));
+  assert.ok(load.length > 0 && !load.includes("touched"), "load itself should not name the ref");
+  assert.match(page.slice(page.indexOf("touched.current = false;")), /^[\s\S]{0,400}?\}, \[reloadKey\]\);/);
+  assert.equal(page.match(/touched\.current = /g)?.length, 2, "nothing else should raise or lower it");
+
+  const session = withoutComments(read("components/ReviewSession.tsx"));
+  assert.match(session, /onRated\?: \(\) => void;/);
+  // In the rating handler, past the double-tap guard, on the first rating only.
+  assert.match(
+    session,
+    /if \(!next \|\| ratedAt\.current === step\) return;\s*ratedAt\.current = step;[\s\S]{0,400}?if \(session\.rated === 0\) onRated\?\.\(\);[\s\S]{0,600}?setSession\(next\);/,
+  );
+});
 
 // The dashboard's morning callback, body only, split at its first statement:
 // `failed` is the branch for a night whose pack read failed, `quiet` the rest.
@@ -206,9 +468,9 @@ for (const { file, call, why } of SCREENS) {
 
 test("/review calls the hook above the spinner's early return, as a hook must be", () => {
   const src = read("app/review/page.tsx");
-  const at = src.indexOf("useNewDay(retry);");
+  const at = src.indexOf("useNewDay(retry, () => {");
   const spinner = src.indexOf("  if (loading) {\n    return (");
-  assert.ok(at > 0 && spinner > 0 && at < spinner, "useNewDay(retry) should come before `if (loading) return`");
+  assert.ok(at > 0 && spinner > 0 && at < spinner, "useNewDay(retry, ...) should come before `if (loading) return`");
   // And Retry, which it is handed, is the one that puts the spinner back.
   const retry = src.slice(src.indexOf("const retry = () => {"), at);
   assert.match(retry, /setLoading\(true\);\s*setReloadKey\(\(k\) => k \+ 1\);/);

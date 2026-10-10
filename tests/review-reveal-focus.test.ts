@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { focusIsLost } from "../lib/review-session";
+import { isShortcutBlocked, pressesAButton, ratingKey } from "../lib/keyboard";
 import { withoutComments } from "./strip-comments";
 
 // Show answer pressed from the keyboard, in Daily Review and weak spots.
@@ -88,6 +89,86 @@ test("the card it focuses is the one that carries the answer: the ref, the expan
   assert.match(SOURCE, /<div aria-hidden=\{!flipped\}[^>]*>[\s\S]{0,400}?t\("review\.answer"\)/);
   // The reason focus is lost at all: the pressed button is in the face-down branch.
   assert.match(SOURCE, /\{flipped \? \([\s\S]*?\) : \(\s*<button onClick=\{\(\) => setSession\(flipCard\)\}[^>]*>\s*\{t\("review\.showAnswer"\)\}\s*<\/button>\s*\)\}/);
+});
+
+// A key held down. The answer turned up on the first keydown and the card,
+// which had just been given the focus, was then pressed by every repeat the
+// keyboard sent: after a second of Enter the card lay on whichever face the
+// last repeat left it. On main, at 1280x720, Enter held from Show answer
+// through 33 repeats ended with aria-expanded "false" and no ratings drawn,
+// and through 32 with "true". The window's handler and the card's own are
+// read out of the component and run here with the real lib/keyboard.
+
+const ON_KEY = /function onKey\(e: KeyboardEvent\) \{([\s\S]*?)\n    \}\n    window\.addEventListener\("keydown", onKey\);/;
+
+type Key = { code: string; key: string; repeat: boolean; target: unknown; ctrlKey: boolean; metaKey: boolean; altKey: boolean; isComposing: boolean; prevented: number; preventDefault(): void };
+function key(code: string, k: string, repeat: boolean): Key {
+  return {
+    code, key: k, repeat, target: null, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, prevented: 0,
+    preventDefault() { this.prevented++; },
+  };
+}
+
+/** Runs the window's handler once and returns what it did. */
+function press(e: Key, flipped: boolean) {
+  const found = SOURCE.match(ON_KEY);
+  assert.ok(found, "ReviewSession binds one onKey to the window's keydown");
+  const flips: unknown[] = [];
+  const rated: unknown[] = [];
+  const flipCard = Symbol("flipCard");
+  const run = new Function("e", "isShortcutBlocked", "ratingKey", "setSession", "flipCard", "flipped", "rate", found[1]);
+  run(e, isShortcutBlocked, ratingKey, (f: unknown) => { flips.push(f); }, flipCard, flipped, (r: unknown) => { rated.push(r); });
+  return { flips: flips.length, turned: flips.every((f) => f === flipCard), rated, prevented: e.prevented };
+}
+
+test("Space pressed on the page turns the card, once, and the page does not scroll", () => {
+  const down = press(key("Space", " ", false), false);
+  assert.equal(down.flips, 1);
+  assert.equal(down.turned, true);
+  assert.equal(down.prevented, 1);
+});
+
+test("Space held down does not turn it back: a repeat flips nothing, and still is not the page's to scroll", () => {
+  for (const flipped of [false, true]) {
+    const held = press(key("Space", " ", true), flipped);
+    assert.equal(held.flips, 0);
+    assert.equal(held.prevented, 1);
+  }
+});
+
+test("a rating key held down rates one card, not the run of them", () => {
+  assert.equal(press(key("Digit1", "1", false), true).rated.length, 1);
+  assert.equal(press(key("Digit1", "1", true), true).rated.length, 0);
+  assert.equal(press(key("Digit3", "3", true), true).rated.length, 0);
+  // And, as before, nothing is rated face down.
+  assert.equal(press(key("Digit1", "1", false), false).rated.length, 0);
+});
+
+const CARD_KEYDOWN = /<button key=\{step\} ref=\{firstCard\} type="button" onClick=\{\(\) => setSession\(flipCard\)\} aria-expanded=\{flipped\} onKeyDown=\{\(e\) => \{([^\n]*?)\}\} className=/;
+
+/** Runs the card button's own keydown handler once. */
+function onCard(k: string, repeat: boolean): number {
+  const found = SOURCE.match(CARD_KEYDOWN);
+  assert.ok(found, "the card button has its own onKeyDown, after aria-expanded");
+  const e = key(k === "Enter" ? "Enter" : "Space", k, repeat);
+  new Function("e", "pressesAButton", found[1])(e, pressesAButton);
+  return e.prevented;
+}
+
+test("the card is not pressed by a held key: a repeated Enter or Space on it is prevented", () => {
+  // Enter clicks a button on every keydown, repeats included, and the window's
+  // handler leaves a focused button's Enter and Space to the button.
+  assert.equal(onCard("Enter", true), 1);
+  assert.equal(onCard(" ", true), 1);
+  assert.equal(onCard("Spacebar", true), 1);
+});
+
+test("a press on the card is still a press: the first keydown is the browser's, and so is every other key", () => {
+  assert.equal(onCard("Enter", false), 0);
+  assert.equal(onCard(" ", false), 0);
+  // Tab held to leave the card, an arrow held to scroll.
+  assert.equal(onCard("Tab", true), 0);
+  assert.equal(onCard("ArrowDown", true), 0);
 });
 
 test("the next card's focus after a rating is still its own effect, on step", () => {

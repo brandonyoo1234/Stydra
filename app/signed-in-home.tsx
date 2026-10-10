@@ -608,9 +608,11 @@ export default function SignedInHome({
   };
   // A tab or installed app left open overnight comes back to the front on
   // last night's reads: "Nothing is due" and yesterday's date over a morning's
-  // queue. The same re-read as Retry, so the screen holds while it runs. See
-  // lib/use-new-day.ts.
-  useNewDay(retry);
+  // queue. The same re-read as Retry, so the screen holds while it runs. And
+  // the same again when the page comes back the same day after half a minute
+  // or more away: a queue cleared on the phone left "14 cards ready for
+  // review" here until a reload. See lib/use-new-day.ts.
+  useNewDay(retry, retry);
 
   // Derived stats
   //

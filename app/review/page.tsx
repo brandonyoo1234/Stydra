@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import Link from "next/link";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { S } from "@/lib/theme-tokens";
 import { localDateKey } from "@/lib/dates";
 import { NavLogo } from "@/components/NavLogo";
@@ -106,6 +106,13 @@ export default function ReviewPage() {
   // Their ratings may still be on the way when the next queue is read; see
   // `withRatedHere`.
   const ratedHere = useRef<SessionCard[]>([]);
+  // Whether a card has been rated since the queue on screen was dealt. Put
+  // down as every deal starts and raised by the session's first rating; it is what a
+  // same-day return asks before it deals again. See `useNewDay` below.
+  const touched = useRef(false);
+  // One function for the life of the page: the session's rating handler
+  // depends on it, and its key listener is bound on that handler.
+  const onRated = useCallback(() => { touched.current = true; }, []);
   /**
    * A pack to offer when the queue is empty, or null when there isn't one.
    *
@@ -286,6 +293,11 @@ export default function ReviewPage() {
       ));
       setLoading(false);
     }
+    // Each run of this effect is one deal, and the spinner is up from the
+    // press that started it until the queue arrives, so no session is mounted
+    // to be rated in between. Put down here and not inside `load`, which
+    // tests/review-load.test.ts lifts out and runs with the names it knows.
+    touched.current = false;
     // Nothing used to be waiting on the far end of this promise, so a throw
     // anywhere inside left the screen on its spinner with no message and
     // nothing to press. See tests/loader-crash.test.ts.
@@ -310,7 +322,16 @@ export default function ReviewPage() {
   // morning's due cards. Today's queue is dealt instead; every rating was saved
   // as it was made, so a re-deal loses nothing. Above the spinner's return, as
   // a hook has to be. See lib/use-new-day.ts.
-  useNewDay(retry);
+  //
+  // The same day is the hook's second trigger, and here it is narrower: the
+  // page back after half a minute or more away deals again only while no card
+  // of this queue has been rated. A queue cleared on the phone left this tab
+  // asking card 1 of 14, and rating those again overwrote the spacing earned
+  // minutes before; a session with a rating in it is the student's place and
+  // is never dealt over, and neither is its summary.
+  useNewDay(retry, () => {
+    if (!touched.current) retry();
+  });
 
   if (loading) {
     return (
@@ -486,6 +507,7 @@ export default function ReviewPage() {
           scheduledElsewhere={loadFailed ? undefined : elsewhere}
           warnings={warnings}
           examDates={examDates}
+          onRated={onRated}
         />
       </main>
     </div>
