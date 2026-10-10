@@ -1784,6 +1784,9 @@ const en = {
     stepByStep: "Step by step breakdown",
     studyWithTutor: "Study with Tutor",
     tutorNeedsBrowser: "Needs Safari or Chrome",
+    // w52 pack-tutor-and-exam-plan: the pill on the pack's tutor button where the
+    // browser has no speech recognition. The button opens the typed tutor.
+    tutorTyped: "Type your questions",
     tutorFreeReplies: { one: "{count} free reply a month", other: "{count} free replies a month" },
     share: "Share",
     flashcards: "Flashcards",

@@ -1488,6 +1488,9 @@ const ko: Dictionary = {
     stepByStep: "단계별 정리",
     studyWithTutor: "튜터와 공부하기",
     tutorNeedsBrowser: "Safari나 Chrome 필요",
+    // w52 pack-tutor-and-exam-plan: the pill on the pack's tutor button where the
+    // browser has no speech recognition. The button opens the typed tutor.
+    tutorTyped: "글로 질문하기",
     tutorFreeReplies: { other: "월 {count}회 무료" },
     share: "공유",
     flashcards: "플래시카드",

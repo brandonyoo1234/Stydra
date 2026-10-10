@@ -1362,6 +1362,9 @@ const ja: Dictionary = {
     stepByStep: "ステップごとの解説",
     studyWithTutor: "チューターと学ぶ",
     tutorNeedsBrowser: "Safari か Chrome が必要",
+    // w52 pack-tutor-and-exam-plan: the pill on the pack's tutor button where the
+    // browser has no speech recognition. The button opens the typed tutor.
+    tutorTyped: "入力して質問",
     tutorFreeReplies: { other: "月{count}回まで無料" },
     share: "共有",
     flashcards: "フラッシュカード",

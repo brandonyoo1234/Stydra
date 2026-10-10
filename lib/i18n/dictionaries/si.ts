@@ -1402,6 +1402,9 @@ const si: Dictionary = {
     stepByStep: "පියවරෙන් පියවර විග්‍රහය",
     studyWithTutor: "ගුරුවරයා සමඟ අධ්‍යයනය",
     tutorNeedsBrowser: "Safari හෝ Chrome අවශ්‍යයි",
+    // w52 pack-tutor-and-exam-plan: the pill on the pack's tutor button where the
+    // browser has no speech recognition. The button opens the typed tutor.
+    tutorTyped: "ඔබේ ප්‍රශ්න ටයිප් කරන්න",
     tutorFreeReplies: { one: "මසකට පිළිතුරු {count}ක් නොමිලේ", other: "මසකට පිළිතුරු {count}ක් නොමිලේ" },
     share: "බෙදාගන්න",
     flashcards: "ෆ්ලෑෂ්කාඩ්",

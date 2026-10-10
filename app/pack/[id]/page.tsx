@@ -56,6 +56,8 @@ import { dealOver, deckMilestone, deckProgress, deckTally, exitDecision, headerP
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
+import { scrollBehavior } from "@/lib/reduced-motion";
+import { readExamIntent, saveExamIntent } from "@/lib/exam-intent";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
@@ -1920,6 +1922,30 @@ function PackScreen({ id }: { id: string }) {
   // Focus rather than a live region: this is an article, not a sentence.
   // See lib/focus-on-arrival.ts.
   const planRef = useFocusOnArrival<HTMLElement>(studyPlan !== null && showPlan && !generatingPlan);
+  // The row under the header says "Set exam date to get your study plan", and
+  // the section that answers it mounts at the foot of the page: 3,255 px below
+  // on an eight-card pack at 390x844, with the row itself gone and nothing on
+  // screen having changed. So a date saved from that row is followed to what it
+  // unlocked — the heading brought into view and given focus, which is also
+  // what tells a screen reader the save did something.
+  //
+  // Only that row's Save. The plan section has a Save of its own (Change
+  // date), pressed by somebody already looking at the section, and the session
+  // summaries save a date from inside a study session; neither wants the page
+  // moved. Hence a flag the row raises rather than an effect on the date.
+  const planHeadingRef = useRef<HTMLHeadingElement>(null);
+  const followDateToPlan = useRef(false);
+  useEffect(() => {
+    if (!examDate || !followDateToPlan.current) return;
+    followDateToPlan.current = false;
+    const heading = planHeadingRef.current;
+    if (!heading) return;
+    heading.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+    // `preventScroll`, or the focus jumps the page there and the scroll above
+    // has nothing left to do — which is right for a reader who asked for no
+    // motion and is what `scrollBehavior()` already gives them.
+    heading.focus({ preventScroll: true });
+  }, [examDate]);
   // Collab
   const [isOwner, setIsOwner] = useState(false);
   // Who has joined, from the server. The browser used to count `pack_members`
@@ -2422,6 +2448,23 @@ function PackScreen({ id }: { id: string }) {
   const isSample = fromSample || isSamplePackTitle(pack?.title);
 
   /**
+   * Whether this browser is already holding an exam date for the account —
+   * the one typed on onboarding, waiting for the first pack of their own
+   * (lib/exam-intent.ts).
+   *
+   * Read for the sample only, where it decides whether the row under the
+   * header asks at all: a student who answered "the 20th" one screen ago and
+   * is asked again on the sample either repeats themselves or types another
+   * day, and /upload then puts the onboarding one on their first pack.
+   */
+  const [examIntentHeld, setExamIntentHeld] = useState(false);
+  useEffect(() => {
+    if (!isSample || !userId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (localStorage), which has no value during render
+    setExamIntentHeld(readExamIntent(userId) !== null);
+  }, [isSample, userId]);
+
+  /**
    * Whether the student studying their sample has made a pack of their own —
    * for the one sentence on this screen that is only true if they haven't.
    * See `summaryOffer`.
@@ -2603,6 +2646,10 @@ function PackScreen({ id }: { id: string }) {
       return false;
     }
     setExamDate(date);
+    // On the sample the date is also the answer to onboarding's question, so
+    // it is kept where /upload looks for one: the first pack of their own gets
+    // the day they said last, here, rather than an older one or none.
+    if (isSample) saveExamIntent(userId, date);
     // The save brought every card of this pack that was due after the exam's
     // ceiling in to it, so the rows on screen get the same move: the summary's
     // "Next review" line and the calendar link under it are read off this
@@ -2627,6 +2674,20 @@ function PackScreen({ id }: { id: string }) {
     setSettingExamHere(false);
     setExamInputHere("");
     return true;
+  }
+
+  /**
+   * The Save of the row under the header: the same write, then the page goes
+   * to the plan section the date unlocked. See `followDateToPlan`.
+   *
+   * Raised before the write and not after it, because the section mounts on
+   * the render `setExamDate` causes, inside the await — by the time this
+   * function has the answer the effect has already run. Lowered again when the
+   * write was refused, so a later Save from somewhere else is not followed.
+   */
+  async function saveExamDateFromTopRow() {
+    followDateToPlan.current = true;
+    if (!(await saveExamDateHere())) followDateToPlan.current = false;
   }
 
   // ── Study plan ──────────────────────────────────────────────────
@@ -3590,38 +3651,47 @@ function PackScreen({ id }: { id: string }) {
                         <Icon name="pencil" size={16} /> {t("pack.recall")}
                       </button>
                     )}
-                    {/* A link on a browser that can transcribe, and a plain
-                        badge on one that cannot.
+                    {/* A link to the spoken tutor on a browser that can
+                        transcribe, and a button that opens the typed one on a
+                        browser that cannot.
 
                         Both used to be one link with a padlock on it, shown
                         to everybody, which meant a reader in Instagram's
                         webview met "Pro" on the one feature their browser has
-                        no recogniser for: they either paid and found out on
-                        the next screen, or read a padlock on a dead end.
-                        Neither is a price worth putting in front of somebody.
-                        So where there is no recogniser the control keeps its
-                        place in the row — the feature is real, and it is one
-                        browser away — and stops being something to press,
-                        with the reason in the pill.
+                        no recogniser for. Then, where there was no
+                        recogniser, it was a grey `<span>` reading "Needs
+                        Safari or Chrome": true of the microphone and false of
+                        the tutor, which answers typed questions in every
+                        browser and was reachable from nowhere on this page.
+                        The in-app browsers are where the adverts land, so the
+                        students most likely to be here were the ones shown a
+                        dead label over the feature they are sold.
 
-                        The pill is the only part that changes: a `<span>`
-                        rather than an anchor is what makes it not a tap, and
-                        the muted colours are what makes it not look like
-                        one. `flex-wrap` on both, because the pill is the
-                        widest thing in this row — in Spanish, French and
-                        Sinhala the button is wider than a phone's 343px — and
-                        without it the label and the pill each break onto two
-                        lines inside it. With it the pill drops whole to a line
-                        of its own under the label. */}
+                        So it is something to press again, and what it does is
+                        said in the pill. The tutor's sheet is mounted on every
+                        signed-in screen and opens on this event (app/loading
+                        -wrapper.tsx), the same one the home toolkit sends.
+                        `min-h-11` because it is a tap target now.
+
+                        `flex-wrap` on both, because the pill is the widest
+                        thing in this row — in Spanish, French and Sinhala the
+                        button is wider than a phone's 343px — and without it
+                        the label and the pill each break onto two lines inside
+                        it. With it the pill drops whole to a line of its own
+                        under the label. */}
                     {flashcards.length > 0 && !speechSupported && (
-                      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg px-4 py-2 text-sm font-semibold"
-                        style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.muted }}>
-                        <Icon name="mic" size={16} aria-hidden /> {t("pack.studyWithTutor")}
+                      <button type="button"
+                        onClick={() => window.dispatchEvent(new CustomEvent("open-ai-tutor"))}
+                        className="flex min-h-11 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg px-4 py-2 text-left text-sm font-semibold"
+                        style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
+                        {/* The chat mark, not the microphone the link beside
+                            it carries: this one is typed. */}
+                        <Icon name="chat" size={16} aria-hidden /> {t("pack.studyWithTutor")}
                         <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
-                          style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.muted }}>
-                          {t("pack.tutorNeedsBrowser")}
+                          style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
+                          {t("pack.tutorTyped")}
                         </span>
-                      </span>
+                      </button>
                     )}
                     {flashcards.length > 0 && speechSupported && (
                       <Link href={`/voice-tutor?pack=${id}&mode=lecture`} prefetch={heldPrefetch}
@@ -3854,7 +3924,7 @@ function PackScreen({ id }: { id: string }) {
                 Only while there isn't one: once a date is set this row has
                 nothing left to ask, and the countdown, the plan and the change
                 -date button are all in the section that date unlocks. */}
-            {!editMode && userId && !examDate && (
+            {!editMode && userId && !examDate && !(isSample && examIntentHeld) && (
               <div className="mb-6 flex flex-wrap items-center gap-2">
                 {!settingExamHere && (
                   <button onClick={() => setSettingExamHere(true)}
@@ -3867,7 +3937,7 @@ function PackScreen({ id }: { id: string }) {
                     <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)} aria-label={t("common.examDate")}
                       className="rounded-lg px-3 py-2 text-sm outline-none"
                       style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
-                    <button onClick={() => void saveExamDateHere()}
+                    <button onClick={() => void saveExamDateFromTopRow()}
                       className="btn-glow px-4 py-2 text-sm">{t("common.save")}</button>
                     <button onClick={() => setSettingExamHere(false)} aria-label={t("common.cancel")}
                       className="btn-ghost px-4 py-2 text-sm"><Icon name="x" size={16} weight={2} /></button>
@@ -4347,7 +4417,9 @@ function PackScreen({ id }: { id: string }) {
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h2 id="pack-study-plan-title" className="font-display text-2xl sm:text-3xl font-semibold">{t("pack.studyPlan")}</h2>
+                    {/* `tabIndex={-1}` so the Save of the row under the header
+                        can put focus here — see `followDateToPlan`. */}
+                    <h2 ref={planHeadingRef} tabIndex={-1} id="pack-study-plan-title" className="font-display text-2xl sm:text-3xl font-semibold">{t("pack.studyPlan")}</h2>
                     <p className="text-sm mt-0.5" style={{ color: S.muted }}>
                       {t("pack.studyPlanBlurb")}
                     </p>

@@ -1390,6 +1390,9 @@ const hi: Dictionary = {
     stepByStep: "चरण-दर-चरण व्याख्या",
     studyWithTutor: "ट्यूटर के साथ पढ़ें",
     tutorNeedsBrowser: "Safari या Chrome चाहिए",
+    // w52 pack-tutor-and-exam-plan: the pill on the pack's tutor button where the
+    // browser has no speech recognition. The button opens the typed tutor.
+    tutorTyped: "अपने सवाल टाइप करें",
     tutorFreeReplies: { one: "हर महीने {count} जवाब मुफ़्त", other: "हर महीने {count} जवाब मुफ़्त" },
     share: "साझा करें",
     flashcards: "फ़्लैशकार्ड",

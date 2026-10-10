@@ -1397,6 +1397,9 @@ const es: Dictionary = {
     stepByStep: "Explicación paso a paso",
     studyWithTutor: "Estudiar con el tutor",
     tutorNeedsBrowser: "Necesita Safari o Chrome",
+    // w52 pack-tutor-and-exam-plan: the pill on the pack's tutor button where the
+    // browser has no speech recognition. The button opens the typed tutor.
+    tutorTyped: "Escribe tus preguntas",
     tutorFreeReplies: { one: "{count} respuesta gratis al mes", other: "{count} respuestas gratis al mes" },
     share: "Compartir",
     flashcards: "Tarjetas",
