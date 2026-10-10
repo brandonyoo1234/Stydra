@@ -60,6 +60,7 @@ import { coerceLocale, languageInstruction, outputTokens } from "@/lib/i18n/cont
 import { claimDemo, clientIp, hashIp, refundDemo, releaseDemo } from "@/lib/anon-quota";
 import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
 import { adminClient } from "@/lib/supabase-admin";
+import { requestConsent } from "@/lib/request-consent";
 import { TRY_MAX_CHARS, demoExcerpt, demoTooShort } from "@/lib/demo-limits";
 import { checkTopic } from "@/lib/input-limits";
 import {
@@ -360,15 +361,31 @@ const REFUSAL_CODE: Record<string, string> = {
   unavailable: "demo_unavailable",
 };
 
-async function logRefusal(status: string, capId: string | null): Promise<void> {
+async function logRefusal(status: string, capId: string | null, request: Request): Promise<void> {
   try {
+    const refusalCode = REFUSAL_CODE[status] ?? status;
+    // The row carries a hash of the cap cookie, which is one browser's for as
+    // long as it keeps the cookie. /privacy says the event log records nothing
+    // for a visitor who has not agreed, and the browser's own events are held
+    // to that by /api/events; this row is written here, where no client code
+    // can decline to send it, so the same question is asked of the same three
+    // things the request itself carries. See lib/request-consent.ts.
+    //
+    // Without consent the refusal is still worth knowing about: caps that turn
+    // everybody away are an outage. So it goes to the server log as the code
+    // alone, with no cap id and no address, which says that it happened and
+    // nothing about to whom.
+    if (requestConsent(request) !== "granted") {
+      console.warn("[try] demo refused, not logged without consent:", refusalCode);
+      return;
+    }
     const db = adminClient("try-refusal");
     if (!db) return;
     const { error } = await db.from("funnel_events").insert({
       event: "demo_refused",
       path: "/try",
       anon_id: capIdForLog(capId),
-      refusal_code: REFUSAL_CODE[status] ?? status,
+      refusal_code: refusalCode,
     });
     if (error) console.error("[try] refusal not logged:", error.code, error.message);
   } catch (error) {
@@ -496,7 +513,7 @@ export async function POST(request: Request) {
     // Awaited, because the alternative on this runtime is a write that never
     // happens: the instance can be frozen the moment the response is returned.
     // It cannot fail the request — see logRefusal.
-    await logRefusal(claim.status, identity.id);
+    await logRefusal(claim.status, identity.id, request);
     // The cookie rides even on a refusal. A visitor refused by the global
     // ceiling who comes back an hour later should be the same visitor, not a
     // new one holding a fresh lifetime allowance.
