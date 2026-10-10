@@ -255,12 +255,25 @@ test("the copied link is the whole address, campaign tags and all", () => {
   // file does is still this and it is what it returns.
   assert.match(HINT, /setHref\(copyLinkFor\(window\.location\.href, locale, ownDismissal\)\)/);
   const LINK = withoutComments(src("lib/return-link.ts"));
-  assert.match(LINK, /const own = urlWithLangParam\(href, locale\);\s*if \(!signedIn\) return own;/);
+  //
+  // One thing does come out on the way: a finished checkout's `?upgraded=1`,
+  // which marks one arrival and would replay it on every paste. It is the only
+  // delete in either file, it is by exact name from a list of one, and the
+  // tags beside it are untouched.
+  assert.match(LINK, /const own = urlWithLangParam\(withoutOneShots\(href\), locale\);\s*if \(!signedIn\) return own;/);
+  assert.match(LINK, /ONE_SHOT_PARAMS: readonly string\[\] = \["upgraded"\];/);
+  assert.deepEqual(LINK.match(/searchParams\.delete\([^)]*\)/g), ["searchParams.delete(name)"]);
+  assert.match(LINK, /for \(const name of ONE_SHOT_PARAMS\) url\.searchParams\.delete\(name\);/);
   const tagged = "https://stydra.com/try?utm_source=meta&utm_campaign=launch&fbclid=abc123";
   assert.equal(copyLinkFor(tagged, "si", false), urlWithLangParam(tagged, "si"));
+  assert.equal(
+    copyLinkFor("https://stydra.com/try?utm_source=meta&upgraded=1&utm_campaign=launch&fbclid=abc123", "si", false),
+    urlWithLangParam(tagged, "si"),
+  );
+  assert.doesNotMatch(HINT, /searchParams\.delete/);
   for (const code of [HINT, LINK]) {
     assert.doesNotMatch(code, /window\.location\.origin\}\$\{window\.location\.pathname\}/);
-    assert.doesNotMatch(code, /searchParams\.delete|urlWithoutLangParam|href\.split\("\?"\)/);
+    assert.doesNotMatch(code, /urlWithoutLangParam|href\.split\("\?"\)|\.search = /);
   }
 });
 

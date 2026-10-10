@@ -42,7 +42,8 @@ import {
   type ArrivalAuth,
 } from "../lib/handoff";
 import { signInHref } from "../lib/safe-path";
-import { copyLinkFor } from "../lib/return-link";
+import { copyLinkFor, ONE_SHOT_PARAMS } from "../lib/return-link";
+import { UPGRADED_PARAM, arrivedFromCheckout } from "../lib/plan-refresh";
 import { pixelLoadsOn, pixelMaySeeQuery } from "../lib/pixel-boot";
 import robots from "../app/robots";
 
@@ -521,6 +522,54 @@ test("a visitor with no account still copies the page they are on, tags and lang
   }
   // Something that is not an address comes back as it was.
   assert.equal(copyLinkFor("not a url", "en", true), "not a url");
+});
+
+test("the copied link does not carry a finished checkout's one-shot mark", () => {
+  // The buyer who finished Lemon Squeezy's checkout inside an in-app browser
+  // lands on /?upgraded=1. The strip reads the address when it mounts, which
+  // can be before the home has taken the mark off, and the copied link then
+  // signed in to /?upgraded=1 on every later paste.
+  const copied = copyLinkFor(`${ORIGIN}/?upgraded=1&lang=ko`, "ko", true);
+  assert.equal(copied, `${ORIGIN}/auth?redirect=%2F%3Flang%3Dko&lang=ko`);
+  const redirect = new URL(copied).searchParams.get("redirect") ?? "";
+  assert.ok(!/upgraded/.test(redirect), `the pasted link signs in to ${redirect}`);
+  assert.equal(arrivedFromCheckout(new URL(redirect, ORIGIN).search), false);
+
+  // The name is plan-refresh's own, spelled twice because return-link is in
+  // /auth's first chunk and may not import it.
+  assert.deepEqual([...ONE_SHOT_PARAMS], [UPGRADED_PARAM]);
+
+  // Wherever the mark sits in the query, and whoever is copying.
+  for (const here of [
+    "/?upgraded=1",
+    "/?upgraded=1&lang=si",
+    "/?lang=si&upgraded=1",
+    "/?a=1&upgraded=1&b=2",
+    "/dashboard?upgraded=1#top",
+  ]) {
+    for (const signedIn of [true, false]) {
+      const link = copyLinkFor(`${ORIGIN}${here}`, "ko", signedIn);
+      assert.doesNotMatch(decodeURIComponent(link), /upgraded/, `${here} signedIn=${signedIn}`);
+    }
+  }
+  assert.equal(copyLinkFor(`${ORIGIN}/?upgraded=1&lang=ko`, "ko", false), `${ORIGIN}/?lang=ko`);
+  // /auth is copied as itself, never returning to /auth, and without the mark.
+  assert.equal(copyLinkFor(`${ORIGIN}/auth?upgraded=1`, "en", true), `${ORIGIN}/auth?lang=en`);
+
+  // A mark that was the whole query leaves no empty query behind it.
+  const bare = copyLinkFor(`${ORIGIN}/?upgraded=1`, "en", true);
+  assert.equal(new URL(bare).searchParams.get("redirect"), "/?lang=en");
+  assert.doesNotMatch(decodeURIComponent(bare), /\?(&|$)|&&|&$/);
+
+  // Everything else is what makes the pasted page the same page, and stays —
+  // including a parameter that only looks like the mark.
+  const kept = new URL(copyLinkFor(`${ORIGIN}/?study=1&upgraded=1&sample=1&plan=max&upgraded_from=ad`, "en", true));
+  assert.equal(kept.searchParams.get("redirect"), "/?study=1&sample=1&plan=max&upgraded_from=ad&lang=en");
+  assert.equal(kept.hash, "");
+  assert.equal(
+    copyLinkFor(`${ORIGIN}/try?study=1&sample=1&upgraded=1`, "en", false),
+    `${ORIGIN}/try?study=1&sample=1&lang=en`,
+  );
 });
 
 test("what the signed-in strip copies never carries a sign-in token", () => {

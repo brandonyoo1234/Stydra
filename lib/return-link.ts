@@ -27,12 +27,20 @@ import { signInHref } from "@/lib/safe-path";
  * the hash is dropped on the way through. The one press that carries the
  * account across is lib/handoff.ts, and it never touches the clipboard.
  *
+ * A finished checkout's `?upgraded=1` never goes on the clipboard, for either
+ * reader. It is a mark for one arrival: the home turns it into "payment
+ * received" and takes it off the address, but the strip reads the address when
+ * it mounts, which can be before that. Left in, every later paste of the link
+ * signs in to `/?upgraded=1` and says the payment has just arrived again.
+ * Everything else in the query stays: `study`, `sample`, `plan` and the advert
+ * tags are what make the pasted page the same page.
+ *
  * /auth itself is left alone — a sign-in page that returns to the sign-in page
  * is a loop — and so is anything that will not parse, for the same reason
  * `urlWithLangParam` gives its input back: a link beats no link.
  */
 export function copyLinkFor(href: string, locale: Locale, signedIn: boolean): string {
-  const own = urlWithLangParam(href, locale);
+  const own = urlWithLangParam(withoutOneShots(href), locale);
   if (!signedIn) return own;
   try {
     const url = new URL(own);
@@ -40,5 +48,24 @@ export function copyLinkFor(href: string, locale: Locale, signedIn: boolean): st
     return urlWithLangParam(`${url.origin}${signInHref(`${url.pathname}${url.search}`)}`, locale);
   } catch {
     return own;
+  }
+}
+
+/**
+ * Query parameters that mean "this load is the arrival from X" and must not be
+ * replayed by a link kept for later. `upgraded` is lib/plan-refresh.ts's
+ * `UPGRADED_PARAM`, spelled here because this file is in /auth's first chunk
+ * and may import only what that chunk already loads; tests/handoff.test.ts
+ * holds the two equal.
+ */
+export const ONE_SHOT_PARAMS: readonly string[] = ["upgraded"];
+
+function withoutOneShots(href: string): string {
+  try {
+    const url = new URL(href);
+    for (const name of ONE_SHOT_PARAMS) url.searchParams.delete(name);
+    return url.toString();
+  } catch {
+    return href;
   }
 }
