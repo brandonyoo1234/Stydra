@@ -475,8 +475,14 @@ export default function LiveNotesPage() {
         key_concepts: keyConcepts,
         flashcards,
       });
-      if (stored) keepDraft("");
-      else setSaveFailed(true);
+      // Not after a cut-off pack. What just saved is half a lecture, and the
+      // notice above it still says the transcript is here and offers to make
+      // the rest again: the generation's own cut-off path keeps the draft when
+      // its save lands, and a save that lands on the second try is the same
+      // half pack. Clearing here left the lecture in this tab's memory alone,
+      // under a sentence saying it was kept, one reload from gone.
+      if (stored && !cutOff) keepDraft("");
+      else if (!stored) setSaveFailed(true);
     } catch (e) {
       // This button is the second chance at saving a lecture that only
       // happened once, and the draft in storage is the only other copy. A

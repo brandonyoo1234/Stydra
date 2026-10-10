@@ -76,7 +76,33 @@ test("the button is offered only for a transcript that can be sent and a half th
   // The run empties the screen before it asks for anything. On a half pack
   // whose save failed that would erase the only copy, and the run can still
   // be refused; that half has Save again in the row below.
-  assert.match(guard, /\bsaved &&/, "Try again can erase a half pack that is saved nowhere");
+  // The whole condition, from its brace: `\bsaved &&` alone also matched
+  // `!saved &&`, which offers the button on exactly the half it must not.
+  assert.match(
+    guard, /\{saved && canGenerate\(transcript\) && \(\s*$/,
+    "Try again can erase a half pack that is saved nowhere",
+  );
+});
+
+test("saving the cut-off half on the second try keeps the lecture's draft", () => {
+  // Try again appears only once the half is saved, so when the first save
+  // failed the way to it is Save again. That save used to empty the draft,
+  // leaving the notice's "your transcript is still here" true of this tab's
+  // memory and nothing else.
+  const at = NOTES.indexOf("async function runRetrySave()");
+  assert.notEqual(at, -1);
+  const body = NOTES.slice(at, NOTES.indexOf("finally {", at));
+  const clears = body.match(/^.*keepDraft\(""\).*$/gm) ?? [];
+  assert.equal(clears.length, 1, "Save again clears the draft in one place");
+  assert.match(
+    clears[0], /^\s*if \(stored && !cutOff\) keepDraft\(""\);$/,
+    "Save again erases the draft of a lecture only half of which is in the library",
+  );
+  // And a save that still fails says so, cut off or not.
+  assert.match(body, /else if \(!stored\) setSaveFailed\(true\);/, "a second failed save says nothing");
+  // The generation's own cut-off path makes the same promise.
+  const cut = NOTES.slice(NOTES.indexOf("setCutOff(true);"), NOTES.indexOf("say(userMessage(err"));
+  assert.doesNotMatch(cut, /keepDraft\(/, "the cut-off path clears the draft it says is still here");
 });
 
 test("a second run starts by taking the cut-off notice down", () => {
