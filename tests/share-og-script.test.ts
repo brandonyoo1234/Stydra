@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer, type Server } from "node:http";
-import { needsScriptFallback } from "../lib/og-script";
+import { needsScriptFallback, withoutEmoji } from "../lib/og-script";
 import { LOCALES } from "../lib/i18n/config";
 import { withoutComments } from "./strip-comments";
 
@@ -114,17 +114,82 @@ test("every language Stydra ships has decided whether its titles are drawn", () 
   }
 });
 
+// ── emoji ────────────────────────────────────────────────────────────────
+
+test("an emoji is taken out of the name and the words close up", () => {
+  const cases: Record<string, [string, string]> = {
+    "the audit's title": ["Biology 🧬 finals", "Biology finals"],
+    "a ZWJ family": ["Family 👨‍👩‍👧‍👦 tree", "Family tree"],
+    "a flag": ["🇰🇷 Korean history", "Korean history"],
+    "a subdivision flag (tag characters)": ["🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F} Scots law", "Scots law"],
+    "a keycap keeps its digit": ["Unit 3\uFE0F\u20E3 review", "Unit 3 review"],
+    "a keycap with no variation selector": ["Unit 3\u20E3", "Unit 3"],
+    "a hand with a skin tone": ["Anatomy 👍🏽 quiz", "Anatomy quiz"],
+    "a Unicode 15 emoji": ["Earthquakes 🫨", "Earthquakes"],
+    "an emoji-presentation heart": ["I ❤\uFE0F chem", "I chem"],
+    "a text-presentation heart": ["cards ♥ and ♀ ♂", "cards and"],
+    "several, with the title between": ["🔥 Chem 101 — week 3 🧪🔥", "Chem 101 — week 3"],
+    "an emoji against its neighbours": ["Bio🧬logy", "Biology"],
+    "a copyright sign told to be an emoji": ["AP©\uFE0F notes", "AP© notes"],
+  };
+  for (const [what, [title, plain]] of Object.entries(cases)) {
+    assert.equal(withoutEmoji(title), plain, what);
+  }
+});
+
+test("a name that was only emoji has nothing left to draw", () => {
+  for (const title of ["🧬", "🧬🔥 ✨", "👨‍👩‍👧‍👦", "🇰🇷🇯🇵", "👍🏽 \uFE0F", "🔥 — 🔥", "✨!!✨"]) {
+    assert.equal(withoutEmoji(title), "", JSON.stringify(title));
+  }
+});
+
+test("a name with no emoji in it comes back as it went in", () => {
+  for (const title of [
+    "Chapter 3 #2",
+    "5 * 3 = 15",
+    "AP® Biology © 2026 — Pearson™",
+    "Na+ ↔ K+ exchange → ATP",
+    "Q&A: “what?” (part 1/2), 50% done…",
+    "double  spaced   title",
+    "!!!",
+    ...Object.values(DRAWN).filter((t) => !/\p{Extended_Pictographic}/u.test(t)),
+    ...Object.values(BROKEN),
+  ]) {
+    assert.equal(withoutEmoji(title), title, title);
+  }
+});
+
+test("everything the renderer would fetch a picture for is taken out", () => {
+  // Satori's own test for "this is an emoji" starts at \p{Emoji} (it sets the
+  // bare digits, # and * aside). The signs below are in that property and stay:
+  // the built-in face has their glyphs, so they are drawn as text — the render
+  // test further down holds that with the network refused.
+  const stays = new Set([..."©®™↔↕↖↗↘↙↩↪▶◀"].map((c) => c.codePointAt(0)));
+  const leaks: string[] = [];
+  for (let cp = 0x80; cp <= 0x10ffff; cp++) {
+    if (cp >= 0xd800 && cp <= 0xdfff) continue;
+    const c = String.fromCodePoint(cp);
+    if (!/[\p{Emoji}\p{Extended_Pictographic}]/u.test(c)) continue;
+    const got = withoutEmoji(`a ${c} b`);
+    if (got !== (stays.has(cp) ? `a ${c} b` : "a b")) leaks.push(cp.toString(16));
+  }
+  assert.deepEqual(leaks, []);
+});
+
 // ── the card ─────────────────────────────────────────────────────────────
 
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 test("the card asks before it draws a pack's name", () => {
   const source = withoutComments(src(ROUTE));
-  assert.match(source, /import \{ needsScriptFallback \} from "@\/lib\/og-script";/);
+  assert.match(source, /import \{ needsScriptFallback, withoutEmoji \} from "@\/lib\/og-script";/);
   // The name that would be drawn is the one checked — packName's output, so an
   // untitled pack's default name goes through the same gate.
   assert.match(source, /const name = pack \? packName\(pack\.title\) : null;/);
-  assert.match(source, /const headline = name && !needsScriptFallback\(name\) \? name : /);
+  // An emoji comes out first (the renderer would fetch its picture), so the
+  // script is asked of the words that will be drawn.
+  assert.match(source, /const plain = name \? withoutEmoji\(name\) : "";/);
+  assert.match(source, /const headline = plain && !needsScriptFallback\(plain\) \? plain : /);
   assert.match(source, /clampToWidth\(headline,/);
   // And the fix is not a font: no font files, no `fonts:` option on the image.
   assert.ok(!/\.(ttf|otf|woff2?)\b/.test(source), "the card loads a font file");
@@ -140,6 +205,9 @@ const TITLES: Record<string, string> = {
   ar: BROKEN.Arabic,
   ko: DRAWN.Korean,
   en: DRAWN.English,
+  emoji: "Biology 🧬 finals",
+  plain: "Biology finals",
+  signs: "AP® Biology © 2026 — Pearson™ ↔ ↕ ↖ ↗ ↘ ↙ ↩ ↪ ▶ ◀",
 };
 
 const server: Server = createServer((req, res) => {
@@ -158,6 +226,8 @@ const server: Server = createServer((req, res) => {
 
 /** Every font Satori asked Google for, by family. Always refused. */
 let fontAsks: string[] = [];
+/** Every address a render asked for that is neither the stub nor Google Fonts. */
+let otherAsks: string[] = [];
 const realFetch = globalThis.fetch;
 const realError = console.error;
 
@@ -172,6 +242,9 @@ before(async () => {
     if (url.hostname === "127.0.0.1") return realFetch(input, init);
     if (url.hostname === "fonts.googleapis.com") {
       fontAsks.push(url.searchParams.get("family") ?? url.search);
+    } else if (/^https?:$/.test(url.protocol)) {
+      // Not the renderer's own built-in face, which it reads from a data: URL.
+      otherAsks.push(`${url.hostname}${url.pathname}`);
     }
     throw new Error(`no network in tests: ${url.hostname}`);
   }) as typeof fetch;
@@ -223,4 +296,24 @@ test("a Korean or English pack's card still draws its name", async () => {
   const en = await render("en");
   assert.equal(en.status, 200);
   assert.ok(en.png.subarray(0, 4).equals(PNG_MAGIC));
+});
+
+test("a pack with an emoji in its title has a card, drawn without the emoji CDN", async () => {
+  // With cdn.jsdelivr.net refused the render used to throw: no picture at all.
+  const plain = await render("plain");
+  otherAsks = [];
+  const emoji = await render("emoji");
+  assert.deepEqual(otherAsks, [], "the card asked another host for a picture");
+  assert.deepEqual(emoji.fonts, []);
+  assert.equal(emoji.status, 200);
+  assert.ok(emoji.png.subarray(0, 4).equals(PNG_MAGIC));
+  assert.ok(emoji.png.equals(plain.png), "the card is not the one the same words draw");
+});
+
+test("the signs that stay in a title are drawn as text, not fetched as pictures", async () => {
+  otherAsks = [];
+  const signs = await render("signs");
+  assert.equal(signs.status, 200);
+  assert.ok(signs.png.subarray(0, 4).equals(PNG_MAGIC));
+  assert.deepEqual(otherAsks, [], "a sign withoutEmoji keeps was fetched as an emoji");
 });

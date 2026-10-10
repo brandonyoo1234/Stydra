@@ -48,6 +48,16 @@ const PACKS: Record<string, { title: string; cards: number }> = {
   words: { title: WORDS, cards: 8 },
   si: { title: "ජීව විද්‍යාව - සෛල ව්‍යුහය", cards: 5 },
   secret: { title: "Zebrafish neurulation week nine", cards: 31 },
+  // A title with an emoji in it, the same words without one, and a title that
+  // is nothing else. The last has the Sinhala pack's count, so the two cards
+  // that cannot draw a name can be held against each other.
+  emoji: { title: "Biology 🧬 finals", cards: 12 },
+  plain: { title: "Biology finals", cards: 12 },
+  // One Twemoji 14.0.2 has no picture for (Unicode 15), a family joined with
+  // ZWJ, a flag, a keycap and a hand with a skin tone.
+  emojis: { title: "🫨 Biology 👨‍👩‍👧 🇰🇷 finals 👍🏽 3️⃣", cards: 12 },
+  plains: { title: "Biology finals 3", cards: 12 },
+  allemoji: { title: "🧬🔥 ✨", cards: 5 },
 };
 
 /** token → [pack, expiry, who minted it]. */
@@ -56,6 +66,11 @@ const INVITES: Record<string, [keyof typeof PACKS, string, string]> = {
   liveone: ["one", "2099-01-01T00:00:00Z", OWNER],
   liveword: ["word", "2099-01-01T00:00:00Z", OWNER],
   livesi: ["si", "2099-01-01T00:00:00Z", OWNER],
+  liveemoji: ["emoji", "2099-01-01T00:00:00Z", OWNER],
+  liveplain: ["plain", "2099-01-01T00:00:00Z", OWNER],
+  liveemojis: ["emojis", "2099-01-01T00:00:00Z", OWNER],
+  liveplains: ["plains", "2099-01-01T00:00:00Z", OWNER],
+  liveallemoji: ["allemoji", "2099-01-01T00:00:00Z", OWNER],
   // Three ways a link is over, each pointing at a pack with a name worth
   // leaking: past its date, and minted by somebody who does not own the pack.
   expired: ["secret", "2020-01-01T00:00:00Z", OWNER],
@@ -94,6 +109,8 @@ const server: Server = createServer((req, res) => {
 
 /** Every font Satori asked Google for, by family. Always refused. */
 let fontAsks: string[] = [];
+/** Every address a render asked for that is not the stub. Always refused. */
+let asked: string[] = [];
 const realFetch = globalThis.fetch;
 const realError = console.error;
 
@@ -106,6 +123,9 @@ before(async () => {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     if (url.hostname === "127.0.0.1") return realFetch(input, init);
+    // http(s) only: the renderer also "fetches" its own built-in face from a
+    // data: URL, once per process, and that is not the network.
+    if (/^https?:$/.test(url.protocol)) asked.push(`${url.hostname}${url.pathname}`);
     if (url.hostname === "fonts.googleapis.com") fontAsks.push(url.searchParams.get("family") ?? url.search);
     throw new Error(`no network in tests: ${url.hostname}`);
   }) as typeof fetch;
@@ -286,7 +306,8 @@ test("the invite card reads the invitation through the route's own checks", () =
   );
   // The same naming rules as the share card.
   assert.match(code, /packName\(live\.title\)/);
-  assert.match(code, /needsScriptFallback\(name\)/);
+  assert.match(code, /const plain = name \? withoutEmoji\(name\) : "";/);
+  assert.match(code, /needsScriptFallback\(plain\)/);
   assert.match(code, /clampToWidth\(headline, PACK_HEADLINE_COLUMNS\)/);
   // An answer about a token is never kept (app/invite/[token]/page.tsx).
   assert.match(code, /export const dynamic = "force-dynamic";/);
@@ -394,4 +415,52 @@ test("a title of ordinary words still wraps between its words", async () => {
   const short = ink(decode((await shareCard("short")).png));
   assert.equal(short.lines, 1);
   assert.equal(short.inPadding, 0);
+});
+
+// ── 4. an emoji in the title is not a request to somebody else's CDN ────────
+
+test("a title with an emoji in it is drawn from this process alone, on both links", async () => {
+  // next/og draws an emoji by fetching its picture from cdn.jsdelivr.net at
+  // render time, awaited outside any try. With that host refused — as it is
+  // here, and as it is whenever the CDN is down — the render threw and the
+  // link had no picture; a 404 (any emoji newer than the pinned Twemoji) left
+  // a hole in the title. So the card is the one the same words draw.
+  for (const [what, card, name] of [
+    ["share", shareCard, ["emoji", "plain", "emojis", "plains"]],
+    ["invite", inviteCard, ["liveemoji", "liveplain", "liveemojis", "liveplains"]],
+  ] as const) {
+    for (const [withEmoji, without] of [
+      [name[0], name[1]],
+      [name[2], name[3]],
+    ]) {
+      const plain = await card(without);
+      asked = [];
+      const drawn = await card(withEmoji);
+      assert.deepEqual(asked, [], `${what}/${withEmoji}: the card asked the network for something`);
+      assert.equal(drawn.status, 200);
+      assert.equal(drawn.type, "image/png");
+      // Byte for byte: no gap where the emoji was, no second space.
+      assert.ok(drawn.png.equals(plain.png), `${what}/${withEmoji}: not the card the same words draw`);
+      assert.equal(ink(decode(drawn.png)).lines, 1);
+    }
+  }
+});
+
+test("a title that is nothing but emoji draws the headline a name it cannot draw gets", async () => {
+  asked = [];
+  const invite = await inviteCard("liveallemoji");
+  const share = await shareCard("allemoji");
+  assert.deepEqual(asked, []);
+  // The Sinhala pack has the same count, and its name is not drawn either:
+  // "Join this study pack" on the invite, the pitch on the share link.
+  assert.ok(invite.png.equals((await inviteCard("livesi")).png), "the invite did not fall back to its own headline");
+  assert.ok(share.png.equals((await shareCard("si")).png), "the share card did not fall back to the pitch");
+  assert.ok(!invite.png.equals((await inviteCard("nope")).png), "an all-emoji title drew the dead-link card");
+});
+
+test("the page beside the card still carries the emoji", async () => {
+  // The head's title is drawn by the reader's phone, which has the font.
+  const { generateMetadata } = await import("../app/invite/[token]/layout");
+  const meta = await generateMetadata({ params: Promise.resolve({ token: "liveemoji" }) });
+  assert.match(String(meta.title), /Biology 🧬 finals/);
 });

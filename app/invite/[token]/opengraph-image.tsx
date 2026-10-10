@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { readInvite } from "@/lib/invite-read";
 import { clampToWidth } from "@/lib/display-width";
 import { packName } from "@/lib/pack-name";
-import { needsScriptFallback } from "@/lib/og-script";
+import { needsScriptFallback, withoutEmoji } from "@/lib/og-script";
 import { PACK_CARD_PITCH, PACK_CARD_SIZE, PACK_HEADLINE_COLUMNS, packCard } from "@/lib/og-pack-card";
 
 /**
@@ -47,9 +47,14 @@ export default async function Image({ params }: { params: Promise<{ token: strin
   // The same naming rules as the share card: an untitled pack is named rather
   // than dropped (lib/pack-name.ts), and a name in a script this renderer
   // cannot shape is not drawn as boxes (lib/og-script.ts) — that pack keeps its
-  // real count under a headline that still says what the link is.
+  // real count under a headline that still says what the link is. An emoji is
+  // taken out before either question is asked: drawing one means fetching its
+  // picture from a CDN mid-render, and a card that waits on somebody else's
+  // server is a card that sometimes is not there. A name that was only emoji
+  // is the same case as one that cannot be shaped.
   const name = live ? packName(live.title) : null;
-  const drawn = name && !needsScriptFallback(name) ? name : null;
+  const plain = name ? withoutEmoji(name) : "";
+  const drawn = plain && !needsScriptFallback(plain) ? plain : null;
   const headline = drawn ?? (live ? "Join this study pack" : PACK_CARD_PITCH);
   const clamped = clampToWidth(headline, PACK_HEADLINE_COLUMNS);
   const meta = live

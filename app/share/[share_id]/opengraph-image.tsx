@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { readSharedPack } from "@/lib/shared-pack";
 import { clampToWidth } from "@/lib/display-width";
 import { packName } from "@/lib/pack-name";
-import { needsScriptFallback } from "@/lib/og-script";
+import { needsScriptFallback, withoutEmoji } from "@/lib/og-script";
 import { PACK_CARD_PITCH, PACK_CARD_SIZE, PACK_HEADLINE_COLUMNS, packCard } from "@/lib/og-pack-card";
 
 /**
@@ -57,9 +57,16 @@ export default async function Image({ params }: { params: Promise<{ share_id: st
   // — lib/og-script.ts has the render that showed it. That pack gets the
   // pitch headline and keeps its real card count; the name still travels in
   // the preview's title line, which the reader's own phone shapes.
+  //
+  // An emoji is not drawn at all, and comes out first. The renderer has no
+  // emoji font: it fetches each one's picture from a CDN while it renders, so
+  // "Biology 🧬 finals" had no card when that CDN refused and a hole in its
+  // title when the emoji was newer than the CDN's set (lib/og-script.ts). The
+  // card reads "Biology finals"; a name that was only emoji gets the pitch.
   const pack = result.status === "ok" ? result.pack : null;
   const name = pack ? packName(pack.title) : null;
-  const headline = name && !needsScriptFallback(name) ? name : PACK_CARD_PITCH;
+  const plain = name ? withoutEmoji(name) : "";
+  const headline = plain && !needsScriptFallback(plain) ? plain : PACK_CARD_PITCH;
   const clamped = clampToWidth(headline, PACK_HEADLINE_COLUMNS);
   const meta = pack
     ? `${pack.cardCount} flashcard${pack.cardCount === 1 ? "" : "s"} · quiz · spaced repetition`

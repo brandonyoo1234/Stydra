@@ -39,3 +39,52 @@ const DRAWABLE =
 export function needsScriptFallback(text: string): boolean {
   return !DRAWABLE.test(text);
 }
+
+/**
+ * The signs Unicode counts as pictographs that the card's built-in face has a
+ * glyph for, so Satori draws them as text and asks nobody: © ® ™, the arrows
+ * ↔ ↕ ↖ ↗ ↘ ↙ ↩ ↪, and ▶ ◀. "AP® Biology" and "Na+ ↔ K+" keep theirs.
+ */
+const TEXT_SIGN = String.raw`\u00A9\u00AE\u2122\u2194-\u2199\u21A9\u21AA\u25B6\u25C0`;
+
+/**
+ * Every character that is an emoji or part of one: the pictographs, the two
+ * regional indicators that make a flag, the skin tones, the tag characters of
+ * a subdivision flag, the variation selector that asks for the colour form,
+ * the joiner that makes a family out of four people, and the keycap mark —
+ * which goes while its digit stays, so "3️⃣" is "3". The joiner goes only where
+ * it touches one of the others: between two letters it is Sinhala's and
+ * Devanagari's own, and a name with no emoji must come back untouched.
+ */
+const EMOJI = new RegExp(
+  String.raw`\u200D*(?:(?![${TEXT_SIGN}])\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\uFE0F\u20E3])\u200D*`,
+  "gu",
+);
+
+/**
+ * `text` with its emoji taken out and the words closed up.
+ *
+ * The card must not draw one. Satori has no emoji font, so next/og fetches
+ * each emoji's picture from cdn.jsdelivr.net (Twemoji 14.0.2) while it renders
+ * — and awaits that fetch outside any try. "Biology 🧬 finals" rendered with
+ * the fetch stubbed showed the three ways it goes: the CDN refuses and the
+ * render throws, so the link has no picture; it never answers and the render
+ * never finishes; it answers 404, as it does for every emoji newer than that
+ * Twemoji, and the title is drawn with a hole in it. A title with no emoji
+ * makes no such call, and lib/og-card.tsx already states the rule: no network
+ * fetch decides whether a preview exists.
+ *
+ * So the emoji is not on the picture. It is still in the preview's title line,
+ * which the reader's own phone draws with its own font.
+ *
+ * A name with no emoji in it comes back exactly as it went in. One that had
+ * some loses the spaces they stood between, and one with no letter or digit
+ * left ("🔥 — 🔥") comes back empty, so the caller draws its fallback headline
+ * rather than a dash.
+ */
+export function withoutEmoji(text: string): string {
+  const kept = text.replace(EMOJI, "");
+  if (kept === text) return text;
+  const plain = kept.replace(/\s+/g, " ").trim();
+  return /[\p{L}\p{N}]/u.test(plain) ? plain : "";
+}
