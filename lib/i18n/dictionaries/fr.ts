@@ -756,6 +756,11 @@ const fr: Dictionary = {
     pdfScanTooLarge: "Ce PDF n’a pas de texte sélectionnable, il faudrait donc le lire comme des images — mais il est trop lourd pour ça. Gardez les scans sous {limit} MB, ou envoyez les pages en photos.",
     pdfNoText: "Nous n’avons trouvé aucun texte lisible dans ce PDF. Si c’est un scan, essayez une copie plus nette ou collez le texte directement.",
     pdfUnreadable: "Ce PDF n’a pas de texte sélectionnable et nous n’avons pas réussi à le lire comme des images. Réessayez, ou collez le texte directement.",
+    // pdf-locked (w54): a file no retry can fix, said as what it is.
+    pdfLocked:
+      "Ce PDF est protégé par un mot de passe. Ouvrez-le, imprimez-le ou exportez-le dans un nouveau PDF sans mot de passe, puis envoyez celui-ci.",
+    pdfInvalid:
+      "Ce fichier n’est pas un PDF lisible. Il est peut-être vide ou endommagé. Téléchargez-le ou exportez-le à nouveau, puis envoyez-le.",
     docUnreadable: "Nous n’avons pas pu lire ce fichier. S’il vient d’un ancien .ppt ou .doc renommé, ouvre-le et réenregistre-le en .pptx ou .docx.",
     docNoText: "Il n’y a presque pas de texte dans ce fichier — si les diapos sont surtout des images, fais des captures et envoie-les en photos.",
     transcriptFailed: "Impossible de récupérer la transcription. La vidéo est peut-être privée, les sous-titres désactivés, ou YouTube limite les requêtes. Essayez une autre vidéo, ou collez la transcription à la main.",

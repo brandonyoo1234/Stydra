@@ -1059,6 +1059,11 @@ const en = {
       "We couldn’t find any readable text in that PDF. If it’s a scan, try a clearer copy or paste the text directly.",
     pdfUnreadable:
       "This PDF has no selectable text and we couldn’t read it as images. Please try again, or paste the text directly.",
+    // pdf-locked (w54): a file no retry can fix, said as what it is.
+    pdfLocked:
+      "This PDF is password-protected. Open it, print or export it to a new PDF without the password, and upload that.",
+    pdfInvalid:
+      "This file isn’t a readable PDF. It may be empty or damaged. Download or export it again, then upload it.",
     docUnreadable:
       "We couldn’t read that file. If it was renamed from an older .ppt or .doc, open it and re-save as .pptx or .docx.",
     docNoText:

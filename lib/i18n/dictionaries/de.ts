@@ -752,6 +752,11 @@ const de: Dictionary = {
     pdfScanTooLarge: "Dieses PDF hat keinen auswählbaren Text, wir müssten es also als Bilder lesen — dafür ist es aber zu groß. Halte Scans unter {limit} MB oder lade die Seiten als Fotos hoch.",
     pdfNoText: "Wir haben in diesem PDF keinen lesbaren Text gefunden. Wenn es ein Scan ist, versuch eine klarere Kopie oder füge den Text direkt ein.",
     pdfUnreadable: "Dieses PDF hat keinen auswählbaren Text und wir konnten es auch nicht als Bilder lesen. Versuch es noch einmal oder füge den Text direkt ein.",
+    // pdf-locked (w54): a file no retry can fix, said as what it is.
+    pdfLocked:
+      "Dieses PDF ist passwortgeschützt. Öffne es, drucke oder exportiere es in ein neues PDF ohne Passwort und lade das hoch.",
+    pdfInvalid:
+      "Diese Datei ist kein lesbares PDF. Sie ist vielleicht leer oder beschädigt. Lade sie noch einmal herunter oder exportiere sie neu und lade sie dann hoch.",
     docUnreadable: "Wir konnten diese Datei nicht lesen. Falls sie aus einer älteren .ppt oder .doc umbenannt wurde, öffne sie und speichere sie als .pptx oder .docx neu.",
     docNoText: "In dieser Datei steht fast kein Text — wenn die Folien überwiegend Bilder sind, mach Screenshots und lade sie als Fotos hoch.",
     transcriptFailed: "Das Transkript konnte nicht geladen werden. Das Video ist vielleicht privat, hat Untertitel deaktiviert, oder YouTube drosselt gerade. Versuch ein anderes Video oder füge das Transkript von Hand ein.",

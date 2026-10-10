@@ -722,6 +722,11 @@ const zh: Dictionary = {
     pdfScanTooLarge: "这个 PDF 没有可选中的文字，需要当作图片来读 — 但它太大了。请把扫描件控制在 {limit} MB 以内，或者把书页拍成照片上传。",
     pdfNoText: "在这个 PDF 里没找到可读的文字。如果是扫描件，换一份更清晰的，或者直接粘贴文字。",
     pdfUnreadable: "这个 PDF 没有可选中的文字，我们也没能当作图片读出来。请再试一次，或者直接粘贴文字。",
+    // pdf-locked (w54): a file no retry can fix, said as what it is.
+    pdfLocked:
+      "这个 PDF 有密码保护。请打开它，打印或导出为一个不带密码的新 PDF，再上传那一份。",
+    pdfInvalid:
+      "这个文件不是可读的 PDF，可能是空的或已损坏。请重新下载或导出，然后再上传。",
     docUnreadable: "读不了这个文件。如果它是从旧的 .ppt 或 .doc 改名来的，请打开后另存为 .pptx 或 .docx。",
     docNoText: "这个文件里几乎没有文字 — 如果幻灯片主要是图片，截图后当作照片上传。",
     transcriptFailed: "拿不到字幕。视频可能是私密的、关闭了字幕，或者 YouTube 正在限流。换个视频试试，或者手动粘贴字幕。",

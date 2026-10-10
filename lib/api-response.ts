@@ -164,6 +164,8 @@ const CODE_KEYS: Record<string, string> = {
   pdf_scan_too_large: "errors.pdfScanTooLarge",
   pdf_no_text: "errors.pdfNoText",
   pdf_unreadable: "errors.pdfUnreadable",
+  pdf_locked: "errors.pdfLocked",
+  pdf_invalid: "errors.pdfInvalid",
   doc_unreadable: "errors.docUnreadable",
   doc_no_text: "errors.docNoText",
   transcript_failed: "errors.transcriptFailed",

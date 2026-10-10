@@ -396,6 +396,8 @@ const SENT_VARS: Record<string, string[]> = {
   pdf_scan_too_large: ["limit"],
   pdf_no_text: [],
   pdf_unreadable: [],
+  pdf_locked: [],
+  pdf_invalid: [],
   doc_unreadable: [],
   doc_no_text: [],
   transcript_failed: [],

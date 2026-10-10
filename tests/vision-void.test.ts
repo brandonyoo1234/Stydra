@@ -136,13 +136,16 @@ const photo = (name = "page.jpg", type = "image/jpeg") =>
  * rather than kept as a binary so the offsets in the xref are visibly the
  * ones the objects sit at.
  */
-function scannedPdf(): File {
+function scannedPdf(pad = 0): File {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << >> >>",
     "<< /Length 0 >>\nstream\n\nendstream",
   ];
+  // What makes a scan heavy is its pictures: a stream no page draws, `pad`
+  // bytes long, is the same weight without a picture to encode.
+  if (pad > 0) objects.push(`<< /Length ${pad} >>\nstream\n${"x".repeat(pad)}\nendstream`);
   let pdf = "%PDF-1.4\n";
   const offsets: number[] = [];
   objects.forEach((body, i) => {
@@ -287,7 +290,11 @@ test("extract-image: a file refused before the model call costs nothing and writ
 
 test("extract-pdf: a scan over the cap is refused before the meter and the model", async () => {
   const { MAX_PDF_BYTES } = await import("../lib/vision-extract");
-  const big = new File([new Uint8Array(MAX_PDF_BYTES + 1)], "big.pdf", { type: "application/pdf" });
+  // A real scan, one byte or more over. It used to be MAX_PDF_BYTES + 1 zero
+  // bytes, which is not a PDF, and since w54 a file that is not a PDF is told
+  // so (pdf_invalid, tests/extract-pdf-locked.test.ts) and never gets here.
+  const big = scannedPdf(MAX_PDF_BYTES);
+  assert.ok(big.size > MAX_PDF_BYTES);
   const r = await ask("extract-pdf", "ok", [big]);
   assert.deepEqual([r.status, r.code, r.model], [400, "pdf_scan_too_large", 0]);
   assert.deepEqual([r.voided, r.refunded], [0, 0]);

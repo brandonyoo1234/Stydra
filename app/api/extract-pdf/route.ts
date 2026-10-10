@@ -7,6 +7,7 @@ import { type Prose } from "@/lib/model-json";
 import { MAX_PDF_UPLOAD_BYTES, fitExtracted } from "@/lib/input-limits";
 import { megabytes } from "@/lib/upload-limits";
 import { materialChars } from "@/lib/i18n/format";
+import { pdfRefusal, type PdfRefusal } from "@/lib/pdf-refusal";
 
 // A PDF exported from slides can legitimately be text-light, but under this
 // much text across the whole document it's a scan (or an image-only export) and
@@ -18,6 +19,20 @@ const MIN_USEFUL_CHARS = 200;
 /** The scan cap as the message states it, rounded down, and a number so the
  *  browser writes it in the reader's digits. See lib/upload-limits.ts. */
 const MAX_SCAN_MB = megabytes(MAX_PDF_BYTES, "down");
+
+/**
+ * A file nobody can read, said as what it is. Both are answered before the
+ * limiter and the vision call: the model cannot open a locked PDF or a .zip
+ * either, so sending it cost the student an attempt and us a read for a 502
+ * that said "try again" about a file trying again could never fix.
+ */
+function unreadable(code: PdfRefusal) {
+  const error =
+    code === "pdf_locked"
+      ? "This PDF is password-protected. Open it, print or export it to a new PDF without the password, and upload that."
+      : "This file isn't a readable PDF. It may be empty or damaged. Download or export it again, then upload it.";
+  return NextResponse.json({ error, code }, { status: 400 });
+}
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -53,6 +68,9 @@ export async function POST(req: Request) {
       );
     }
 
+    // A download that never finished. Nothing to buffer, parse or show a model.
+    if (file.size === 0) return unreadable("pdf_invalid");
+
     const buffer = await file.arrayBuffer();
     // `unpdf` hands the bytes it is given to pdf.js, which transfers them: the
     // buffer comes back detached, zero bytes long, and unusable. The scan
@@ -69,8 +87,13 @@ export async function POST(req: Request) {
     try {
       const extracted = await extractText(new Uint8Array(forTextLayer), { mergePages: true });
       text = (extracted.text ?? "").trim();
-    } catch {
-      // Malformed or encrypted text layer — vision may still read the pages.
+    } catch (err) {
+      // The parser is sure about two failures, and neither is a scan: the file
+      // wants a password, or it is not a PDF inside. Those are told so here,
+      // ahead of the limiter. See lib/pdf-refusal.ts.
+      const refusal = pdfRefusal(err);
+      if (refusal) return unreadable(refusal);
+      // Any other broken text layer: vision may still read the pages.
       text = "";
     }
 

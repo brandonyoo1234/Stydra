@@ -756,6 +756,11 @@ const pt: Dictionary = {
     pdfScanTooLarge: "Este PDF não tem texto selecionável, então teríamos que lê-lo como imagens — mas ele é grande demais para isso. Mantenha as digitalizações abaixo de {limit} MB, ou envie as páginas como fotos.",
     pdfNoText: "Não encontramos texto legível nesse PDF. Se for uma digitalização, tente uma cópia mais nítida ou cole o texto diretamente.",
     pdfUnreadable: "Este PDF não tem texto selecionável e também não conseguimos lê-lo como imagens. Tente de novo, ou cole o texto diretamente.",
+    // pdf-locked (w54): a file no retry can fix, said as what it is.
+    pdfLocked:
+      "Este PDF está protegido por senha. Abra-o, imprima ou exporte para um novo PDF sem senha e envie esse.",
+    pdfInvalid:
+      "Este arquivo não é um PDF legível. Ele pode estar vazio ou danificado. Baixe ou exporte de novo e envie outra vez.",
     docUnreadable: "Não conseguimos ler esse arquivo. Se ele veio de um .ppt ou .doc antigo renomeado, abra-o e salve de novo como .pptx ou .docx.",
     docNoText: "Quase não há texto nesse arquivo — se os slides são principalmente imagens, faça capturas de tela e envie como fotos.",
     transcriptFailed: "Não foi possível obter a transcrição. O vídeo pode ser privado, ter as legendas desativadas, ou o YouTube pode estar limitando as solicitações. Tente outro vídeo, ou cole a transcrição manualmente.",

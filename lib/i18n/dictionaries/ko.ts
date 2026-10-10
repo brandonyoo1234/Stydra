@@ -830,6 +830,11 @@ const ko: Dictionary = {
       "그 PDF에서 읽을 수 있는 텍스트를 찾지 못했습니다. 스캔본이라면 더 선명한 사본을 쓰거나 텍스트를 직접 붙여 넣어 주세요.",
     pdfUnreadable:
       "이 PDF에는 선택 가능한 텍스트가 없고 이미지로도 읽지 못했습니다. 다시 시도하거나 텍스트를 직접 붙여 넣어 주세요.",
+    // pdf-locked (w54): a file no retry can fix, said as what it is.
+    pdfLocked:
+      "이 PDF는 비밀번호로 보호되어 있습니다. 파일을 열어 비밀번호 없는 새 PDF로 인쇄하거나 내보낸 뒤 그 파일을 올려 주세요.",
+    pdfInvalid:
+      "이 파일은 읽을 수 있는 PDF가 아닙니다. 비어 있거나 손상되었을 수 있습니다. 다시 내려받거나 내보낸 뒤 올려 주세요.",
     docUnreadable:
       "그 파일을 읽지 못했습니다. 예전 형식인 .ppt나 .doc의 이름만 바꾼 것이라면 열어서 .pptx 또는 .docx로 다시 저장해 주세요.",
     docNoText:

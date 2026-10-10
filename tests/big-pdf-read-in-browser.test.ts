@@ -136,9 +136,29 @@ test("a scan too big to send says so, in the route's own sentence", async () => 
   assert.equal(apiErrorMessage(r, t, "uploads.failed"), en.errors.pdfScanTooLarge.replace("{limit}", "4.2"));
 });
 
+/**
+ * A real PDF whose page tree names a page that is not in the file: the parser
+ * opens it, then gives up on the text layer with an error that is a verdict on
+ * nothing. Offsets are the ones the two objects sit at.
+ */
+function brokenPageTree(): Uint8Array<ArrayBuffer> {
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [9 0 R] /Count 1 >>"];
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += "xref\n0 3\n0000000000 65535 f \n";
+  for (const at of offsets) out += `${String(at).padStart(10, "0")} 00000 n \n`;
+  out += `trailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}
+
 test("a PDF this browser cannot parse is told about its size, not its contents", async () => {
-  const r = await readPdfInBrowser(fileOf(new Uint8Array(512).fill(7), "slides.pdf"));
-  assert.equal(r.ok, false, "garbage bytes read as a PDF");
+  const r = await readPdfInBrowser(fileOf(brokenPageTree(), "slides.pdf"));
+  assert.equal(r.ok, false, "a PDF with no pages in it read as notes");
   if (r.ok) return;
   assert.equal(r.code, "file_too_large", "a parse failure claims the file has no text in it");
   assert.deepEqual(r.vars, { name: "slides.pdf", limit: 4.2 });
@@ -146,6 +166,21 @@ test("a PDF this browser cannot parse is told about its size, not its contents",
     apiErrorMessage(r, t, "uploads.failed"),
     en.errors.fileTooLarge.replace("{name}", "slides.pdf").replace("{limit}", "4.2"),
   );
+});
+
+// MOVED 2026-10-10 (w54 pdf-locked). This used to be the case above: 512
+// bytes of noise were "too large", along with every other throw. The parser
+// says of these that they are not a PDF, which is true, is something the
+// student can act on, and is what the route now says too — so that is the
+// answer, and the size refusal is kept for failures that are not a verdict on
+// the file. tests/extract-pdf-locked.test.ts has the locked case and the route.
+test("bytes that are not a PDF are told so, not that they are too large", async () => {
+  const r = await readPdfInBrowser(fileOf(new Uint8Array(512).fill(7), "slides.pdf"));
+  assert.equal(r.ok, false, "garbage bytes read as a PDF");
+  if (r.ok) return;
+  assert.equal(r.code, "pdf_invalid");
+  assert.deepEqual(r.vars, {});
+  assert.equal(apiErrorMessage(r, t, "uploads.failed"), en.errors.pdfInvalid);
 });
 
 test("the read is held to the route's ceiling on extracted text", async () => {
