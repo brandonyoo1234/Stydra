@@ -15,6 +15,7 @@
  * component cannot be run by one.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dropPackRatings } from "@/lib/rating-outbox";
 
 /** The row a cut-off pack was saved into, and how many cards it holds. */
 export type HeldHalf = { id: number; cards: number };
@@ -62,8 +63,10 @@ export type PackWritten = {
  * go is worse than a new row.
  *
  * A write over the half takes the student's ratings of the half's cards with
- * it (`clearRatings`), and a half too short to be written first looks whether
- * its row is still there (`rowIsGone`).
+ * it, the ones the table holds (`clearRatings`) and the ones given with no
+ * connection that are still waiting in this browser (`dropPackRatings`), and a
+ * half too short to be written first looks whether its row is still there
+ * (`rowIsGone`).
  */
 export async function writePack(
   db: SupabaseClient,
@@ -103,6 +106,10 @@ export async function writePack(
       .select("id");
     if (error || !data) return null;
     if (data.length > 0) {
+      // The ratings still waiting in the offline box first, and with no await
+      // between: a flush that woke while the clear below was out would send
+      // one after it, onto the card now at that index.
+      dropPackRatings(userId, held.id);
       await clearRatings(db, userId, held.id);
       return { id: held.id, held: whole ? null : { id: held.id, cards }, wrote: true };
     }

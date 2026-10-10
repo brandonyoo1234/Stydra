@@ -277,6 +277,27 @@ export function dropRating(userId: string, packId: number, cardIndex: number, up
   write(userId, box);
 }
 
+/**
+ * Drop every queued rating of one pack, in one write.
+ *
+ * For a pack whose cards have just been replaced (lib/notes-half-pack.ts). An
+ * entry knows its card as pack and index, like the table does, so a rating
+ * given to the old card 3 with no connection would be replayed onto whatever
+ * card is at index 3 now. Nothing waiting for the pack writes nothing and
+ * tells no listener. The slash is part of what is matched: pack 7 is asked
+ * for as "7/", which pack 70's entries do not start with.
+ *
+ * The days stay. The student studied on them whatever became of the cards.
+ */
+export function dropPackRatings(userId: string, packId: number): void {
+  const box = readOutbox(userId);
+  const prefix = `${packId}/`;
+  const gone = Object.keys(box.ratings).filter((key) => key.startsWith(prefix));
+  if (gone.length === 0) return;
+  for (const key of gone) delete box.ratings[key];
+  write(userId, box);
+}
+
 /** Keep a study day to record later, under its own date. */
 export function queueStudyDay(userId: string, day: string): void {
   const box = readOutbox(userId);
