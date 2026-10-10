@@ -95,6 +95,26 @@ export const voidRoute = (route: RouteName): string => `${route}${VOID_SUFFIX}`;
  */
 export const spendRoutes = (route: RouteName): string[] => [route, voidRoute(route)];
 
+/**
+ * Routes whose voided attempts stay on the minute and come off the month.
+ *
+ * A void keeps a failed attempt on both spend meters because it spent model
+ * tokens the student never got anything for. A YouTube import spends none: what
+ * a failed one cost is a transcript lookup, and it fails for reasons the
+ * student cannot steer and often cannot see — captions off, a private video,
+ * our own provider down. This route's only monthly count is the fair-use
+ * ceiling, ten for a free account, so with the failures on it ten bad links, or
+ * ten honest retries through one outage of ours, closed YouTube import until
+ * the 1st with nothing delivered.
+ *
+ * So the month counts imports that worked. The minute still counts every
+ * attempt, and that is then the only bound on an account looping a link that
+ * can never work: `LIMITS.youtube.perMinute` lookups a minute. That is the
+ * trade taken here, in the open. Generate and quiz are deliberately not in this
+ * list — their voids are spent tokens, and stay on both meters.
+ */
+export const MONTH_FORGIVES_FAILURE: readonly RouteName[] = ["youtube"];
+
 type Limit = {
   perMinute: number;
   /**
@@ -435,8 +455,12 @@ export async function meterRequest(
   const note = (what: string, error: ReadFailure) =>
     console.error(`[rate-limit] ${what} for ${route} / ${userId}: ${error.message}`);
 
-  /** Requests on this route since `since`, or null if we couldn't find out. */
-  async function used(since: string): Promise<number | null> {
+  /**
+   * Requests on this route since `since`, or null if we couldn't find out.
+   * `routes` is which rows count: the whole family unless the caller says
+   * otherwise, and only the month's count for `MONTH_FORGIVES_FAILURE` does.
+   */
+  async function used(since: string, routes: string[] = spendRoutes(route)): Promise<number | null> {
     // `in`, not `eq`: an attempt that was spent and voided (see `spendRoutes`)
     // still counts here. It has been taken off the plan quota because the
     // student never got a pack out of it, but the tokens are gone, and the
@@ -444,11 +468,14 @@ export async function meterRequest(
     // this route can cost us. Counting only the un-voided half is the same
     // no-op limiter the docblock above is about, reached by a caller who can
     // make every generation come back empty.
+    //
+    // The one narrower read is the month of a route in `MONTH_FORGIVES_FAILURE`,
+    // which passes its own name alone. The minute never does.
     const { count, error } = await client
       .from("api_usage")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .in("route", spendRoutes(route))
+      .in("route", routes)
       .gte("created_at", since);
     if (error) {
       note("couldn't count usage", error);
@@ -480,7 +507,7 @@ export async function meterRequest(
   // instants in two different timezones.
   const [recent, month] = await Promise.all([
     used(new Date(Date.now() - 60_000).toISOString()),
-    used(monthStartIso()),
+    MONTH_FORGIVES_FAILURE.includes(route) ? used(monthStartIso(), [route]) : used(monthStartIso()),
   ]);
 
   // Both counts include this request now, so the limit is the last count that

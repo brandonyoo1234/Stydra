@@ -213,12 +213,19 @@ export async function POST(req: Request) {
   // metered at all.
   //
   // So once anything has been sent, the row is voided instead: it stops being a
-  // `youtube` row and stays on the two meters that read the whole family
-  // (`spendRoutes` in lib/rate-limit.ts) — four a minute, and the month's
-  // fair-use ceiling. That second one is a cost to an honest student and is
-  // meant: this route has no plan quota apart from that ceiling, so a failed
-  // lookup now counts toward the month the way a successful one always has.
-  // What it bought is the lookup, and the lookup is what the ceiling is for.
+  // `youtube` row and stays on the minute's count, which reads the whole
+  // family (`spendRoutes` in lib/rate-limit.ts) — four a minute, worked or not.
+  //
+  // The month is given back. This route has no plan quota apart from the
+  // month's fair-use ceiling, ten imports for a free account, and for a while
+  // the voided row sat on that too: ten links with captions off, or ten honest
+  // retries while our own provider was down, and YouTube import was closed
+  // until the 1st for a student who had been handed nothing. So the month
+  // counts `youtube` rows alone (`MONTH_FORGIVES_FAILURE`, same file), which
+  // are the imports that worked. The price is that the minute is then the only
+  // bound on a loop of links that can never work — four lookups a minute per
+  // account, with no monthly stop behind it. That is accepted: no model tokens
+  // are spent here, and the other choice charged every honest failure.
   //
   // The plain refund is kept for the import that never left the process, which
   // is the only kind that provably cost nothing. With InnerTube unconditional

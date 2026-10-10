@@ -12,15 +12,18 @@
  * twelve Supadata calls, 96 requests out, no row left.
  *
  * The route voids instead (`voidRateLimit`): the row is renamed `youtube:void`
- * and stays on the two counts that read the whole family — the minute and the
- * month. What is held here is the whole of that, against a database that keeps
- * its rows: how many times the provider was reached, what each answer was, and
- * what is left in the table afterwards.
+ * and stays on the minute's count, which reads the whole family. What is held
+ * here is the whole of that, against a database that keeps its rows: how many
+ * times the provider was reached, what each answer was, and what is left in
+ * the table afterwards.
  *
- * The month is held on purpose and in the open, because it is the part an
- * honest student can meet: this route has no plan quota of its own, so its
- * only monthly count is the fair-use one, and a failed lookup now moves it the
- * way a successful one always has.
+ * The month is the other half, and it goes the other way. This route has no
+ * plan quota of its own, so its only monthly count is the fair-use one — ten
+ * imports for a free account — and for one wave the voided rows sat on it:
+ * ten failures of any kind, ours included, closed YouTube import until the
+ * 1st. The month now counts the imports that worked and nothing else
+ * (`MONTH_FORGIVES_FAILURE` in lib/rate-limit.ts), and the three tests on the
+ * month below hold both sides of that.
  *
  * Nothing leaves the process. NEXT_PUBLIC_SUPABASE_URL is the local server
  * below before the route is imported, the keys are placeholders, and
@@ -32,7 +35,7 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { LIMITS, voidRoute } from "../lib/rate-limit";
+import { LIMITS, MONTH_FORGIVES_FAILURE, voidRoute } from "../lib/rate-limit";
 import { monthStartIso } from "../lib/usage-month";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -216,23 +219,52 @@ test("an import that works is one `youtube` row, as before", async () => {
   assert.deepEqual(rows.map((r) => r.route), ["youtube"]);
 });
 
-test("failed imports count toward the month's fair-use ceiling, and the refusal asks nobody", async () => {
-  // The ceiling is what bounds the provider's shared allowance over a month;
-  // the minute alone would still let one account spend 5,760 lookups a day.
-  // Ten earlier failures this month is the free ceiling exactly, so the next
-  // paste is over it.
+test("ten failed imports this month do not refuse a free student's next import", async () => {
+  // Ten earlier failures this month is the free ceiling exactly. An outage on
+  // our side is ten honest retries; captions off is ten unlucky links. Neither
+  // delivered anything, and neither is what the month is counting.
   for (let i = 0; i < LIMITS.youtube.perMonth; i++) rows.push({ id: nextId++, route: VOID, earlier: true });
+  captions = "supadata";
+
+  const a = await paste();
+  assert.equal(`${a.status} ${a.code ?? "ok"}`, "200 ok", "failures alone used up the month");
+  assert.equal(a.text, "the whole lecture, as text");
+  assert.equal(named("youtube"), 1, "the import that worked is the month's first");
+  assert.equal(named(VOID), LIMITS.youtube.perMonth, "the failures are still in the table for the minute to read");
+});
+
+test("failures given back by the month are still on the minute", async () => {
+  // The same ten, and now four more inside this minute. What the month forgave
+  // the minute did not: the fifth paste is refused before any provider is asked.
+  for (let i = 0; i < LIMITS.youtube.perMonth; i++) rows.push({ id: nextId++, route: VOID, earlier: true });
+  const answers: string[] = [];
+  for (let i = 0; i < 6; i++) answers.push(String((await paste()).code));
+
+  const cap = LIMITS.youtube.perMinute;
+  assert.deepEqual(answers, [...Array(cap).fill("transcript_failed"), ...Array(6 - cap).fill("rate_burst")]);
+  assert.equal(supadata, cap, "a refused paste reached the paid provider");
+  assert.equal(named(VOID), LIMITS.youtube.perMonth + cap);
+});
+
+test("ten imports that worked are still the free month, and the refusal asks nobody", async () => {
+  // The ceiling itself has not moved: it bounds what was delivered.
+  for (let i = 0; i < LIMITS.youtube.perMonth; i++) rows.push({ id: nextId++, route: "youtube", earlier: true });
+  captions = "supadata";
 
   const a = await paste();
   assert.equal(`${a.status} ${a.code}`, "429 rate_month");
   assert.equal(outbound, 0, "a refused import must not reach a provider");
   assert.equal(rows.length, LIMITS.youtube.perMonth, "the refused paste's own row is handed back");
 
-  // And a subscriber is not held to the free ceiling by somebody else's ten.
+  // And a subscriber is not held to the free ceiling.
   plan = "pro";
   const b = await paste();
-  assert.equal(`${b.status} ${b.code}`, "400 transcript_failed");
-  assert.equal(named(VOID), LIMITS.youtube.perMonth + 1);
+  assert.equal(`${b.status} ${b.code ?? "ok"}`, "200 ok");
+  assert.equal(named("youtube"), LIMITS.youtube.perMonth + 1);
+});
+
+test("the month forgives a failure on this route and on no route that spends tokens", () => {
+  assert.deepEqual([...MONTH_FORGIVES_FAILURE], ["youtube"]);
 });
 
 test("a refused or malformed paste is still free", async () => {
