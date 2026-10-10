@@ -51,7 +51,14 @@ const card = { question: "What is osmosis?", answer: "Water moving across a memb
 /** The text a well-formed answer carries, per route. */
 const GOOD: Record<string, string> = {
   quiz: JSON.stringify({
-    questions: [{ question: "Q?", words: 1, options: ["a", "b", "c", "d"], correct: 0 }],
+    // Ten different ones: under five is not a quiz and is voided, and a repeat
+    // is one question (tests/quiz-answer-wrapped.test.ts).
+    questions: Array.from({ length: 10 }, (_, i) => ({
+      question: `Q${i}?`,
+      words: 1,
+      options: ["a", "b", "c", "d"],
+      correct: 0,
+    })),
   }),
   grade: JSON.stringify({ verdict: "correct", feedback: "You named the membrane." }),
   deepdive: JSON.stringify({ title: "Osmosis", content: "## Osmosis\n\nWater moves." }),

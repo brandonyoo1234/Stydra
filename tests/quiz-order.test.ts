@@ -204,7 +204,9 @@ test("the answer is found by `correct`, not assumed to be first", () => {
     content: [{ type: "text", text: JSON.stringify({ questions: [{ ...q, words: 9 }] }) }],
     stop_reason: "end_turn",
   };
-  const read = readQuizAnswer(reply);
+  // One question is under the floor a ten-question quiz is held to, so this
+  // reads as a quiz that was asked for one.
+  const read = readQuizAnswer(reply, 1);
   assert.ok(read.ok, "a well-formed quiz with a `words` field on it no longer reads");
   assert.deepEqual(read.questions, [q]);
   const code = withoutComments(src(ROUTE)).replace(/const system = `[\s\S]*?`;/, "");
@@ -292,7 +294,9 @@ function reply(text: string, stop = "end_turn") {
 
 test("a term the model quoted in Chinese doesn't cost the student the quiz", () => {
   assert.throws(() => JSON.parse(QUOTED), SyntaxError, "the fixture no longer has the quotes that broke the parse");
-  const read = readQuizAnswer(reply(QUOTED));
+  // The fixture is two questions; read as a quiz that was asked for two, since
+  // two of ten is under the floor (tests/quiz-answer-wrapped.test.ts).
+  const read = readQuizAnswer(reply(QUOTED), 2);
   assert.ok(read.ok, "a Chinese quiz with a quoted term in it is refused again");
   // The quotes are text the student reads, kept where the model put them —
   // in a question, in an option, and escaped already, which stays one quote.
@@ -320,8 +324,8 @@ test("a Chinese quiz cut off at the ceiling is still called cut off", () => {
   // array and the wrapper all closing — question one, as a finished quiz.
   const second = QUOTED.indexOf("{", QUOTED.indexOf("},"));
   const fooled = `${QUOTED.slice(0, second)}{\n      "question": "空集写成 {"a"}]}`;
-  assert.ok(readQuizAnswer(reply(fooled)).ok, "the fixture no longer fools the second reading");
-  assert.deepEqual(readQuizAnswer(reply(fooled, "max_tokens")), { ok: false, reason: "truncated" });
+  assert.ok(readQuizAnswer(reply(fooled), 2).ok, "the fixture no longer fools the second reading");
+  assert.deepEqual(readQuizAnswer(reply(fooled, "max_tokens"), 2), { ok: false, reason: "truncated" });
 });
 
 test("a quoted term the second reading gets wrong costs its question, not the quiz", () => {
@@ -330,7 +334,7 @@ test("a quoted term the second reading gets wrong costs its question, not the qu
   // question, and coerceQuizQuestion drops it; the rest of the quiz reads.
   const split = QUOTED.replace('"它让英国拥有了"永久"的海军优势"', '"分为"甲", "乙"两派"');
   assert.throws(() => JSON.parse(split), SyntaxError);
-  const read = readQuizAnswer(reply(split));
+  const read = readQuizAnswer(reply(split), 2);
   assert.ok(read.ok, "one misread question took the whole quiz with it");
   assert.deepEqual(read.questions.map((q) => q.question), ['德国的"空白支票"对七月危机的升级产生了什么影响？']);
 });

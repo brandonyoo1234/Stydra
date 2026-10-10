@@ -21,8 +21,26 @@
  * same three lines around the same problem for an article, and app/api/generate
  * for a pack.
  */
-import { hitCeiling, objectFields, parseModelJson, proseText } from "./model-json";
-import { coerceQuizQuestions, type QuizQuestion } from "./quiz-shape";
+import { arrayItems, hitCeiling, objectFields, parseModelJson, proseText } from "./model-json";
+import { coerceQuizQuestions, uniqueQuizQuestions, type QuizQuestion } from "./quiz-shape";
+
+/**
+ * How many questions /api/quiz asks the model for, and so the most it hands
+ * on. The prompt says the number in words of its own ("Write exactly 10");
+ * tests/quiz-answer-wrapped.test.ts fails when the two stop agreeing.
+ */
+export const QUIZ_QUESTION_COUNT = 10;
+
+/**
+ * The fewest questions that are still a quiz.
+ *
+ * Under it the reply is refused, which the route voids: one question that
+ * happened to survive the shape check was being counted against the month and
+ * scored 1/1. Five, because half a quiz is a short quiz and a student can
+ * still learn where they stand from it; less than half is the model having
+ * failed at the thing it was asked for.
+ */
+export const QUIZ_QUESTION_FLOOR = 5;
 
 export type QuizAnswer =
   | { ok: true; questions: QuizQuestion[] }
@@ -39,36 +57,80 @@ export type QuizAnswer =
       reason: "truncated" | "unusable";
     };
 
-/** The questions the model wrote, or why there are none to show. */
-export function readQuizAnswer(data: unknown): QuizAnswer {
+/**
+ * Every stretch of the reply that could be the quiz, likeliest first.
+ *
+ * The model is told to answer with one JSON object and sometimes says a
+ * sentence first, or adds a note after, or both around a fenced block — and a
+ * reply holding all ten questions was thrown away for it. So after the whole
+ * text, the object is cut out by its braces, as lib/grade-answer.ts and
+ * lib/deepdive-answer.ts do, and then a bare list by its brackets. `end >
+ * start` because a last brace before the first one bounds nothing.
+ */
+function candidates(clean: string): string[] {
+  const out = [clean];
+  for (const [open, close] of [["{", "}"], ["[", "]"]]) {
+    const start = clean.indexOf(open);
+    const end = clean.lastIndexOf(close);
+    if (start !== -1 && end > start && end - start + 1 < clean.length) {
+      out.push(clean.slice(start, end + 1));
+    }
+  }
+  return out;
+}
+
+/**
+ * The questions the model wrote, or why there are none to show.
+ *
+ * @param asked how many questions the model was asked for. No more than that
+ *   are handed back, and fewer than half of it (never more than
+ *   `QUIZ_QUESTION_FLOOR`) is not a quiz.
+ */
+export function readQuizAnswer(data: unknown, asked: number = QUIZ_QUESTION_COUNT): QuizAnswer {
   // Every text block, not `content[0]` — see `proseText`. The questions arrive
   // as one JSON wrapper, so this is the same reading for the case that happens
   // and a working one for the case where a block precedes it.
   const text = proseText(data);
   if (text) {
-    try {
-      const clean = text.replace(/```json|```/g, "").trim();
-      // `objectFields` rather than `.questions` off the parse: `JSON.parse` is
-      // happy to answer `null` or `7`, and reading a field off those is a
-      // second throw arriving at a catch written for the first one.
-      //
-      // Read by `parseModelJson`, because in Chinese the model quotes a term
-      // with a bare `"` — `"德国的"空白支票"对七月危机…"` — and on a Chinese
-      // translation of the ww1 test deck that failed the whole quiz on all four
-      // runs; read this way they came back with 11, 10, 10 and 10 questions. A
-      // reply cut at the ceiling gets only the strict reading, so it can't come
-      // back as a shorter quiz that looks finished.
-      const questions = coerceQuizQuestions(
-        objectFields(parseModelJson(clean, { cutOff: hitCeiling(data) }))?.questions,
-      );
-      // Asked before the stop reason, not after. A wrapper that parsed is a
-      // wrapper that closed, so the questions inside it are whole even in the
-      // freak case where the ceiling fell on the last brace — and refusing a
-      // finished quiz over what the API says about room is the same failure
-      // pointing the other way.
-      if (questions.length > 0) return { ok: true, questions };
-    } catch {
-      // Not JSON. Which of the two endings below decides is the whole point.
+    const clean = text.replace(/```json|```/g, "").trim();
+    for (const candidate of candidates(clean)) {
+      try {
+        // Read by `parseModelJson`, because in Chinese the model quotes a term
+        // with a bare `"` — `"德国的"空白支票"对七月危机…"` — and on a Chinese
+        // translation of the ww1 test deck that failed the whole quiz on all
+        // four runs; read this way they came back with 11, 10, 10 and 10
+        // questions. A reply cut at the ceiling gets only the strict reading,
+        // so it can't come back as a shorter quiz that looks finished — and
+        // that holds for the cut-out stretches too: half an object has no
+        // brace that closes it, so the strict parse refuses every slice of it.
+        const parsed = parseModelJson(candidate, { cutOff: hitCeiling(data) });
+        // A list where the wrapper was asked for is still the ten questions.
+        // Otherwise `objectFields` rather than `.questions` off the parse:
+        // `JSON.parse` is happy to answer `null` or `7`, and reading a field
+        // off those is a second throw arriving at a catch written for the
+        // first one.
+        const written = coerceQuizQuestions(
+          Array.isArray(parsed) ? arrayItems(parsed) : objectFields(parsed)?.questions,
+        );
+        if (written.length === 0) continue;
+        // Repeats out first, so the cap counts different questions. Then cut
+        // to what was asked for rather than refused: a real run came back with
+        // 11, and the eleventh is no reason to lose the ten.
+        const questions = uniqueQuizQuestions(written).slice(0, Math.max(1, asked));
+        // Asked before the stop reason, not after. A wrapper that parsed is a
+        // wrapper that closed, so the questions inside it are whole even in
+        // the freak case where the ceiling fell on the last brace — and
+        // refusing a finished quiz over what the API says about room is the
+        // same failure pointing the other way.
+        if (questions.length >= Math.min(QUIZ_QUESTION_FLOOR, Math.ceil(asked / 2))) {
+          return { ok: true, questions };
+        }
+        // Questions were found and there were too few of them. A later, wider
+        // or narrower cut of the same text holds no others.
+        break;
+      } catch {
+        // Not JSON. Which of the two endings below decides is the whole point.
+      }
     }
   }
 

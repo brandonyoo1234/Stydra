@@ -84,3 +84,22 @@ export function coerceQuizQuestions(value: unknown): QuizQuestion[] {
     .map(coerceQuizQuestion)
     .filter((q): q is QuizQuestion => q !== null);
 }
+
+/**
+ * The same question asked twice is one question.
+ *
+ * Compared as a student would read it: surrounding space gone, runs of space
+ * and line breaks as one space, capitals as small letters, and the two ways
+ * Unicode can spell one accented letter as one. The first is kept, with its
+ * own options and answer; a second copy would be scored a second time for
+ * knowing the same thing, and ten copies were a ten-question quiz.
+ */
+export function uniqueQuizQuestions(questions: QuizQuestion[]): QuizQuestion[] {
+  const seen = new Set<string>();
+  return questions.filter((q) => {
+    const key = q.question.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
