@@ -12894,3 +12894,315 @@ New owner calls from w51:
      file only; a stale bundle keeps inserting the old title until reload.
 5. **Review the two integrator repairs** (d0d8342f, 9d28fee3) and add a
    test that fails when the editor's bar is not placed on mount.
+
+## Session 62 — w52, fourteen fixes on the Mac: a failed YouTube import comes off the month and stays on the minute, a quiz keeps questions that share a stem and a small pack gets the quiz it honestly yields, a pack's tutor button opens the typed tutor where the browser has no speech recognition and a saved exam date lands on its plan, a test fails when the pack editor's bar is not placed on opening, the upgrade nudge's X takes a press, the first Tab of a signed-in screen is "Skip to content" and the phone tutor's wall keeps its header, Show answer from the keyboard keeps focus on the card, Live Notes after a dropped stream has Try again and asks before erasing the lecture, /upload's Generate answers the press at once and names an offline connection, the offline page speaks the reader's language and reloads when the connection returns, an invite link's preview image names the pack, a dead invite offers the free generator, every mail has a reply address and stops promising five minutes over a backlog, and the one activation mail waits for the day after the pack was made
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w52 script (`dd54b93a`): audits, a plan of 14 → 14
+built and landed. The wave was lean: implementers and reviewers ran no
+build and no full suite, so the integrator's gate was the first full one.
+Three reviews came back blocking and each has a fix commit, landed with
+its item: pack-tutor-and-exam-plan (on a desktop the new button opened
+nothing a student could see; it now puts focus in the rail's "Ask
+anything…" field), notes-cutoff-retry and offline-page-language-and-retry.
+The first full gate was red once, repaired by the integrator and reviewed
+by nobody: the handoff quoted 1,674 keys where en.ts now holds 1,678
+(5e7e0272). Nothing was dropped. The integrator ran out of context once
+and resumed from its summary. tsc and the item's own test files ran after
+every pick, all 0 fail.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **8910 pass
+/ 0 fail / 0 skipped** (Session 61: 8785; +125), run as `STYDRA_GATE=1 npm
+test` after a build made against the harness's fake Supabase · build
+**87/87**, and 87/87 again with the normal `.env.local` after the harness
+was stopped (the suite was not re-run on that second build; AGENTS.md
+untouched). Main was `7c86ecb8` + the script commit; 18 cherry-picks, no
+conflicts. Four dictionary keys were added in all ten locales (the pack's
+typed-tutor line and three counted reminder bodies): 1,678.
+- `youtube-month-given-back` 9debf06b → 7c8086c6 ·
+  `quiz-stem-and-small-pack` 14f80ff0 → 7d436c79 ·
+  `pack-tutor-and-exam-plan` d0d42855 → e98a93e0, 884ea206 → 257b4505, fix
+  402322a5 → 302668f9 · `edit-bar-placed-on-mount` 787bb50e → 0e18c484 ·
+  `nudge-dismiss-on-top` f90ff905 → 95969ac2 ·
+  `tutor-first-tab-and-small-wall` 27e3a08c → e575c819 ·
+  `review-reveal-focus` 1d20cbde → d2967c16 · `notes-cutoff-retry`
+  6329d545 → 0b29a0f7, fix 25960f65 → 1d4433a2 · `upload-generate-pressed`
+  6e503310 → 998a49e1 · `offline-page-language-and-retry` 269a0517 →
+  bbd47684, fix b729ec85 → 66b1f3b0 · `invite-og-card` 61cda42b → 4147d82d
+  · `invite-dead-door` ce37af7b → b31a2ba3 · `reminder-mail-truth`
+  d8b9b973 → 4db13a64 · `activation-not-same-day` fb4310b4 → 97f07e3e ·
+  handoff count 5e7e0272 · briefs f7c45ba8
+  (`.claude/million/waves/w52-briefs/`).
+
+**Deploy.** The integrator pushed `7c86ecb8..f7c45ba8` at 07:18:53 UTC on
+2026-10-10 (16:18 KST); `stydra-p23eglwxc`
+(dpl_4jGVng6bjnxqooNGoNMLraHEsbKg) Ready (Production) by 07:20:41. Seen
+only by curl at about 07:21 UTC: `/api/health/ai` `{"ok":true}`; `/`,
+`/try`, `/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200;
+`/upgrade` has 149.99. Signed-out markers: `/invite/nope` carries
+`invite_dead` once and an og:image of
+`/invite/nope/opengraph-image?…`, which answers 200 image/png; `/offline`
+carries `data-offline-fallback`; among the scripts /pack/1, /notes and
+/upload name, one carries `pack.tutorTyped`, "Type your questions" and
+`pack-study-plan-title`, one carries `data-cutoff-retry`, six carry
+`errors.offline`; the tutor chunk (same file name as the local build)
+carries `data-tutor-offer` and `data-sheet-header`; /dashboard's
+stylesheet and one of its scripts carry the nudge's `after:-right-[12px]`;
+two chunks carry the editor bar's `nav.bottom-nav`. `npm run indexnow` ran
+once, at 07:21:58 UTC: "IndexNow 200: submitted 23 URLs for stydra.xyz".
+/api/generate and /api/try were never called on production; no browser on
+production; the reminder cron was not triggered and no mail or push sent.
+
+**Every before/after read of w52 starts from about 07:21 UTC on 2026-10-10.**
+Evidence is under `scratchpad/w52/<item>/` and `scratchpad/w52/integrate/`
+in session 4f05facd-6b6f-4f70-af01-c74187e83985; the briefs are in the repo.
+
+### (a) What shipped, before → after
+
+Everything below is a harness measurement on the merged production build
+(next start against a fake Supabase, headless Chrome, every non-local
+request failed by a kill switch, /api/generate answered in the page), or
+a test on the merged tree where it says so. "Before" is the item's brief
+or its implementer's read of main. At about 33 visitors a week and no
+paying customer, none of it is a funnel effect.
+
+**youtube-month-given-back.** Tests only
+(tests/youtube-failed-import-is-still-counted.test.ts 9/0,
+tests/rate-limit-counting.test.ts 20/0). Before: `youtube:void` rows
+counted toward the month, so ten failed imports locked a free student out
+until the 1st. After: the minute reads `youtube` + `youtube:void`, the
+month reads `youtube` alone. Closes Session 61's first new owner call.
+
+**quiz-stem-and-small-pack.** Tests only
+(tests/quiz-answer-wrapped.test.ts 35/0). Before: repeats were judged on
+the question text alone, so ten questions under one stem became one and
+the quiz was voided as empty; a 1 to 3 card pack that yielded three good
+questions got "try again". After: the key is the folded stem plus the
+folded correct answer, and the floor follows the pack's card count.
+
+**pack-tutor-and-exam-plan.** Before: with no speech recognition the pack
+drew a grey "Study with Tutor" span and "Needs Safari or Chrome"; saving
+an exam date from the top row left scrollY 0 with the plan 3,255 px
+below; the sample pack asked for a date onboarding already held. After:
+without a recogniser it is a button "Study with Tutor | Type your
+questions" (en 390 300x44, ko 320 229x44, si 320 288x64) whose press
+opens the "AI Tutor" sheet on a phone and, at 1280x800, 900x800 and
+768x1024, puts focus in the rail's visible "Ask anything…" field (typed
+text lands there, no dialog, no console error); with a recogniser it is
+still the link to /voice-tutor. The top row's Save scrolls to 2849 with
+the plan heading at 406 and focus on `#pack-study-plan-title` (same under
+reduced motion); the plan section's own Save does not move the page. A
+sample with a held intent draws no row; with none it asks and stores it.
+
+**edit-bar-placed-on-mount.** Before: deleting the editor bar's first
+`place()` passed all 16 tests while Save sat behind the tab bar. After:
+the effect's body is `watchEditBar` in lib/edit-bar.ts and
+tests/pack-edit-phone.test.ts (16/0) fails on that mutant. Behaviour
+unchanged on the merged build: en 390x844 Save 723–767 at load, 620–664
+on the last card, tab bar top 779; ko 320x568 Save 447–491 / 384–428, tab
+bar 503; hit-testable, 0 writes, 0 console errors.
+
+**nudge-dismiss-on-top.** Before: the X was 27x36 and painted under the
+heading row; 105 of 234 sample points were the button's at 390 and 145 at
+1280, and a press on its centre left the nudge up. After, six runs (en
+and ko at 390 and 1280, ko and si at 320): 234/234 points, a 44x44.5 hit
+area, a centre press removes the nudge and stores one dismissal key,
+"Maybe later" still removes it, the heading is not under the X, no
+sideways scroll.
+
+**tutor-first-tab-and-small-wall.** Before: at 1280x720 the first Tab on
+a signed-in screen went to the tutor chip "Quiz me" and reached "Skip to
+content" seventh; on a 320x568 phone at 10/10 free replies the wall
+filled the sheet and hid its header and close button. After: the first
+Tab is "Skip to content" on /dashboard, /review, /pack/4240, /upload and
+/settings, and a rail reply still opens at its first line (y 75). The
+sheet at si 320 opens at scrollTop 0 with the header at 171..236, the
+close button hit-testable and a 223 px log with the offer inside it; en
+390 header 254..319 and the upgrade button hit-testable. At si 320 the
+upgrade button (437..481) is half covered by the composer on open, as the
+implementer disclosed.
+
+**review-reveal-focus.** Before: Enter on Show answer left focus on
+`<body>` and nothing was announced. After, /review and /weak-spots at
+1280x720 and 390x844: focus is on the card button, expanded, named by its
+answer face; the next Tab is Forgot; Enter on a rating focuses the next
+card; Space and the digit keys work as before; a mouse press neither
+scrolls nor draws a ring. 0 failed checks, 0 console errors.
+
+**notes-cutoff-retry.** Before: after a dropped stream the notice said
+the transcript could be remade, nothing on screen remade it, and "New
+recording" erased the 495-character draft in one tap. After (en 390x844,
+Pro): the notice holds a 96x44 "Try again", hit-testable at y 375 above
+the tab bar at 779; a double tap sends one more /api/generate and the
+second stream ends with 12 cards, the notice gone and the draft cleared;
+"New recording" first becomes "Throw this away? None of it is saved
+anywhere else" and only its confirmation empties the draft; a refused
+retry leaves the 495 characters in the textarea. No sideways scroll.
+
+**upload-generate-pressed.** Before: with Supabase 12 s slow, Generate
+showed nothing for 12 s and took a second tap; offline it said only
+"Something went wrong" after about 7 s. After: two frames after the tap
+the button is disabled and the status reads "Reading your material…"
+(topic mode "Choosing what to cover…"), one POST per press; at the free
+wall the button comes back with the quota line and no POST; offline, en
+390 and ko 320, the alert is "You look offline. Check your connection and
+try again." at once with 0 POSTs, and the same press works when back
+online.
+
+**offline-page-language-and-retry.** Before: the worker's offline page
+was English in every locale and stayed until Try again was pressed.
+After, 320 wide with the app server and the fake both killed: ko and si
+read the page in their language with a 44 px retry (94x44, 198x44) and a
+translated tab bar; en keeps "Stydra couldn’t load this page."; all 20
+assets the page names are in the worker's cache (55 entries); when the
+server returns the page reloads once into the pack, a second flap causes
+no reload, a flap while still down lands back on the offline page;
+without script it is the English sentence and a Try again link; 0
+requests outside localhost.
+
+**invite-og-card.** Before: an invite's og:image was the site's root card
+and a one-word title ran off the share card. After, by curl on the merged
+build: /invite/<valid> names `/invite/<token>/opengraph-image` (200
+image/png, 1200x630) reading "Study group invite", the pack's name and
+"8 flashcards · study together · free to join"; a 100-character filename
+title wraps to three lines inside the card with an ellipsis, on the
+invite and the share card (looked at); a dead or expired token gets the
+generic card. tests/invite-og-card.test.ts 11/0.
+
+**invite-dead-door.** Before: a dead or expired invite gave a signed-out
+visitor only "Back to home". After (en, ko, si at 390, 320 and 768): the
+bright control is "Make my own pack — free" to
+`/try?utm_source=share&utm_medium=invite_dead`, 44 px high, above Back to
+home, present without script; a load failure keeps Try again first; a
+signed-in visitor still gets "Go to dashboard" alone. 0 layout shift.
+
+**reminder-mail-truth.** Tests only (tests/reminder-email.test.ts 39/0,
+tests/push-send.test.ts 16/0, tests/fallback-grammar.test.ts 8/0).
+Before: no reply address on any mail (stydra.xyz has no MX), "five
+minutes" over any backlog, "1 card due today. Review them now". After:
+every mail carries `reply_to` SUPPORT_EMAIL, the five-minute subject and
+push body are gated on a count the home also calls five minutes, and one
+card is spoken of as one. No mail and no push was sent.
+
+**activation-not-same-day.** Tests only
+(tests/reminder-activation.test.ts 40/0, tests/reminder-queue.test.ts
+40/0). Before: a pack made 8 minutes before the 14:00 UTC run was mailed
+"your pack is waiting", spending the account's one activation send.
+After: a pack made today is not mailed; it is from the day after.
+
+**Whole tree.** `/` and `/try` in en and si: 0 hydration warnings, 0
+console messages, scrollWidth 390. Hard /dashboard and /upload: one
+browser `GET auth/v1/user` each (plus its preflight). /upgrade shows 19.99
+and 39.99.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. The markers are strings in served scripts and HTML, not
+  rendered screens; the five server-only items (YouTube, quiz, both
+  reminder items, and review-reveal-focus, which adds no string) have no
+  signed-out marker at all.
+- **The integrator's count repair was reviewed by nobody.** The three
+  review fixes were re-measured only by the integrator on the merged
+  build, not by their reviewers.
+- **The suite ran on the build made against the fake;** the final
+  normal-env build was checked for 87/87 and for carrying no harness URL
+  only.
+- **Not walked in a browser on the merged tree:** the four test-only
+  items. No reminder mail was rendered in a mail client and no reply was
+  sent to see where it lands.
+- **"Before" figures are the briefs' and the implementers';** none was
+  re-measured on a production build of main in this session.
+- **Single runs,** one per case. The Korean 320 line of the tutor-wall run
+  scrolled out of the tail that was read. The upload "slow" case was read
+  from +13.5 s on; its first frames were read in the topic, wall and
+  offline cases.
+- **Headless desktop Chrome only.** No WebKit, no real phone, no
+  VoiceOver or other screen reader (review-reveal-focus is focus and the
+  accessibility tree's name, not speech), no browser that really lacks
+  speech recognition (the hook's answer was forced), no chat app fetching
+  the invite card.
+- **The invite card was drawn with outbound requests failed,** so no emoji
+  or remote font was fetched; a title with an emoji was not looked at on
+  production.
+- **The offline page in English kept the "couldn't load" heading** while
+  ko and si showed their "you look offline" sentence; taken as the
+  implementer's design (the English server HTML is the fallback), not
+  chased.
+- **No model was called.** How often real quiz output shares a stem, or a
+  small pack yields under its floor, is not known.
+- 149.99 is absent on the local build (this Mac has no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`) and present on production by curl.
+- No Korean, Sinhala or other reader read the new wording.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–61, unchanged, except that w52
+closes three of Session 61's: the failed YouTube import's month cost
+(youtube-month-given-back), quiz repeats judged by stem alone and the
+small pack's floor (quiz-stem-and-small-pack), and the sample pack still
+offering "Set exam date" (pack-tutor-and-exam-plan). Session 61's
+signed-out payer link, weak spots with no pack, the editor's write error
+with no close button and the Korean /solve title stand.
+
+New owner calls from w52:
+- **A failing YouTube loop is now bounded only by the minute** (4 a
+  minute); no monthly stop applies to imports that deliver nothing.
+- **A one-card pack's quiz floor is 1,** so a one-question quiz is
+  delivered rather than "try again".
+- **Replies to every mail now go to SUPPORT_EMAIL,** which without the env
+  override is the owner's Gmail fallback in lib/support.ts.
+- **The activation mail's window is in effect 13 nights,** not 14, and
+  `REMINDER_ACTIVATION_WITHIN_DAYS=1` now silences it altogether.
+- **A date answered on the sample pack is applied to the next upload**
+  even for an account that already has packs of its own.
+- **The typed-tutor button shows no allowance pill,** where the voice
+  link beside it shows what the plan allows.
+- **A Live Notes retry spends a second pack of the free month** and
+  leaves two packs with the same title in the library (the half one and
+  the whole one).
+- **On a small phone at the tutor's wall the upgrade offer sits below the
+  tenth reply** and is half under the composer until scrolled.
+- **The offline page's translation depends on a chunk cached at install
+  time;** a worker installed before this deploy shows English until it
+  updates.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w52 after a week** (Session 57's dates; w50
+   10-17 from 00:49 UTC 10-10; w51 10-17 from 02:53 UTC 10-10; w52 10-17
+   from 07:21 UTC 10-10), read-only SQL with hashed ids. Watch the
+   `[quiz]` void logs, `youtube:void` rows and `invite_dead` arrivals
+   first.
+2. **Session 59 (d) 2 and 3 and the rest of its (d) 4 carried; Session 53
+   (d) 1–6 stand as carried there.** From Session 61 (d), w52 closed:
+   (d) 4's pack-edit-phone note and (d) 5's test (edit-bar-placed-on-mount;
+   the w52 audit also read the scroll repair 9d28fee3 and found it sound),
+   quiz-reader-tolerant's NFKC note (quiz-stem-and-small-pack). The rest of
+   Session 61 (d) 4 stands. Session 60 and the Session 54 addendum were
+   not re-read by the w52 planner.
+3. **Dropped by the w52 planner:** Add a card in the pack editor; a
+   dismiss button on the edit bar's error; the bottom tab bar's
+   scroll-padding; the bare loading spinners on /review, /weak-spots and
+   /quiz; the share page's `?lang=` metadata; markdown marks in pack
+   titles; Voice Tutor's "Type instead"; the invite layout's language
+   metadata; the Delete pack shortcut, weak spots' `packCount`, the
+   gone-pack membership and /upgrade's stale-token restamp. The dead share
+   page's "two doors" claim was not confirmed.
+4. **Left non-blocking by the w52 reviews:**
+   - review-reveal-focus: a held Enter on Show answer repeats onto the
+     card and flips it back.
+   - upload-generate-pressed: the starting line may sit below the fold
+     for an account making its first pack.
+   - invite-og-card: emoji in a title depend on a jsdelivr fetch at render
+     time; the card's count line is unpinned.
+   - nudge-dismiss-on-top: the test's regexes would pass some reorderings
+     of the class list.
+   - invite-dead-door: a latent `hidden` against `inline-flex` order in
+     the CSS decides whether the signed-in link stays hidden.
+   - the owner calls in (c) above are the rest of the reviewers' notes.
+5. **Review the integrator's count repair** (5e7e0272), and run the suite
+   once on a normal-env build.
