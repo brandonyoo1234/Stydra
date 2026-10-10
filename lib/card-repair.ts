@@ -462,9 +462,56 @@ function plainMath(text: string): string {
   return plain.trim() ? plain : text;
 }
 
-/** Every card of a finished pack, repaired, META cards gone. Order kept. */
-export function repairCards(cards: readonly Flashcard[]): Flashcard[] {
-  return cards.map(repairCard).filter((c): c is Flashcard => c !== null);
+/**
+ * The two bounds a pack is held to, whatever the model wrote.
+ *
+ * The prompt asks for a number of cards and for none of them twice, and an ask
+ * is all it is. Ten copies of one card were ten cards to rate, and twelve
+ * cards on a ten-card pack were twelve saved, a size nobody was sold.
+ */
+export type CardBounds = {
+  /**
+   * The most cards the pack may hold: the size the caller's plan builds.
+   * Left out, `Infinity` or anything that is not a count means no ceiling.
+   */
+  maxCards?: number;
+};
+
+/**
+ * What makes two cards the same card: the question and the answer, with case
+ * and spacing aside. Written as a JSON pair so that no character a card can
+ * hold runs one side into the other. The same question with another answer is
+ * another card ("Name a cause of World War I." has several).
+ */
+function cardKey(card: Flashcard): string {
+  const plain = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+  return JSON.stringify([plain(card.question), plain(card.answer)]);
+}
+
+/**
+ * Whether the next repaired card has a place in the pack, asked once per card
+ * in the order the model wrote them. A copy is turned away before the ceiling
+ * is looked at, so it never spends a place a new card could have had.
+ */
+function createCardGate({ maxCards }: CardBounds = {}): (card: Flashcard) => "in" | "duplicate" | "over" {
+  const max = typeof maxCards === "number" && maxCards >= 0 ? maxCards : Infinity;
+  const seen = new Set<string>();
+  return (card) => {
+    const key = cardKey(card);
+    if (seen.has(key)) return "duplicate";
+    if (seen.size >= max) return "over";
+    seen.add(key);
+    return "in";
+  };
+}
+
+/**
+ * Every card of a finished pack, repaired, META cards gone, each card once and
+ * no more of them than `maxCards`. Order kept.
+ */
+export function repairCards(cards: readonly Flashcard[], bounds?: CardBounds): Flashcard[] {
+  const admit = createCardGate(bounds);
+  return cards.map(repairCard).filter((c): c is Flashcard => c !== null && admit(c) === "in");
 }
 
 export type CardRepairStream = {
@@ -476,6 +523,10 @@ export type CardRepairStream = {
   readonly kept: boolean;
   readonly trimmed: number;
   readonly dropped: number;
+  /** Cards left out because the pack already held the same card. */
+  readonly duplicates: number;
+  /** Cards left out because the pack was already at `maxCards`. */
+  readonly over: number;
   readonly unreadable: number;
 };
 
@@ -492,11 +543,17 @@ export type CardRepairStream = {
  * the screens' parser discards them anyway. An exception thrown by `emit`
  * propagates out of `push`/`flush`, which is how the route learns its reader
  * has gone.
+ *
+ * A card the pack already holds, and a card past `bounds.maxCards`, is not
+ * sent either, and is not what makes a pack `kept`: only what went out is.
  */
-export function createCardRepairStream(emit: (line: string) => void): CardRepairStream {
+export function createCardRepairStream(emit: (line: string) => void, bounds?: CardBounds): CardRepairStream {
   let kept = false;
   let trimmed = 0;
   let dropped = 0;
+  let duplicates = 0;
+  let over = 0;
+  const admit = createCardGate(bounds);
   const scan = createJsonObjectStream((obj) => {
     let out: unknown = obj;
     const o = obj as { t?: unknown };
@@ -506,6 +563,15 @@ export function createCardRepairStream(emit: (line: string) => void): CardRepair
         const repaired = repairCard(card);
         if (!repaired) {
           dropped++;
+          return;
+        }
+        const place = admit(repaired);
+        if (place === "duplicate") {
+          duplicates++;
+          return;
+        }
+        if (place === "over") {
+          over++;
           return;
         }
         // A trim is a second ask taken off, which is what the route's log
@@ -528,6 +594,12 @@ export function createCardRepairStream(emit: (line: string) => void): CardRepair
     },
     get dropped() {
       return dropped;
+    },
+    get duplicates() {
+      return duplicates;
+    },
+    get over() {
+      return over;
     },
     get unreadable() {
       return scan.unreadable;

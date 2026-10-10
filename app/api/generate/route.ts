@@ -441,6 +441,13 @@ export async function POST(request: Request) {
   // account's api_usage rows, which has to happen before enforceRateLimit
   // writes this request's own row and makes the answer no for everybody.
   const firstPack = await isFirstFreePack(request, user.id, plan);
+  // The size asked for is also the most that is sent and saved: the prompt's
+  // "exactly 10" is a request, and a model that writes twelve had handed a free
+  // account a pack the padlock offer under it no longer described. Each card
+  // once, too. Both are lib/card-repair's, on the stream and on the whole pack.
+  // The same expression as `cardCountInstruction`'s, which stays the prompt's
+  // own; `Infinity` on Max, where the repair then has no ceiling.
+  const maxCards = firstPack ? PLAN_CARDS.pro : cardTarget(plan);
 
   // Plan quota (free 3, Pro and Max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.
@@ -545,14 +552,17 @@ export async function POST(request: Request) {
           // billed as one. The relay still parses with `isKeptItem` for its
           // count of objects nobody could read.
           let lost = false;
-          const repair = createCardRepairStream((line) => {
-            try {
-              controller.enqueue(encoder.encode(line));
-            } catch (error) {
-              lost = true;
-              throw error;
-            }
-          });
+          const repair = createCardRepairStream(
+            (line) => {
+              try {
+                controller.enqueue(encoder.encode(line));
+              } catch (error) {
+                lost = true;
+                throw error;
+              }
+            },
+            { maxCards },
+          );
           const { ceiling, finished, upstreamError, usage, model } = await relayTextDeltas(
             upstream,
             (text) => repair.push(text),
@@ -722,7 +732,7 @@ export async function POST(request: Request) {
     // whose only card was about the pack itself is refused as empty here as it
     // is on the streaming path.
     const coerced = coercePack(parseModelJson(jsonSlice), UNTITLED_PACK);
-    const pack = { ...coerced, flashcards: repairCards(coerced.flashcards) };
+    const pack = { ...coerced, flashcards: repairCards(coerced.flashcards, { maxCards }) };
 
     // Nothing survived: the model answered with something that isn't a pack.
     // The student doesn't pay a pack for that — but the generation ran, so the

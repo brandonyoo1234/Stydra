@@ -136,7 +136,11 @@ before(async () => {
     }
     if (url.startsWith("/rest/v1/profiles")) return json(200, [{ plan: "free" }]);
     if (url.startsWith("/rest/v1/api_usage")) {
-      if (method === "HEAD") return json(200, [], { "Content-Range": "0-0/1" });
+      // No pack before this one. The recording is a Pro-size pack (25 cards
+      // once repaired), which on a free account is the first pack and no
+      // other: since tests/card-repair-bounds.test.ts a later free pack is
+      // held to ten, and would lose fifteen of the cards compared below.
+      if (method === "HEAD") return json(200, [], { "Content-Range": "*/0" });
       if (method === "POST") return json(201, []);
       if (method === "PATCH") {
         voids++;

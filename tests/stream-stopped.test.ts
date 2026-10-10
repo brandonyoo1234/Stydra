@@ -571,7 +571,9 @@ test("a student who leaves mid-pack stops the provider writing it", async () => 
   // ends the relay and cancels the provider's body, and none of that may move
   // the bill: a card reached them, so the pack stays a pack.
   head = [START, delta(`${TITLE}\n${CARD}\n`)];
-  tail = [delta(`${CARD}\n`), END_TURN, STOP];
+  // A second card and not the first again: lib/card-repair sends a card once,
+  // so a copy would be written nowhere and no write would find the tab closed.
+  tail = [delta(`${CARD.replace("Q1", "Q2")}\n`), END_TURN, STOP];
   await stream({ leaves: true });
   assert.equal(hungUp, 1, "the student left and the route read on — the provider kept writing a pack nobody would see");
   assert.equal(voids, 0, "a pack the student received was handed back because the route hung up");
