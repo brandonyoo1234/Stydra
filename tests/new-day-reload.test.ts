@@ -359,7 +359,9 @@ const SCREENS: { file: string; call: RegExp; why: string }[] = [
   },
   {
     file: "app/review/page.tsx",
-    call: /useNewDay\(retry, \(\) => \{\s*if \(!touched\.current\) retry\(\);\s*\}\);/,
+    // What the second callback does once it is past `touched` is
+    // tests/review-quiet-return.test.ts's: a read under the session, w54.
+    call: /useNewDay\(retry, \(\) => \{\s*if \(touched\.current\) return;/,
     why: "Retry, which deals today's queue, and on a same-day return only an untouched session",
   },
   {
@@ -386,12 +388,22 @@ test("/review knows an untouched session from the session itself, and forgets at
   assert.match(page, /<ReviewSession[\s\S]*?onRated=\{onRated\}[\s\S]*?\/>/);
   // Put down as each deal starts, in the effect that runs once per reloadKey
   // and outside the `load` that tests/review-load.test.ts lifts: Keep going,
-  // Retry and a re-deal all start untouched.
-  assert.match(page, /\n    touched\.current = false;\s*load\(\)\.catch\(/);
-  const load = page.slice(page.indexOf("async function load()"), page.indexOf("touched.current = false;"));
-  assert.ok(load.length > 0 && !load.includes("touched"), "load itself should not name the ref");
-  assert.match(page.slice(page.indexOf("touched.current = false;")), /^[\s\S]{0,400}?\}, \[reloadKey\]\);/);
-  assert.equal(page.match(/touched\.current = /g)?.length, 2, "nothing else should raise or lower it");
+  // Retry and a re-deal all start untouched. The one run that does not is a
+  // same-day return's quiet one (w54), which has a session under it while it
+  // reads and so can be rated into: that run reads the ref once and lowers it
+  // once, where its deal takes the screen (tests/review-quiet-return.test.ts).
+  const lowered = "if (!quietRun) touched.current = false;";
+  assert.match(page, /\n    if \(!quietRun\) touched\.current = false;\s*load\(\)\.catch\(/);
+  const load = page.slice(page.indexOf("async function load()"), page.indexOf(lowered));
+  assert.ok(load.length > 0, "the effect should lower the ref after declaring load");
+  assert.deepEqual(
+    load.match(/[^\n]*touched[^\n]*/g)?.map((line) => line.trim()),
+    ["if (quietRun && (failed || touched.current)) return;", "touched.current = false;"],
+    "load should name the ref only for a quiet run",
+  );
+  assert.match(load, /if \(quietRun\) \{\s*touched\.current = false;\s*setDealKey\(/);
+  assert.match(page.slice(page.indexOf(lowered)), /^[\s\S]{0,400}?\}, \[reloadKey\]\);/);
+  assert.equal(page.match(/touched\.current = /g)?.length, 3, "nothing else should raise or lower it");
 
   const session = withoutComments(read("components/ReviewSession.tsx"));
   assert.match(session, /onRated\?: \(\) => void;/);
@@ -472,6 +484,6 @@ test("/review calls the hook above the spinner's early return, as a hook must be
   const spinner = src.indexOf("  if (loading) {\n    return (");
   assert.ok(at > 0 && spinner > 0 && at < spinner, "useNewDay(retry, ...) should come before `if (loading) return`");
   // And Retry, which it is handed, is the one that puts the spinner back.
-  const retry = src.slice(src.indexOf("const retry = () => {"), at);
+  const retry = src.slice(src.indexOf("const retry = () => {"), src.indexOf("const rereadQuietly = () => {"));
   assert.match(retry, /setLoading\(true\);\s*setReloadKey\(\(k\) => k \+ 1\);/);
 });

@@ -654,3 +654,106 @@ test("an unreadable deck has no cards to study rather than throwing", () => {
   // exists. This runs on the pack screen while a plan is being generated.
   assert.deepEqual(unseenCards({ id: 1, title: "x", flashcards: "not a deck" }, []), []);
 });
+
+/* ------------------------------------------- new cards for the nearest exam first */
+
+// The 20 new cards a session offers were taken from the packs in the order
+// the page read them, newest upload first. A student with an exam on Friday
+// who uploaded next month's reading on Tuesday was dealt twenty cards of the
+// reading and none for Friday. The packs with an exam still ahead now go
+// first, the soonest of them first.
+
+/** A random that is the same sequence every time it is asked for. */
+function seeded(seed = 7) {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+/** The pack each new card of a deal came from, counted. */
+const newFrom = (queue: { packId: number; isNew: boolean }[]) => {
+  const from: Record<number, number> = {};
+  for (const c of queue) if (c.isNew) from[c.packId] = (from[c.packId] ?? 0) + 1;
+  return from;
+};
+
+// The page's order: the newer upload (9) ahead of the older pack (4).
+const TWO = [pack(9, 30, "Next month's reading"), pack(4, 30, "Friday's exam")];
+
+test("with an exam in three days, the twenty new cards are that pack's and not the newest upload's", () => {
+  const queue = buildReviewQueue(TWO, [], TODAY, { random: seeded(), examDates: new Map([[4, "2026-07-04"]]) });
+  assert.equal(queue.length, NEW_CARDS_PER_SESSION);
+  assert.deepEqual(newFrom(queue), { 4: 20 }, "new cards were dealt from a pack with no exam ahead of the one with an exam on Friday");
+  assert.deepEqual(queue.map((c) => c.cardIndex).sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i));
+});
+
+test("an exam today still counts as ahead", () => {
+  const queue = buildReviewQueue(TWO, [], TODAY, { random: seeded(), examDates: new Map([[4, TODAY]]) });
+  assert.deepEqual(newFrom(queue), { 4: 20 });
+});
+
+test("an exam date as the database stores it, with a time on it, is read the same", () => {
+  const queue = buildReviewQueue(TWO, [], TODAY, { random: seeded(), examDates: new Map([[4, "2026-07-04T00:00:00+00:00"]]) });
+  assert.deepEqual(newFrom(queue), { 4: 20 });
+});
+
+test("an exam already sat, a date that is not one, an empty map or none at all deal exactly what they did", () => {
+  const before = buildReviewQueue(TWO, [], TODAY, { random: seeded() });
+  assert.deepEqual(newFrom(before), { 9: 20 }, "this case needs the unsorted deal to start with the first pack");
+  for (const [name, examDates] of [
+    ["yesterday's exam", new Map([[4, "2026-06-30"]])],
+    ["last year's exam", new Map([[4, "2025-07-04"]])],
+    ["a date that is not one", new Map([[4, "soon"]])],
+    ["an empty date", new Map([[4, ""]])],
+    ["an empty map", new Map<number, string>()],
+    ["an exam for a pack that is not here", new Map([[777, "2026-07-04"]])],
+  ] as const) {
+    assert.deepEqual(
+      buildReviewQueue(TWO, [], TODAY, { random: seeded(), examDates }), before,
+      `${name} changed the deal`,
+    );
+  }
+  assert.deepEqual(buildReviewQueue(TWO, [], TODAY, { random: seeded(), examDates: undefined }), before);
+});
+
+test("of two exams the sooner pack is dealt first, and the rest of the twenty come from the next", () => {
+  const packs = [pack(9, 30), pack(4, 30), pack(2, 12)];
+  const queue = buildReviewQueue(packs, [], TODAY, {
+    random: seeded(),
+    examDates: new Map([[4, "2026-07-20"], [2, "2026-07-03"]]),
+  });
+  assert.deepEqual(newFrom(queue), { 2: 12, 4: 8 });
+});
+
+test("packs with the same exam day, and packs with none, keep the order they were read in", () => {
+  const packs = [pack(9, 5), pack(4, 5), pack(2, 5), pack(1, 5), pack(3, 30)];
+  const same = new Map([[2, "2026-07-10"], [4, "2026-07-10"]]);
+  const queue = buildReviewQueue(packs, [], TODAY, { random: seeded(), examDates: same });
+  // 4 and 2 (both on the 10th, 4 read first), then 9 and 1 as they came.
+  assert.deepEqual(newFrom(queue), { 4: 5, 2: 5, 9: 5, 1: 5 });
+  const order = buildReviewQueue(packs, [], TODAY, { random: seeded(), examDates: same, newLimit: 7 });
+  assert.deepEqual(newFrom(order), { 4: 5, 2: 2 });
+});
+
+test("an exam moves no due card: everything due is still offered, in the same order, ahead of the new", () => {
+  const progress = [row(9, 0, "2026-06-01"), row(9, 1, "2026-06-20"), row(4, 3, "2026-06-28"), row(4, 4, "2099-01-01")];
+  const exam = new Map([[4, "2026-07-04"]]);
+  const plain = buildReviewQueue(TWO, progress, TODAY, { random: seeded() });
+  const first = buildReviewQueue(TWO, progress, TODAY, { random: seeded(), examDates: exam });
+  const due = (q: typeof plain) => q.filter((c) => !c.isNew).map((c) => `${c.packId}:${c.cardIndex}`);
+  assert.deepEqual(due(first), due(plain));
+  assert.equal(due(first).length, 3);
+  assert.ok(first.slice(0, 3).every((c) => !c.isNew), "a new card was dealt ahead of a due one");
+  assert.deepEqual(newFrom(first), { 4: 20 });
+  assert.ok(!first.some((c) => c.packId === 4 && (c.cardIndex === 3 || c.cardIndex === 4) && c.isNew), "a rated card was offered as new");
+});
+
+test("the exam order is the queue's own, and /review hands it the dates it already read", () => {
+  const lib = withoutComments(src("lib/review-queue.ts"));
+  assert.match(lib, /examDates\?: ReadonlyMap<number, string>/);
+  assert.match(lib, /for \(const \[packId, pack\] of examFirst\(\[\.\.\.byId\], examDates, today\)\)/);
+  const page = withoutComments(src("app/review/page.tsx"));
+  assert.match(page, /buildReviewQueue\([\s\S]{0,200}?\{ progressComplete: progressRes\.complete, examDates: exams \},?\s*\);/);
+});

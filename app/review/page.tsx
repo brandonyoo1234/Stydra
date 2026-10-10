@@ -14,7 +14,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
 
-import { buildReviewQueue, isDue, studyableCards, unseenBeyond, withRatedHere, type QueueProgress } from "@/lib/review-queue";
+import { buildReviewQueue, isDue, sameCards, studyableCards, unseenBeyond, withRatedHere, type QueueProgress } from "@/lib/review-queue";
 import { readExamDates } from "@/lib/exam-dates";
 import { readStudyPacks } from "@/lib/study-packs";
 import { sharedGetUser } from "@/lib/shared-user";
@@ -107,9 +107,28 @@ export default function ReviewPage() {
   // `withRatedHere`.
   const ratedHere = useRef<SessionCard[]>([]);
   // Whether a card has been rated since the queue on screen was dealt. Put
-  // down as every deal starts and raised by the session's first rating; it is what a
-  // same-day return asks before it deals again. See `useNewDay` below.
+  // down when a deal reaches the screen and raised by the session's first
+  // rating; it is what a same-day return asks before it deals again, and asks
+  // once more when its rows are back. See `useNewDay` below.
   const touched = useRef(false);
+  /**
+   * The same-day return's own way of reading again: behind the screen.
+   *
+   * `quiet` is raised by the return and taken by the next run of the load,
+   * which then draws no spinner and says nothing about a failure. `shown` is
+   * the deal on screen, for that run to hold its own against, and `dealKey` is
+   * what remounts the session when the two differ: the session keeps its place
+   * in state of its own, and a new queue under an old place is card 3 of a
+   * list that has two.
+   *
+   * It used to be Retry. A student who turned a card over, looked something up
+   * in their notes for half a minute and came back met a spinner and then
+   * card 1 face down, and the click that brought the window forward landed on
+   * the spinner and was lost.
+   */
+  const quiet = useRef(false);
+  const shown = useRef<SessionCard[]>([]);
+  const [dealKey, setDealKey] = useState(0);
   // One function for the life of the page: the session's rating handler
   // depends on it, and its key listener is bound on that handler.
   const onRated = useCallback(() => { touched.current = true; }, []);
@@ -151,9 +170,14 @@ export default function ReviewPage() {
     // a screen that has already loaded. Nothing this run read reaches the
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
+    // Whether this run is a same-day return's (see `quiet` above). Taken once,
+    // so the Retry or Keep going after it is an ordinary load again.
+    const quietRun = quiet.current;
+    quiet.current = false;
     async function load() {
       if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
           new URLSearchParams(window.location.search).has("mock")) {
+        if (quietRun) return;
         setQueue(MOCK_QUEUE);
         setLoading(false);
         return;
@@ -232,14 +256,17 @@ export default function ReviewPage() {
       // then said the queue was empty — a done-for-today message on an outage.
       // Signed out is the gate's job and still says nothing.
       if (!userData.user) {
+        // A quiet run that could not ask who this is leaves the screen as it
+        // found it: the queue on it was read fine, and a failed look behind it
+        // is not news about that queue.
         if (isSessionOutage(userError)) {
           console.error("[review] couldn't read the session:", userError);
-          setLoadFailed(true);
+          if (!quietRun) setLoadFailed(true);
         }
-        setLoading(false);
+        if (!quietRun) setLoading(false);
         return;
       }
-      setUserId(userData.user.id);
+      if (!quietRun) setUserId(userData.user.id);
 
       // The reads started above when the stored session named this same
       // student; started here, as they always were, when it named nobody or
@@ -247,14 +274,22 @@ export default function ReviewPage() {
       const { packsRes, progressRes, exams, waiting } = await reads(userData.user.id);
       if (!alive) return;
 
-      setExamDates(exams);
-
       // supabase-js reports a dropped connection in `error`, not by throwing,
       // so an unchecked failure arrives here as an empty queue and this screen
       // answers it with "All caught up!". That is the one message that makes a
       // student close the tab without studying, and the streak they lose to it
       // is most of why they came back today. A partial page is the same lie in
       // miniature: the cards past the cut-off were never offered.
+      const failed = !!packsRes.error || !packsRes.complete || !progressRes.complete;
+
+      // The two ways a quiet run ends with nothing changed. Rows that did not
+      // all arrive would put "couldn't load" over a queue that did load, or
+      // deal a shorter one over it. And a card rated while the rows were on
+      // their way makes this the student's place, which no return deals over.
+      if (quietRun && (failed || touched.current)) return;
+      if (quietRun) setUserId(userData.user.id);
+
+      setExamDates(exams);
       setLoadFailed(!!packsRes.error || !packsRes.complete || !progressRes.complete);
 
       setStudyPack(packsRes.rows.find((p) => studyableCards(p).length > 0) ?? null);
@@ -280,9 +315,26 @@ export default function ReviewPage() {
         packsRes.rows,
         known,
         localDateKey(),
-        { progressComplete: progressRes.complete },
+        // New cards from the pack with the nearest exam first, by the dates
+        // this same pass read. The count held back below is a count, and is
+        // the same whichever pack the twenty came from.
+        { progressComplete: progressRes.complete, examDates: exams },
       );
-      setQueue(dealt);
+      // A quiet run that dealt the cards already on screen leaves them there:
+      // the queue is not replaced, the session is not remounted and the card
+      // the student turned over is still turned over. Compared as a set,
+      // because each half of a deal is shuffled. When the cards differ (the
+      // phone cleared the queue, a pack arrived) the new deal takes the
+      // screen, with a new key for the session and no spinner in between.
+      if (!quietRun || !sameCards(dealt, shown.current)) {
+        setQueue(dealt);
+        shown.current = dealt;
+        if (quietRun) {
+          touched.current = false;
+          // Not a reload key: nothing loads on it, it only names the session.
+          setDealKey((n) => n + 1);
+        }
+      }
       setElsewhere(scheduledElsewhereOf(packsRes.rows, known, dealt));
       setCaughtUp(reviewEmptyOf(packsRes.rows, known, localDateKey()));
       setMoreNew(unseenBeyond(
@@ -291,19 +343,20 @@ export default function ReviewPage() {
         dealt,
         { progressComplete: progressRes.complete },
       ));
-      setLoading(false);
+      if (!quietRun) setLoading(false);
     }
-    // Each run of this effect is one deal, and the spinner is up from the
-    // press that started it until the queue arrives, so no session is mounted
-    // to be rated in between. Put down here and not inside `load`, which
-    // tests/review-load.test.ts lifts out and runs with the names it knows.
-    touched.current = false;
+    // Every run but a quiet one is a deal with the spinner up from the press
+    // that started it until the queue arrives, so no session is mounted to be
+    // rated in between. A quiet run has a session under it the whole time, and
+    // puts this down itself, only when its deal takes the screen.
+    if (!quietRun) touched.current = false;
     // Nothing used to be waiting on the far end of this promise, so a throw
     // anywhere inside left the screen on its spinner with no message and
-    // nothing to press. See tests/loader-crash.test.ts.
+    // nothing to press. See tests/loader-crash.test.ts. A quiet run has no
+    // spinner to clear, and its failure is not the screen's.
     load().catch((e) => {
       console.error("[review] couldn't load today's queue:", e);
-      if (!alive) return;
+      if (!alive || quietRun) return;
       setLoadFailed(true);
       setLoading(false);
     });
@@ -315,6 +368,12 @@ export default function ReviewPage() {
   const retry = () => {
     setLoadFailed(false);
     setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
+  // The same read with the screen left up: no spinner, and the banner is not
+  // touched. What it does with the rows is the load's (`quietRun`).
+  const rereadQuietly = () => {
+    quiet.current = true;
     setReloadKey((k) => k + 1);
   };
   // A tab or installed app left open overnight comes back to the front on
@@ -329,8 +388,16 @@ export default function ReviewPage() {
   // asking card 1 of 14, and rating those again overwrote the spacing earned
   // minutes before; a session with a rating in it is the student's place and
   // is never dealt over, and neither is its summary.
+  //
+  // And it is quiet. Retry here took the session off the screen for a spinner
+  // on every return, over a queue that had nearly always not changed. Retry
+  // still answers where there is nothing to keep: a spinner already up (the
+  // quiet run would replace the load that clears it) or the could-not-load
+  // panel, which a quiet run would leave standing over rows that now arrive.
   useNewDay(retry, () => {
-    if (!touched.current) retry();
+    if (touched.current) return;
+    if (loading || loadFailed) retry();
+    else rereadQuietly();
   });
 
   if (loading) {
@@ -491,6 +558,9 @@ export default function ReviewPage() {
             a slot would have let a Retry back onto the summary. */}
         <ReviewSession
           userId={userId}
+          // A new session for a deal that took the screen quietly; every other
+          // deal unmounts the old one behind the spinner.
+          key={dealKey}
           cards={sessionCards}
           title={t("review.dailyReview")}
           completionIcon="check"

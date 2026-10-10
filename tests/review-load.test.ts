@@ -40,7 +40,7 @@ import { isSessionOutage } from "../lib/supabase-errors";
 import { readStudyPacks } from "../lib/study-packs";
 import { readExamDates } from "../lib/exam-dates";
 import { fetchAllRows } from "../lib/paged";
-import { buildReviewQueue, studyableCards, unseenBeyond, withRatedHere } from "../lib/review-queue";
+import { buildReviewQueue, sameCards, studyableCards, unseenBeyond, withRatedHere } from "../lib/review-queue";
 import { localDateKey } from "../lib/dates";
 import { dropRating, pending, queueRating, readOutbox, withQueuedRatings } from "../lib/rating-outbox";
 import { scheduledElsewhereOf } from "../lib/finish-next-review";
@@ -86,7 +86,8 @@ function bearer(input: RequestInfo | URL, init?: RequestInit): string {
  * it cannot verify. With `hold`, that answer waits for `release()`. `rest` is
  * what the database does: answer, or drop every read. `deck` is a pack of
  * that many cards with no rating on any of them, in place of the two-card
- * pack with one card due.
+ * pack with one card due. `cleared` is that two-card pack after another
+ * device has rated both: a row for each, neither due for years.
  */
 function world({
   deck = 0,
@@ -95,6 +96,7 @@ function world({
   server = "token" as "token" | "revoked" | "outage",
   rest = "ok" as "ok" | "dropped",
   hold = false,
+  cleared = false,
 } = {}) {
   const sent: Sent[] = [];
   const state = { server };
@@ -149,6 +151,10 @@ function world({
     }
     if (table === "card_progress") {
       if (deck > 0) return json(200, [], { "Content-Range": "*/0" });
+      if (cleared) {
+        return json(200, [0, 1].map((i) => ({ id: i + 1, pack_id: packId, card_index: i, review_count: 2, next_review: "2099-01-01" })),
+          { "Content-Range": "0-1/*" });
+      }
       return json(200, [{ id: 1, pack_id: packId, card_index: 0, review_count: 3, next_review: "2020-01-01" }],
         { "Content-Range": "0-0/*" });
     }
@@ -215,7 +221,7 @@ const LOAD = (() => {
   return `async function load() ${block(PAGE, PAGE.indexOf("{", at))}`;
 })();
 
-const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere", "setCaughtUp"];
+const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere", "setCaughtUp", "setDealKey"];
 const NAMES = [
   "alive", "supabase", "MOCK_QUEUE", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console",
   "readStudyPacks", "fetchAllRows", "readExamDates", "studyableCards", "buildReviewQueue", "localDateKey",
@@ -232,6 +238,10 @@ const NAMES = [
   // What the caught-up screen says about the schedule, folded from the same
   // rows with their rating narrowed on the way in (lib/review-empty.ts).
   "reviewEmptyOf", "toEase",
+  // A same-day return's run (the tests at the foot of this file): whether
+  // this is one, the deal on screen for it to compare with, and whether a
+  // card of that deal has been rated.
+  "quietRun", "shown", "touched", "sameCards",
   ...SETTERS,
 ];
 
@@ -251,8 +261,15 @@ type Queued = { packId: number; packTitle: string; question: string; cardIndex: 
 /**
  * One run of /review's load over `client`, recording every setter it calls.
  * A throw is caught the way the page's own `load().catch` catches it.
+ *
+ * `quiet` makes it the run a same-day return starts, over `shown` (the deal
+ * on screen) and `touched` (the page's ref, raised by the first rating).
  */
-async function review(client: unknown, clock: () => number = Date.now) {
+async function review(
+  client: unknown,
+  clock: () => number = Date.now,
+  { quiet = false, shown = [] as Queued[], touched = { current: false } } = {},
+) {
   const set: Record<string, unknown[]> = {};
   const errors: unknown[][] = [];
   const values: Record<string, unknown> = {
@@ -262,6 +279,7 @@ async function review(client: unknown, clock: () => number = Date.now) {
     buildReviewQueue, localDateKey,
     unseenBeyond, withRatedHere, ratedHere: { current: [] },
     readOutbox, withQueuedRatings, scheduledElsewhereOf, reviewEmptyOf, toEase,
+    quietRun: quiet, shown: { current: shown }, touched, sameCards,
     console: { error: (...a: unknown[]) => { errors.push(a); } },
   };
   for (const s of SETTERS) values[s] = (v: unknown) => { (set[s] ??= []).push(v); };
@@ -271,13 +289,17 @@ async function review(client: unknown, clock: () => number = Date.now) {
     await makeLoad(...NAMES.map((name) => values[name]))();
   } catch (e) {
     threw = e;
-    (set.setLoadFailed ??= []).push(true);
-    (set.setLoading ??= []).push(false);
+    // `if (!alive || quietRun) return;` in the page's catch, which
+    // tests/review-quiet-return.test.ts holds to the source.
+    if (!quiet) {
+      (set.setLoadFailed ??= []).push(true);
+      (set.setLoading ??= []).push(false);
+    }
   }
   assert.ok(!(threw instanceof ReferenceError), `the lifted load threw: ${String(threw)}`);
   const last = (s: string) => set[s]?.at(-1);
   const queue = () => (last("setQueue") as Queued[] | undefined) ?? [];
-  return { set, errors, threw, last, queue };
+  return { set, errors, threw, last, queue, shown: values.shown as { current: Queued[] }, touched };
 }
 
 const ROW_SETTERS = ["setUserId", "setQueue", "setExamDates", "setStudyPack"];
@@ -690,4 +712,103 @@ test("a due card rated offline is not dealt, and the never-seen card beside it s
   } finally {
     emptyBox(ADA.id, 1, 1);
   }
+});
+
+/* ----------------------------------------------- a same-day return, read quietly */
+
+// A tab left for half a minute and come back to on the same day reads again.
+// Until w54 that read was the first load over again: the spinner went up,
+// the session was unmounted, and a student who had turned a card over and
+// glanced at their notes came back to card 1 face down, their tap landing on
+// nothing. Now the read happens under the session, and the session is only
+// replaced when the read deals different cards.
+
+/** What the two-card pack deals on a first load: the deal a return finds on screen. */
+async function onScreen() {
+  const first = await review(world().client);
+  assert.deepEqual(first.queue().map((c) => c.question), ["ada q1", "ada q2"]);
+  return first.queue();
+}
+
+/** The setters that would take the card off the screen or put a spinner over it. */
+const SCREEN_SETTERS = ["setQueue", "setLoading", "setDealKey"];
+
+test("a quiet read that deals the cards already on screen leaves the session and the spinner alone", async () => {
+  const shown = await onScreen();
+  const r = await review(world().client, Date.now, { quiet: true, shown });
+  for (const s of SCREEN_SETTERS) {
+    assert.equal(r.set[s], undefined, `${s} was called for a deal that changed nothing: ${JSON.stringify(r.set[s])}`);
+  }
+  assert.notEqual(r.last("setLoadFailed"), true);
+  assert.equal(r.shown.current, shown, "the deal on screen was swapped for an equal one");
+});
+
+test("a quiet read that finds the queue cleared on another device replaces it, with a new session to hold it", async () => {
+  const shown = await onScreen();
+  const touched = { current: false };
+  const r = await review(world({ cleared: true }).client, Date.now, { quiet: true, shown, touched });
+  assert.deepEqual(r.set.setQueue, [[]], "the cards rated elsewhere are still being asked");
+  assert.equal(r.set.setDealKey?.length, 1, "the queue changed under a session that was not replaced");
+  const bump = r.set.setDealKey[0] as (k: number) => number;
+  assert.equal(bump(4), 5);
+  assert.deepEqual(r.shown.current, []);
+  assert.equal(touched.current, false);
+  assert.equal(r.set.setLoading, undefined, "a quiet read touched the spinner");
+  // And what the caught-up screen says comes from the same read.
+  assert.equal(r.set.setCaughtUp?.length, 1);
+});
+
+test("a first load never asks for a new session, whatever it deals", async () => {
+  for (const opts of [{}, { cleared: true }, { deck: 30 }]) {
+    const r = await review(world(opts).client);
+    assert.equal(r.set.setDealKey, undefined);
+    assert.equal(r.last("setLoading"), false);
+    assert.equal(r.shown.current, r.queue(), "a first load did not remember what it dealt");
+  }
+});
+
+test("a quiet read that fails changes nothing on the screen", async () => {
+  const shown = await onScreen();
+  // The database drops the reads; the session cannot be confirmed; the
+  // client itself throws. None of them is the student's problem while a
+  // working queue is in front of them.
+  for (const opts of [{ rest: "dropped" }, { server: "revoked" }, { server: "outage" }] as const) {
+    const w = world(opts);
+    const r = await review(w.client, Date.now, { quiet: true, shown });
+    assert.deepEqual(r.set, {}, `${JSON.stringify(opts)}: a quiet read that failed called ${Object.keys(r.set).join(", ")}`);
+    assert.equal(r.shown.current, shown);
+  }
+  const w = world();
+  const r = await review(
+    { auth: w.client.auth, from: () => { throw new Error("the client is gone"); } },
+    Date.now, { quiet: true, shown },
+  );
+  assert.deepEqual(r.set, {}, `a quiet read whose client threw called ${Object.keys(r.set).join(", ")}`);
+});
+
+test("the same failures on a first load are still said out loud", async () => {
+  const r = await review(world({ rest: "dropped" }).client);
+  assert.equal(r.last("setLoadFailed"), true);
+  assert.equal(r.last("setLoading"), false);
+});
+
+test("a card rated while the quiet read was out keeps the session it was rated in", async () => {
+  const shown = await onScreen();
+  const touched = { current: false };
+  // The rows that come back would deal something else entirely.
+  const w = world({ cleared: true, hold: true });
+  const run = review(w.client, Date.now, { quiet: true, shown, touched });
+  await settle(w);
+  touched.current = true;
+  w.release();
+  const r = await run;
+  assert.deepEqual(r.set, {}, `a read that landed after a rating called ${Object.keys(r.set).join(", ")}`);
+  assert.equal(touched.current, true, "the quiet read forgot the rating");
+  assert.equal(r.shown.current, shown);
+});
+
+test("the same cards in another order are the same deal", async () => {
+  const shown = await onScreen();
+  const r = await review(world().client, Date.now, { quiet: true, shown: [...shown].reverse() });
+  for (const s of SCREEN_SETTERS) assert.equal(r.set[s], undefined, `${s} was called for a reshuffle`);
 });

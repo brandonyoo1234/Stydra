@@ -1,6 +1,6 @@
-import { dayKey } from "@/lib/dates";
+import { dateFromKey, dayKey } from "@/lib/dates";
 import { coerceStoredCards } from "@/lib/pack-shape";
-import { gradeCard, type Ease } from "@/lib/spaced-repetition";
+import { getDaysUntilExam, gradeCard, type Ease } from "@/lib/spaced-repetition";
 
 /**
  * How many never-seen cards one daily review will introduce.
@@ -524,6 +524,16 @@ function scopeTo(
  * next rating wrote a first-sighting interval over whatever schedule the row
  * we failed to read held. Rows that did arrive are still safe to offer: each
  * one carries the count the scheduler needs.
+ *
+ * `examDates` (pack id to exam day) moves the packs with an exam today or
+ * ahead to the front of the walk for new cards, soonest exam first. The cap is
+ * twenty and it was spent in the caller's order alone, newest pack first: a
+ * student with an exam in three days on last month's pack and a pack made
+ * this morning was dealt twenty cards of this morning's, and twenty more of it
+ * at every Keep going until it ran out. The date is the one thing they told us
+ * matters. A pack with no date, a date gone by or one nothing can read keeps
+ * the place the caller gave it, the due cards are not touched, and with no map
+ * the walk is the caller's order exactly as it was.
  */
 export function buildReviewQueue(
   packs: readonly QueuePack[],
@@ -533,7 +543,13 @@ export function buildReviewQueue(
     newLimit = NEW_CARDS_PER_SESSION,
     random = Math.random,
     progressComplete = true,
-  }: { newLimit?: number; random?: () => number; progressComplete?: boolean } = {}
+    examDates,
+  }: {
+    newLimit?: number;
+    random?: () => number;
+    progressComplete?: boolean;
+    examDates?: ReadonlyMap<number, string>;
+  } = {}
 ): QueuedCard[] {
   const byId = packIndex(packs);
 
@@ -547,7 +563,7 @@ export function buildReviewQueue(
 
   const fresh: QueuedCard[] = [];
   if (progressComplete) {
-    for (const [packId, pack] of byId) {
+    for (const [packId, pack] of examFirst([...byId], examDates, today)) {
       pack.cards.forEach((card, cardIndex) => {
         if (seen.has(`${packId}:${cardIndex}`)) return;
         if (!isStudyable(card)) return;
@@ -569,6 +585,60 @@ export function buildReviewQueue(
     ...shuffle(due, random),
     ...shuffle(fresh.slice(0, Math.max(0, newLimit)), random),
   ];
+}
+
+/**
+ * `entries` (pack id first) with the packs whose exam is today or ahead moved
+ * to the front, soonest first; everything else in the order it came.
+ *
+ * The days are counted by `getDaysUntilExam`, the count `clampToExam` shortens
+ * an interval by, so "ahead" here and "ahead" at the rating are one answer.
+ * It answers 0 for a date it cannot read, which would pass for "today", so a
+ * date is put through `dayKey` first. `sort` is stable, which is what keeps
+ * two packs with the same exam day, and all the packs with none, as they were.
+ */
+function examFirst<E extends readonly [number, unknown]>(
+  entries: E[],
+  examDates: ReadonlyMap<number, string> | undefined,
+  today: string,
+): E[] {
+  if (!examDates || examDates.size === 0) return entries;
+  const now = dateFromKey(today);
+  if (!now) return entries;
+  const daysLeft = (packId: number): number => {
+    const exam = examDates.get(packId);
+    if (!exam || dayKey(exam) === "") return Infinity;
+    const left = getDaysUntilExam(exam, now);
+    return left >= 0 ? left : Infinity;
+  };
+  const rank = new Map<number, number>();
+  for (const [packId] of entries) rank.set(packId, daysLeft(packId));
+  return [...entries].sort((a, b) => {
+    const x = rank.get(a[0]) ?? Infinity;
+    const y = rank.get(b[0]) ?? Infinity;
+    return x === y ? 0 : x - y;
+  });
+}
+
+/**
+ * Whether two deals hold the same cards, in any order.
+ *
+ * /review reads again when the student comes back to it after half a minute
+ * away (lib/use-new-day.ts), and each half of a deal is shuffled, so the same
+ * twenty cards never come back in the same order twice. A deal that differs
+ * only in order is the queue already on the screen, and the card the student
+ * turned over stays turned over.
+ */
+export function sameCards(
+  a: readonly Pick<QueuedCard, "packId" | "cardIndex">[],
+  b: readonly Pick<QueuedCard, "packId" | "cardIndex">[],
+): boolean {
+  const key = (card: Pick<QueuedCard, "packId" | "cardIndex">) => `${card.packId}:${card.cardIndex}`;
+  const left = new Set(a.map(key));
+  const right = new Set(b.map(key));
+  if (left.size !== right.size) return false;
+  for (const k of left) if (!right.has(k)) return false;
+  return true;
 }
 
 /**
