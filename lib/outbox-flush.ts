@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendCardRating, worthKeeping } from "@/lib/card-progress";
 import { recordStudyDayAt } from "@/lib/streak";
-import { cardKey, dropRating, dropStudyDay, pending, readOutbox } from "@/lib/rating-outbox";
+import { cardKey, dropRating, dropStudyDay, pending, readOutbox, replayStarts } from "@/lib/rating-outbox";
 import type { ReadFailure } from "@/lib/supabase-errors";
 
 /** What a flush left behind and what it put on record. */
@@ -58,6 +58,12 @@ export function onFlushed(listener: (userId: string, result: FlushResult) => voi
  * commit is replayed next time, harmlessly: the values are absolute.
  * Retries inside a pass are immediate: `saveCardRating`'s waits are for a live
  * session, and the outbox *is* the wait.
+ *
+ * A replay that is out while the student rates the same card again can be
+ * answered after the new rating. `sendCardRating` is given when the entry was
+ * rated, and puts the newer rating back on top when that happens. And a rating
+ * of this tab whose own write is still out is told what its replay came to
+ * (`replayStarts`), so it does not report "not saved" over a replay that landed.
  *
  * Sent with `sendCardRating`, not `saveCardRating`, so a replay that fails is
  * not queued a second time over its own entry. Days go through
@@ -143,14 +149,21 @@ async function pass(client: SupabaseClient, userId: string, daysRecorded: string
   for (const entry of queued) {
     const { ratedAt, ...fields } = entry;
     if (readOutbox(userId).ratings[cardKey(entry.packId, entry.cardIndex)]?.ratedAt !== ratedAt) continue;
+    // A rating whose own write is still out hears what this replay came to.
+    const settle = replayStarts(userId, entry.packId, entry.cardIndex, ratedAt);
     let error: ReadFailure | null;
+    let created = false;
     try {
-      ({ error } = await sendCardRating(client, { userId, ...fields }, { sleep: noWait }));
+      ({ error, created } = await sendCardRating(client, { userId, ...fields }, { sleep: noWait, ratedAt }));
     } catch (err) {
       error = { message: String(err), code: "" };
     }
-    if (error && worthKeeping(error)) return;
+    if (error && worthKeeping(error)) {
+      settle({ state: "kept" });
+      return;
+    }
     dropRating(userId, entry.packId, entry.cardIndex, ratedAt);
+    settle(error ? { state: "refused", error } : { state: "landed", created });
   }
   for (const day of [...readOutbox(userId).days].sort()) {
     const { recorded, retry } = await recordStudyDayAt(client, userId, day);

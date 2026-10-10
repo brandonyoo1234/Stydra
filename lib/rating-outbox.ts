@@ -166,10 +166,10 @@ export function pending(userId: string): { ratings: number; days: number } {
 
 /**
  * The ratings a write of this tab is out for right now: account, card and the
- * time the rating was given. Memory only. After a reload nothing is out, and
- * every entry storage still holds is one nobody answered.
+ * time the rating was given, and how many writes. Memory only. After a reload
+ * nothing is out, and every entry storage still holds is one nobody answered.
  */
-const out = new Set<string>();
+const out = new Map<string, number>();
 const outKey = (userId: string, packId: number, cardIndex: number, ratedAt: number) =>
   `${userId}/${cardKey(packId, cardIndex)}/${ratedAt}`;
 
@@ -177,13 +177,69 @@ const outKey = (userId: string, packId: number, cardIndex: number, ratedAt: numb
  * Say that this rating's write is out, before queuing it. Returns what to call
  * once the write has been answered or given up on, whichever way it went; a
  * rating still in the box then is a kept one, and listeners hear that it is.
+ *
+ * Counted, because one rating can have two writes out: its own, and the one
+ * that puts it back after an older write landed on top of it
+ * (lib/card-progress.ts). The rating is out until the last of them is answered.
  */
 export function holdAsOut(userId: string, packId: number, cardIndex: number, ratedAt: number): () => void {
   const key = outKey(userId, packId, cardIndex, ratedAt);
-  out.add(key);
+  out.set(key, (out.get(key) ?? 0) + 1);
+  let released = false;
   return () => {
-    if (out.delete(key)) for (const l of listeners) l(userId);
+    if (released) return;
+    released = true;
+    const left = (out.get(key) ?? 1) - 1;
+    if (left > 0) {
+      out.set(key, left);
+      return;
+    }
+    out.delete(key);
+    replays.delete(key);
+    for (const l of listeners) l(userId);
   };
+}
+
+/**
+ * What a flush's replay of an entry came to: the database took it, the
+ * database refused it, or the connection failed and the entry is still kept.
+ */
+export type ReplayOutcome =
+  | { state: "landed"; created: boolean }
+  | { state: "refused"; error: { message: string; code?: string } }
+  | { state: "kept" };
+
+/**
+ * The newest replay of each rating a write of this tab is out for. Memory
+ * only, and only while that write is out (`holdAsOut`'s release forgets it).
+ *
+ * A rating and a replay of its entry can be out at the same moment, and the
+ * rating's own request can be the one that fails. The box cannot say what
+ * happened then: an entry that is gone was landed, refused, or replaced by a
+ * newer rating, and an entry still there may have a replay one turn from
+ * landing it. This is where the rating reads which, before it tells a screen
+ * whose promise is "saved" that it did not save.
+ */
+const replays = new Map<string, Promise<ReplayOutcome>>();
+
+/**
+ * Say that a replay of this entry is about to go out. Returns what to call
+ * with what it came to. Recorded only for a rating whose own write is out:
+ * nobody else is waiting to hear.
+ */
+export function replayStarts(userId: string, packId: number, cardIndex: number, ratedAt: number): (outcome: ReplayOutcome) => void {
+  const key = outKey(userId, packId, cardIndex, ratedAt);
+  if (!out.has(key)) return () => {};
+  let settle: (outcome: ReplayOutcome) => void = () => {};
+  replays.set(key, new Promise<ReplayOutcome>((resolve) => {
+    settle = resolve;
+  }));
+  return settle;
+}
+
+/** What the newest replay of this rating came to, once it has; nothing when there was none. */
+export function replayOf(userId: string, packId: number, cardIndex: number, ratedAt: number): Promise<ReplayOutcome> | undefined {
+  return replays.get(outKey(userId, packId, cardIndex, ratedAt));
 }
 
 /**
