@@ -613,6 +613,20 @@ export function ReviewSession({
     if (focusIsLost(document.activeElement, document.body)) firstCard.current?.focus({ preventScroll: true });
   }, [step]);
 
+  // And the answer. Show answer is drawn only while the card is face down, so
+  // pressing it from the keyboard removes the button that was pressed: focus
+  // was on <body>, nothing was read out, and a screen reader's place went back
+  // to the top of the page on every card. The card takes it. Its name is now
+  // the answer face and it reports expanded, so the answer is read once and
+  // the three ratings are the next tab stops. Same rule as the effect above:
+  // only when nothing else holds focus, so a press on the card itself, the
+  // tutor's field and Exit are left alone, and without scrolling, because the
+  // ratings row has just been brought into view by its own effect.
+  useEffect(() => {
+    if (!flipped) return;
+    if (focusIsLost(document.activeElement, document.body)) firstCard.current?.focus({ preventScroll: true });
+  }, [flipped]);
+
   // The streak, read once the summary is up and today is known to be on
   // record, and only then: before that there is no sentence a number could go
   // in, and a day that was not saved is told so without one. One read a
