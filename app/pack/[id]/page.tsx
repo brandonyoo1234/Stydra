@@ -19,7 +19,9 @@ import { kept } from "@/lib/rating-outbox";
 import { trackFirstStudy } from "@/lib/first-study";
 import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
-import { ratingRun } from "@/lib/study-fx";
+import { finishStreak, ratingRun } from "@/lib/study-fx";
+import { readFinishStreak, type FinishStreakRead } from "@/lib/finish-streak";
+import { changedColumns, EDIT_READ_MS, within } from "@/lib/pack-edit";
 import { Confetti } from "@/components/Confetti";
 import { finishCelebrates, NO_RUN, quietRun, runAfterPress, runEases, type PackRun } from "@/lib/study-finish";
 import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
@@ -502,6 +504,9 @@ function FlashcardItem({
 }
 
 /* ── Study Mode (full-screen overlay) ─────────────────────────── */
+/** The widest count the finish's streak row is sized for. See ReviewSession's. */
+const STREAK_ROOM = 888;
+
 function StudyMode({
   flashcards: initialFlashcards,
   cardProgress: liveProgress,
@@ -515,8 +520,23 @@ function StudyMode({
   missedFromQuiz,
   quizHref,
   onRetake,
+  streakFor,
+  dayRecorded,
 }: {
   flashcards: Flashcard[];
+  /**
+   * Whose streak the finished summary names, and whether today is known to be
+   * on their record.
+   *
+   * This overlay is the first finish a new account sees (signup, onboarding,
+   * upload, here) and it said how many cards were rated and nothing about the
+   * day: the streak, which is most of why anyone comes back tomorrow, was on
+   * the daily review's finish alone. `dayRecorded` is true only once a
+   * rating's own write of the day has answered that it landed, so a day the
+   * connection dropped is never called locked in: the line stays empty.
+   */
+  streakFor?: string | null;
+  dayRecorded?: boolean;
   /**
    * This deal is the quiz's "Study the N cards you missed", and `quizHref` is
    * the quiz it came from.
@@ -750,6 +770,29 @@ function StudyMode({
   // on the press of Exit that pauses it.
   const doneRef = useFocusOnArrival<HTMLHeadingElement>(showSummary);
 
+  // The streak line under the finished summary's sub-heading. Its room is
+  // there whenever the finish is (`streakRoom`), so the sentence arrives into
+  // a row that was already as tall as it; the paused panel has neither.
+  //
+  // Read once, when the summary is up and the day is known recorded, as
+  // components/ReviewSession.tsx does. `undefined` is "not answered yet" and
+  // draws nothing. `null` is a read that failed: the day is on record all the
+  // same, so that says the sentence without a number (`finishStreak`).
+  const streakRoom = showSummary && passDone && deck.done > 0 && !!streakFor;
+  const streakDue = streakRoom && dayRecorded === true;
+  const [streak, setStreak] = useState<FinishStreakRead | null | undefined>(undefined);
+  const streakAsked = useRef(false);
+  useEffect(() => {
+    if (!streakDue || !streakFor || streakAsked.current) return;
+    streakAsked.current = true;
+    void readFinishStreak(supabase, streakFor).then(setStreak);
+  }, [streakDue, streakFor]);
+  const streakLine = finishStreak(
+    { known: streakDue && streak !== undefined, recorded: true },
+    streak?.streak ?? null,
+    streak?.returning ?? false,
+  );
+
   useEffect(() => {
     // The shortcuts belong to the card, and on the summary there isn't one.
     // Left listening, Space turned an invisible card over and a digit then
@@ -913,6 +956,26 @@ function StudyMode({
                 <>{passDone ? t("pack.reviewedAll", { total }) : t("pack.ratedSoFar", { done: deck.done, total })}</>
               )}
             </p>
+            {/* The day counted, said where the first session ends. The three
+                sizers are every sentence the row can hold, stacked in one grid
+                cell and invisible, so the row is its full height from the
+                summary's first frame and the count lands without moving the
+                tally under it. Nothing is drawn until the day's write has
+                answered and the read of the study days has too. */}
+            {streakRoom && (
+              <p data-streak-line className="mt-1 grid text-sm" style={{ color: S.primary }}>
+                <span aria-hidden className="invisible col-start-1 row-start-1">{t("review.streakSafe")}</span>
+                <span aria-hidden className="invisible col-start-1 row-start-1">{t("review.streakDays", { count: STREAK_ROOM })}</span>
+                <span aria-hidden className="invisible col-start-1 row-start-1">{t("review.streakBack")}</span>
+                {streakLine.line === "days" ? (
+                  <span key="days" data-streak-said className="col-start-1 row-start-1">{t("review.streakDays", { count: streakLine.count })}</span>
+                ) : streakLine.line === "back" ? (
+                  <span key="back" data-streak-said className="col-start-1 row-start-1">{t("review.streakBack")}</span>
+                ) : streakLine.line === "safe" ? (
+                  <span key="safe" data-streak-said className="col-start-1 row-start-1">{t("review.streakSafe")}</span>
+                ) : null}
+              </p>
+            )}
             <div className="rows mt-6 text-left" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
               <div className="flex items-baseline justify-between py-2.5">
                 <span className="text-sm" style={{ color: S.text }}>{t("pack.easy")}</span>
@@ -1800,6 +1863,14 @@ function PackScreen({ id }: { id: string }) {
     flashcards: Flashcard[];
   } | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  // Edit is reading the row before it opens: see `startEdits`. The ref is the
+  // guard a second press meets; the state is what the button says meanwhile.
+  const openingEdits = useRef(false);
+  const [editOpening, setEditOpening] = useState(false);
+  // Today is on this student's record: a rating's write of the day answered
+  // that it landed. Never set by a write that failed, so it is "known
+  // recorded" or nothing.
+  const [dayRecorded, setDayRecorded] = useState(false);
   /**
    * The deck the study overlay is open over, or null when it is closed.
    *
@@ -2600,7 +2671,10 @@ function PackScreen({ id }: { id: string }) {
     // so a Supabase blip during the mount used to cost the whole day even
     // though the student then sat and rated forty cards. This is a second
     // chance at it, and it's idempotent per day, so nothing double-counts.
-    logStudySession(supabase, userId);
+    //
+    // Its answer is kept: the finished summary says the streak only on a day
+    // this write has said is on record (`dayRecorded`, read by StudyMode).
+    void logStudySession(supabase, userId).then((recorded) => { if (recorded) setDayRecorded(true); });
     // A rated card is a session, and the install banner waits for one before
     // it asks — see lib/install-boot.ts for what asking sooner was costing.
     // Below the two calls above rather than between them: they are a pair, and
@@ -2650,7 +2724,11 @@ function PackScreen({ id }: { id: string }) {
     // On the sample the date is also the answer to onboarding's question, so
     // it is kept where /upload looks for one: the first pack of their own gets
     // the day they said last, here, rather than an older one or none.
-    if (isSample) saveExamIntent(userId, date);
+    //
+    // Only while the sample is the one pack they have. A student with packs of
+    // their own who dates the sample is planning the sample, and the day used
+    // to land on whatever they uploaded next, a different subject's exam.
+    if (isSample && ownsOtherPack === false) saveExamIntent(userId, date);
     // The save brought every card of this pack that was due after the exam's
     // ceiling in to it, so the rows on screen get the same move: the summary's
     // "Next review" line and the calendar link under it are read off this
@@ -2811,9 +2889,61 @@ function PackScreen({ id }: { id: string }) {
 
   // ── Edit / share ────────────────────────────────────────────────
 
-  /** Open the editor over a copy of what is on screen, so Cancel can undo. */
-  function startEdits() {
-    setBeforeEdits({ title, studyGuide, keyConcepts, flashcards });
+  /**
+   * Open the editor on the pack as the database holds it now, over a copy
+   * Cancel can put back.
+   *
+   * It used to open on what this page loaded when it was opened. A page left
+   * open on a laptop still showed last night's cards after its owner corrected
+   * one on a phone, and Save then wrote the old card back. So the four columns
+   * are read again first, by id and by owner, and whichever of them moved is
+   * put on screen before the editor opens: the copy kept for Cancel and for
+   * Save's "what changed" is the current row. Cards keep their positions, as
+   * at load, because card_progress addresses them by index.
+   *
+   * A read that fails, finds nothing or takes longer than `EDIT_READ_MS`
+   * opens the editor on what is on screen, as before (lib/pack-edit.ts).
+   */
+  async function startEdits() {
+    // One read a press: a second press while the first is out would open the
+    // editor again, over whatever had been typed since.
+    if (openingEdits.current) return;
+    openingEdits.current = true;
+    setEditOpening(true);
+    let shown = { title, studyGuide, keyConcepts, flashcards };
+    try {
+      if (pack && userId) {
+        const answer = await within(
+          supabase.from("packs")
+            .select("title, study_guide, key_concepts, flashcards")
+            .eq("id", pack.id)
+            .eq("user_id", userId)
+            .maybeSingle(),
+          EDIT_READ_MS,
+        );
+        const row = answer && !answer.error ? answer.data : null;
+        if (row) {
+          const fresh = {
+            title: typeof row.title === "string" ? row.title : shown.title,
+            studyGuide: coerceSteps(row.study_guide),
+            keyConcepts: coerceConcepts(row.key_concepts),
+            flashcards: coerceStoredCards(row.flashcards),
+          };
+          // Only what moved is set, so a pack nobody else touched keeps the
+          // arrays it had and nothing that reads them runs again.
+          const moved = changedColumns(shown, fresh);
+          if ("title" in moved) setTitle(fresh.title);
+          if ("study_guide" in moved) setStudyGuide(fresh.studyGuide);
+          if ("key_concepts" in moved) setKeyConcepts(fresh.keyConcepts);
+          if ("flashcards" in moved) setFlashcards(fresh.flashcards);
+          shown = fresh;
+        }
+      }
+    } finally {
+      openingEdits.current = false;
+      setEditOpening(false);
+    }
+    setBeforeEdits(shown);
     setConfirmCancel(false);
     setWriteError(null);
     setEditMode(true);
@@ -2848,6 +2978,17 @@ function PackScreen({ id }: { id: string }) {
     // the owner is signed in, so this is unreachable — but an unscoped save is
     // not the fallback for an unreadable session.
     if (!userId || !pack) { setWriteError(t("pack.saveFailed")); return; }
+    // Only the columns this editor changed since Edit opened it. All four went
+    // every time, so renaming a pack on a page that had been open a while wrote
+    // that page's old cards over a correction made somewhere else since. With
+    // nothing changed there is nothing to send, and Save closes the editor.
+    const changes = changedColumns(beforeEdits, { title, studyGuide, keyConcepts, flashcards });
+    if (Object.keys(changes).length === 0) {
+      setConfirmCancel(false);
+      setWriteError(null);
+      setEditMode(false);
+      return;
+    }
     setSaving(true);
     setWriteError(null);
     try {
@@ -2866,7 +3007,7 @@ function PackScreen({ id }: { id: string }) {
       // UI, so saying so in the filter costs a collaborator nothing they were
       // offered — and it turns "we hope the database refuses" into a refusal.
       const result = await supabase.from("packs")
-        .update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards })
+        .update(changes)
         .eq("id", pack.id)
         .eq("user_id", userId)
         .select("id");
@@ -3501,6 +3642,8 @@ function PackScreen({ id }: { id: string }) {
           missedFromQuiz={studyDeal.kind === "missed"}
           quizHref={`/quiz/${id}`}
           onRetake={() => { forgetFinishedQuiz(userId, packId); }}
+          streakFor={userId}
+          dayRecorded={dayRecorded}
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
@@ -3525,6 +3668,8 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease, from) => rateCard(weakSpotsPairs[sessionIdx].idx, ease, from)}
           onExit={() => setWeakSpotsMode(false)}
           modeLabel={t("pack.weakSpotsLabel", { count: weakSpotsPairs.length })}
+          streakFor={userId}
+          dayRecorded={dayRecorded}
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
@@ -3538,6 +3683,8 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease, from) => rateCard(duePairs[sessionIdx].idx, ease, from)}
           onExit={() => setDueMode(false)}
           modeLabel={t("pack.dueTodayLabel", { count: duePairs.length })}
+          streakFor={userId}
+          dayRecorded={dayRecorded}
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
@@ -3695,6 +3842,16 @@ function PackScreen({ id }: { id: string }) {
                           style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                           {t("pack.tutorTyped")}
                         </span>
+                        {/* The allowance the voice link names, under the same
+                            condition and for the same reason: free is a real
+                            number of replies, and a browser without speech
+                            recognition is no reason to be told less. */}
+                        {plan === "free" && PLAN_CHAT_QUOTA.free > 0 && (
+                          <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
+                            style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
+                            {t("pack.tutorFreeReplies", { count: PLAN_CHAT_QUOTA.free })}
+                          </span>
+                        )}
                       </button>
                     )}
                     {flashcards.length > 0 && speechSupported && (
@@ -3760,7 +3917,7 @@ function PackScreen({ id }: { id: string }) {
                             caller, so hiding it under 640px left a phone with
                             no way to rename a pack or correct a wrong card.
                             The 44px a thumb needs is .btn-ghost's own floor. */}
-                        <button onClick={startEdits}
+                        <button onClick={startEdits} aria-busy={editOpening}
                           className="btn-ghost px-4 py-2 text-sm">{t("pack.edit")}</button>
                         {/* Once anyone joins, the label is a bare number beside a
                             silhouette — "3", with nothing saying three of what.
@@ -4597,7 +4754,7 @@ function PackScreen({ id }: { id: string }) {
                 swap is still Cancel's question (see `cancelEdits`), and a
                 failed save is said on the bar it was pressed on. */}
             {editMode && (
-              <PackEditBar error={writeError}>
+              <PackEditBar error={writeError} onDismiss={() => setWriteError(null)} closeLabel={t("common.close")}>
                 {/* Half the row each on a phone. The question is a sentence
                     ("Undo your changes? Everything you have typed..."), so
                     once asked it takes the row and Save the one under it. */}

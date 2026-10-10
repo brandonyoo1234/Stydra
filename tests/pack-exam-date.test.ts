@@ -113,7 +113,8 @@ test("the plan section's own Save does not move the page", () => {
 
 test("a date saved on the sample is kept for the first pack of their own", () => {
   const stored = SAVE.indexOf("setExamDate(date);");
-  const kept = SAVE.indexOf("if (isSample) saveExamIntent(userId, date);");
+  // Only while the sample is their one pack: tests/exam-intent.test.ts.
+  const kept = SAVE.indexOf("if (isSample && ownsOtherPack === false) saveExamIntent(userId, date);");
   assert.notEqual(kept, -1, "the sample's date never reaches the place /upload reads");
   // After the refusal's early return: a date the server did not take is not
   // one to carry forward.

@@ -236,7 +236,8 @@ test("rating a card logs the day as well as the count", () => {
   // design, so a Supabase blip during the mount cost the whole day even when
   // the student then sat and rated forty cards. Adjacent to the count, so a
   // future edit has to notice it.
-  assert.match(PACK, /incrementReviewedToday\(userId\);\s*logStudySession\(supabase, userId\);/);
+  // (`void … .then(`: its answer is now kept, for the finish's streak line.)
+  assert.match(PACK, /incrementReviewedToday\(userId\);\s*(?:void )?logStudySession\(supabase, userId\)[;.]/);
 });
 
 /*

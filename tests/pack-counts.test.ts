@@ -390,7 +390,9 @@ const WANTS_THE_CARDS: Record<string, { reads: number; why: string }> = {
   // packs used to arrive as a count alone — which is exactly why a member's
   // ratings on them were never offered back.
   "lib/study-packs.ts": { reads: 1, why: "the queue, the weak spots and the counts are all card-level" },
-  "app/pack/[id]/page.tsx": { reads: 1, why: "the study screen renders every one of them" },
+  // Twice: the load, and Edit's read of the one row before the editor opens,
+  // so a page left open rewrites the cards as they are now (lib/pack-edit.ts).
+  "app/pack/[id]/page.tsx": { reads: 2, why: "the study screen renders every one of them, and the editor opens on them as they are now" },
   "app/quiz/[id]/page.tsx": { reads: 1, why: "the questions are made from the cards" },
   "lib/account-export.ts": { reads: 2, why: "the export is the student's cards; the type and the value" },
   "lib/pack-content.ts": { reads: 2, why: "what the model is given to write from" },

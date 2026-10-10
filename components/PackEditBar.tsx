@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { S } from "@/lib/theme-tokens";
 import { bottomReserved } from "@/lib/bottom-reserve";
 import { watchEditBar } from "@/lib/edit-bar";
+import { Icon } from "@/components/Icon";
 
 /**
  * Cancel and Save for the pack editor, on the screen from any card.
@@ -21,8 +22,17 @@ import { watchEditBar } from "@/lib/edit-bar";
  * page gives it a row of its own instead of squeezing Save.
  *
  * `error` is the failed save, said here because here is where Save was pressed.
+ * It can be put away, like the same sentence outside the editor: it sat over
+ * the last card until the next Save or a Cancel, and Cancel costs the rewrite.
+ * `onDismiss` only clears the sentence. Save stays where it was.
  */
-export function PackEditBar({ error, children }: { error: string | null; children: ReactNode }) {
+export function PackEditBar({ error, onDismiss, closeLabel, children }: {
+  error: string | null;
+  onDismiss: () => void;
+  /** The X's name in the reader's language: the page's `common.close`. */
+  closeLabel: string;
+  children: ReactNode;
+}) {
   const bar = useRef<HTMLDivElement>(null);
   const [below, setBelow] = useState(0);
 
@@ -51,7 +61,11 @@ export function PackEditBar({ error, children }: { error: string | null; childre
         borderTop: `1px solid ${S.border}`,
       }}>
       {error && (
-        <p role="alert" className="mb-2 text-sm" style={{ color: "#F87171" }}>{error}</p>
+        <div role="alert" data-edit-error="" className="mb-2 flex items-start gap-2 text-sm" style={{ color: "#F87171" }}>
+          <p className="min-w-0 flex-1 py-3">{error}</p>
+          <button type="button" onClick={onDismiss} aria-label={closeLabel}
+            className="flex h-11 w-11 shrink-0 items-center justify-center"><Icon name="x" size={16} weight={2} /></button>
+        </div>
       )}
       <div className="flex flex-wrap gap-2 sm:justify-end">{children}</div>
     </div>

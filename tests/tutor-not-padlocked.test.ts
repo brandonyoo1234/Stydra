@@ -193,6 +193,24 @@ test("the /pack pill says what free comes with, off the table the route meters w
     'the allowance pill has no `PLAN_CHAT_QUOTA.free > 0` guard — the day free is walled it would read "0 free replies a month"'
   );
 
+  // And the typed tutor's button, which is the whole entrance on a browser
+  // without speech recognition (Firefox, most in-app browsers). It said
+  // "Typed" and no allowance, so the students with the fewest ways in were the
+  // ones not told free comes with replies.
+  const pills = [...PACK.matchAll(/t\("pack\.tutorFreeReplies",\s*\{\s*count:\s*PLAN_CHAT_QUOTA\.free\s*\}\)/g)];
+  assert.equal(pills.length, 2, "the allowance is said on the voice link and on the typed button, once each");
+  for (const pill of pills) {
+    const around = guardsAt(PACK, pill.index);
+    assert.ok(around.some((g) => /\bplan === "free"/.test(g)), "an allowance pill is drawn to a subscriber, or before the plan is read");
+    assert.ok(around.some((g) => /PLAN_CHAT_QUOTA\.free > 0/.test(g)), "an allowance pill would read 0 the day free is walled");
+  }
+  const typed = tutorEntrances().find(
+    ([rel, el]) => rel === "app/pack/[id]/page.tsx" && el.startsWith("<button") && el.includes("openTypedTutor")
+  );
+  assert.ok(typed, "the /pack typed tutor button is gone");
+  assert.match(typed[1], /t\("pack\.tutorTyped"\)/);
+  assert.match(typed[1], /t\("pack\.tutorFreeReplies"/, "the typed tutor's button does not say what free comes with");
+
   const copy = en.pack.tutorFreeReplies;
   for (const form of Object.values(copy)) {
     assert.match(form, /\{count\}/, `"${form}" does not print the count it is sent`);

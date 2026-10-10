@@ -116,12 +116,37 @@ test("Cancel keeps its question, Save its busy state, and neither is pushed off 
 test("a failed save is said on the bar, once", () => {
   const { open } = barSpan(PAGE);
   assert.match(PAGE.slice(open, tagEnd(PAGE, open)), /error=\{writeError\}/);
-  assert.match(BAR, /\{error && \(\s*<p role="alert"[^>]*>\{error\}<\/p>\s*\)\}/);
+  // One alert, holding the sentence and the X that puts it away.
+  assert.equal([...BAR.matchAll(/role="alert"/g)].length, 1);
+  assert.match(BAR, /\{error && \(\s*<div role="alert"[^>]*>\s*<p[^>]*>\{error\}<\/p>/);
   // The fixed banner at the top of the screen steps aside for it, or a screen
   // reader hears one failure twice.
   const banners = [...PAGE.matchAll(/\{writeError && ([^(]*)\(\s*<div role="alert"/g)];
   assert.equal(banners.length, 1, "the page's own write-failure banner moved; this test reads its condition");
   assert.match(banners[0][1], /^!editMode && $/);
+});
+
+test("the failed-save sentence on the bar can be put away, and Save stays", () => {
+  // Outside the editor the same sentence has an X. Here it had none: it sat
+  // over the last card until the next Save or a Cancel, and Cancel costs the
+  // rewrite. Measured on main at 390x844 with the PATCH failing: no button in
+  // the alert at all.
+  const alert = BAR.slice(BAR.indexOf('<div role="alert"'));
+  const x = alert.slice(alert.indexOf("<button"), tagEnd(alert, alert.indexOf("<button")));
+  assert.match(x, /onClick=\{onDismiss\}/, "the X on the bar's sentence does not run onDismiss");
+  assert.match(x, /aria-label=\{closeLabel\}/, "the X has no name");
+  assert.match(x, /type="button"/);
+  // 44px a side, the size every other X on a phone is.
+  const classes = classesOf(x);
+  assert.ok(classes.includes("h-11") && classes.includes("w-11"), `the X is smaller than 44px: ${classes.join(" ")}`);
+  assert.ok(classes.includes("shrink-0"), "a long sentence would squeeze the X");
+
+  // The page's press clears the sentence and nothing else: the editor stays
+  // open, with what was typed, and Save is where it was.
+  const { open } = barSpan(PAGE);
+  const tag = PAGE.slice(open, tagEnd(PAGE, open));
+  assert.match(tag, /onDismiss=\{\(\) => setWriteError\(null\)\}/);
+  assert.match(tag, /closeLabel=\{t\("common\.close"\)\}/);
 });
 
 test("the bar rides the foot of the screen, above the tab bar, and is not fixed", () => {

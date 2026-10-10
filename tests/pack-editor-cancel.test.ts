@@ -37,11 +37,23 @@ const setterFor = (field: string) => `set${field[0].toUpperCase()}${field.slice(
  *
  * `study_guide: studyGuide` is a column name and a state name; the state name
  * is the one Cancel has to restore, so it is the value side that is read.
+ *
+ * The page no longer sends a literal: it sends `changedColumns(before, {...})`,
+ * the columns that differ from what Edit opened on (lib/pack-edit.ts). What
+ * Cancel has to restore is still every field Save could send, so when the
+ * update is a name, the fields are read off the draft that name was built from.
  */
 function savedFields(source: string): string[] {
-  const save = functions(source).find((f) => f.body.includes("setEditMode(false)") && f.body.includes(".update({"));
+  const save = functions(source).find((f) => f.body.includes("setEditMode(false)") && f.body.includes(".update("));
   assert.ok(save, "nothing in this screen saves the editor any more");
-  const open = save.body.indexOf("{", save.body.indexOf(".update("));
+  let from = save.body.indexOf(".update(");
+  const named = /^\.update\((\w+)\)/.exec(save.body.slice(from))?.[1];
+  if (named) {
+    const built = new RegExp(`\\bconst ${named} = changedColumns\\(\\w+,\\s*\\{`).exec(save.body);
+    assert.ok(built, `the save sends \`${named}\`, and nothing here says which fields that is built from`);
+    from = built.index + built[0].length - 1;
+  }
+  const open = save.body.indexOf("{", from);
   const body = save.body.slice(open + 1, blockEnd(save.body, open) - 1);
   return body.split(",").map((entry) => entry.split(":").pop()!.trim()).filter((name) => /^[a-z]\w*$/.test(name));
 }

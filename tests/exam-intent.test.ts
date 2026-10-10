@@ -244,3 +244,15 @@ test("the date waits for the student's own first pack, never the sample row", ()
   assert.doesNotMatch(OFFER, /exam/i, "the offer writes or reads an exam date itself");
   assert.doesNotMatch(withoutComments(src("lib/open-demo-pack.ts")), /exam/i, "the sample insert carries an exam date");
 });
+
+test("dating the sample is only the answer to onboarding's question while the sample is the one pack they have", () => {
+  // The pack screen kept the sample's exam date for the first pack of their
+  // own under `isSample` alone. A student with packs already who reopened the
+  // sample and dated it was planning the sample; the day then landed on
+  // whatever they uploaded next, a different subject's exam. `ownsOtherPack`
+  // is the read the same screen already makes, and null (not answered, or a
+  // read that failed) is not a no.
+  const PACK = withoutComments(src("app/pack/[id]/page.tsx"));
+  const calls = [...PACK.matchAll(/^.*saveExamIntent\(.*$/gm)].map((m) => m[0].trim());
+  assert.deepEqual(calls, ["if (isSample && ownsOtherPack === false) saveExamIntent(userId, date);"]);
+});
