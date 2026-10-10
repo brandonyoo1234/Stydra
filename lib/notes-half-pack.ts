@@ -60,6 +60,10 @@ export type PackWritten = {
  * Only an update that ran and matched nothing falls back to one, because that
  * is a row the student deleted in the meantime, and a pack with nowhere to
  * go is worse than a new row.
+ *
+ * A write over the half takes the student's ratings of the half's cards with
+ * it (`clearRatings`), and a half too short to be written first looks whether
+ * its row is still there (`rowIsGone`).
  */
 export async function writePack(
   db: SupabaseClient,
@@ -71,7 +75,15 @@ export async function writePack(
   const cards = pack.flashcards?.length ?? 0;
   const plan = packWrite(held, cards, whole);
 
-  if (held && plan === "keep") return { id: held.id, held, wrote: false };
+  // A shorter second half leaves the row as it is, if the row is still there.
+  // This used to answer without asking, and the saved link then opened a pack
+  // the student had deleted from the library while the retry ran. Only a clean
+  // "no such row" sends this half on to a row of its own; a look that failed
+  // says nothing about the row, and a second row beside a half that may well
+  // be there is the thing this file exists to prevent.
+  if (held && plan === "keep" && !(await rowIsGone(db, userId, held.id))) {
+    return { id: held.id, held, wrote: false };
+  }
 
   const columns = {
     title: pack.title,
@@ -90,7 +102,10 @@ export async function writePack(
       // "no rows" is the one answer here that is not a failure.
       .select("id");
     if (error || !data) return null;
-    if (data.length > 0) return { id: held.id, held: whole ? null : { id: held.id, cards }, wrote: true };
+    if (data.length > 0) {
+      await clearRatings(db, userId, held.id);
+      return { id: held.id, held: whole ? null : { id: held.id, cards }, wrote: true };
+    }
   }
 
   const { data, error } = await db
@@ -105,4 +120,47 @@ export async function writePack(
   if (error || !data) return null;
   const id = (data as { id: number }).id;
   return { id, held: whole ? null : { id, cards }, wrote: true };
+}
+
+/**
+ * Whether the held row has left the library: true only on a clean, empty
+ * answer. Read as a list, because `.single()` turns "no rows" into an error
+ * and that is the one answer being asked for. Asked once: supabase-js sends a
+ * read that got no answer three more times over seven seconds, the student
+ * is watching "saving", and a look that fails costs nothing but the old
+ * behaviour.
+ */
+async function rowIsGone(db: SupabaseClient, userId: string, packId: number): Promise<boolean> {
+  try {
+    const { data, error } = await db.from("packs").select("id").eq("id", packId).eq("user_id", userId).retry(false);
+    return !error && Array.isArray(data) && data.length === 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Forget what the student rated on the cards this row used to hold.
+ *
+ * `card_progress` knows a card as (pack_id, card_index), and the write above
+ * has just put another generation's cards at those indexes. A half that was
+ * opened and rated before Try again kept every rating on whatever card now
+ * sat in its place: a card never seen was hidden for days as Easy, or listed
+ * under weak spots as Forgot. All of them go, including one whose card
+ * happens to read the same, because nothing here can tell that it is the same
+ * card and a card dealt once more costs a tap where a card wrongly hidden
+ * costs the exam question.
+ *
+ * Called only after an update that matched the row, so never for a row this
+ * save did not write. Filtered on the student as well as the pack. Awaited so
+ * the pack cannot be opened ahead of it, but never the save's answer: the
+ * pack is in the library by now, and "not saved" would be false.
+ */
+async function clearRatings(db: SupabaseClient, userId: string, packId: number): Promise<void> {
+  try {
+    const { error } = await db.from("card_progress").delete().eq("pack_id", packId).eq("user_id", userId);
+    if (error) console.warn("[notes] ratings of the replaced half pack were not cleared", error.message);
+  } catch (err) {
+    console.warn("[notes] ratings of the replaced half pack were not cleared", err instanceof Error ? err.message : err);
+  }
 }

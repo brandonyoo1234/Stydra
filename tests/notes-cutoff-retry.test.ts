@@ -177,18 +177,50 @@ test("the question is asked by the button under the notice, and the erase waits 
  */
 
 type Row = { id: number; user_id: string; title: string; flashcards: unknown[] };
-type Call = { op: "insert" | "update"; filters: Record<string, unknown>; body: Record<string, unknown> };
+type Call = { op: "insert" | "update" | "look" | "clear"; filters: Record<string, unknown>; body: Record<string, unknown> };
 
 const ME = "user-a";
 
-/** Just enough of supabase-js for `writePack`: packs, insert, update, eq, select, single. */
+/**
+ * Just enough of supabase-js for `writePack`: packs with insert, update, eq,
+ * select and single, the look a shorter second half takes at its row, and the
+ * clear of `card_progress` behind a write over a half (both pinned over the
+ * wire in tests/notes-half-progress.test.ts).
+ */
 function library(rows: Row[], opts: { failUpdate?: boolean; failInsert?: boolean } = {}) {
   const calls: Call[] = [];
   let nextId = 900;
   const db = {
     from(table: string) {
+      if (table === "card_progress") {
+        return {
+          delete() {
+            const call: Call = { op: "clear", filters: {}, body: {} };
+            calls.push(call);
+            const chain = {
+              eq(col: string, val: unknown) { call.filters[col] = val; return chain; },
+              then(done: (answer: { error: null }) => void) { done({ error: null }); },
+            };
+            return chain;
+          },
+        };
+      }
       assert.equal(table, "packs");
       return {
+        select(cols: string) {
+          assert.equal(cols, "id");
+          const call: Call = { op: "look", filters: {}, body: {} };
+          calls.push(call);
+          const chain = {
+            eq(col: string, val: unknown) { call.filters[col] = val; return chain; },
+            async retry(on: boolean) {
+              assert.equal(on, false);
+              const hit = rows.filter((r) => Object.entries(call.filters).every(([k, v]) => (r as Record<string, unknown>)[k] === v));
+              return { data: hit.map((r) => ({ id: r.id })), error: null };
+            },
+          };
+          return chain;
+        },
         insert(body: Record<string, unknown>) {
           calls.push({ op: "insert", filters: {}, body });
           const run = () => {
@@ -246,7 +278,7 @@ test("a stream cut, then Try again that finishes, is one row holding the whole p
 
   const whole = await writePack(lib.db, ME, pack(12), half.held, true);
   assert.ok(whole);
-  assert.deepEqual(lib.calls.map((c) => c.op), ["insert", "update"], "Try again inserted a second pack");
+  assert.deepEqual(lib.calls.map((c) => c.op), ["insert", "update", "clear"], "Try again inserted a second pack");
   assert.deepEqual(
     lib.calls[1].filters, { id: half.id, user_id: ME },
     "the write over the half is not scoped to that row and its owner",
@@ -288,7 +320,7 @@ test("cut off twice: one row, and it keeps the larger half", async () => {
   assert.ok(first);
   let second = await writePack(lib.db, ME, pack(2), first.held, false);
   assert.ok(second, "leaving the row alone is not a failed save");
-  assert.deepEqual(lib.calls.map((c) => c.op), ["insert"], "a shorter second half was written");
+  assert.deepEqual(lib.calls.map((c) => c.op), ["insert", "look"], "a shorter second half was written");
   assert.equal(lib.rows.length, 1);
   assert.equal(lib.rows[0].flashcards.length, 5, "the retry shrank the pack in the library");
   assert.equal(second.id, first.id);
@@ -301,7 +333,7 @@ test("cut off twice: one row, and it keeps the larger half", async () => {
   assert.ok(first);
   second = await writePack(lib.db, ME, pack(5), first.held, false);
   assert.ok(second);
-  assert.deepEqual(lib.calls.map((c) => c.op), ["insert", "update"]);
+  assert.deepEqual(lib.calls.map((c) => c.op), ["insert", "update", "clear"]);
   assert.equal(lib.rows.length, 1);
   assert.equal(lib.rows[0].flashcards.length, 5);
   assert.deepEqual(second.held, { id: first.id, cards: 5 }, "a third run would not know the row grew");
