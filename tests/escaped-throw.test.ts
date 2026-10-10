@@ -112,11 +112,20 @@ const inside = (list: Span[], at: number) => list.some(([s, e]) => at > s && at 
  * as part of its contract rather than by accident — and `parseModelJson`,
  * which stands in for it on a model's text and throws where it would.
  *
- * `await refundRateLimit(` is the single exclusion, and it is the refund
- * itself — requiring the refund to be guarded in order to guard the refund is
- * the circle this rule would otherwise close. It is sound because that function
- * swallows its own failures, which is asserted below rather than assumed.
+ * `await refundRateLimit(` and `await voidRateLimit(` are the exclusion, and
+ * they are the handback itself — requiring the handback to be guarded in order
+ * to guard the handback is the circle this rule would otherwise close. It is
+ * sound because both functions swallow their own failures, which is asserted
+ * below rather than assumed.
+ *
+ * PREMISE WIDENED (w51): this used to excuse the refund alone, and the one
+ * route that hands back outside every try, /api/extract-youtube, used to
+ * refund there. It voids now — a failed import that reached a provider stays
+ * on the burst meter (tests/youtube-failed-import-is-still-counted.test.ts) —
+ * so the same exclusion has to cover the other handback, on the same terms.
  */
+const HANDBACK = /^await\s+(?:refund|void)RateLimit\s*\(/;
+
 function throwSites(source: string, from: number): { at: number; reads: string }[] {
   const { handlers } = spans(source);
   const out: { at: number; reads: string }[] = [];
@@ -124,7 +133,7 @@ function throwSites(source: string, from: number): { at: number; reads: string }
     const at = m.index;
     if (at < from) continue;
     if (inside(handlers, at)) continue;
-    if (/^await\s+refundRateLimit\s*\(/.test(source.slice(at))) continue;
+    if (HANDBACK.test(source.slice(at))) continue;
     out.push({ at, reads: source.slice(at, source.indexOf("(", at) + 1).replace(/\s+/g, " ") });
   }
   return out;
@@ -188,6 +197,8 @@ test("the scan knows a catch from a finally, and a body from a handler", () => {
   assert.deepEqual(ask("JSON.parse(x);"), ["JSON.parse("], "a parse throws by contract");
   assert.deepEqual(ask("try { JSON.parse(x); } catch { h(); }"), []);
   assert.deepEqual(ask("await refundRateLimit(id, 'x');"), [], "the refund is the exclusion");
+  assert.deepEqual(ask("await voidRateLimit(id, 'x');"), [], "and so is the other handback");
+  assert.deepEqual(ask("await voidRateLimitLater(id);"), ["await voidRateLimitLater("], "by name, not by prefix");
   assert.deepEqual(
     ask("try { g(); } catch (e) { h(e); }\nawait f();"),
     ["await f("],
@@ -195,34 +206,40 @@ test("the scan knows a catch from a finally, and a body from a handler", () => {
   );
 });
 
-test("the refund the scan excuses is one that cannot throw", () => {
+test("the handbacks the scan excuses are ones that cannot throw", () => {
   // The exclusion above is only sound while this holds. If somebody takes the
   // try out of refundRateLimit, a failed refund starts throwing out of the very
   // catch block that was handing the attempt back — and this rule would be
-  // waving it through.
+  // waving it through. The same for voidRateLimit, whose rename used to sit
+  // outside any try: supabase-js answers `{ error }` rather than throwing, and
+  // "usually" is all that is worth on a line a route runs with nothing around
+  // it.
   const limiter = withoutComments(src("lib/rate-limit.ts"));
-  const decl = /export\s+async\s+function\s+refundRateLimit\s*\(/.exec(limiter);
-  assert.ok(decl, "refundRateLimit is not declared where this rule expects it");
-  const body = block(limiter, limiter.indexOf("{", closeParen(limiter, decl.index + decl[0].length - 1)));
-  assert.ok(body.includes("api_usage"), "that is not the refund's body");
-  assert.deepEqual(
-    unguarded(body, 0).map((s) => s.reads),
-    [],
-    "refundRateLimit can throw now, so excusing it from this rule is no longer sound",
-  );
+  for (const name of ["refundRateLimit", "voidRateLimit"]) {
+    const decl = new RegExp(String.raw`export\s+async\s+function\s+${name}\s*\(`).exec(limiter);
+    assert.ok(decl, `${name} is not declared where this rule expects it`);
+    const body = block(limiter, limiter.indexOf("{", closeParen(limiter, decl.index + decl[0].length - 1)));
+    assert.ok(body.includes("api_usage"), `that is not ${name}'s body`);
+    assert.deepEqual(
+      unguarded(body, 0).map((s) => s.reads),
+      [],
+      `${name} can throw now, so excusing it from this rule is no longer sound`,
+    );
+  }
 });
 
 test("the exclusion is still load-bearing", () => {
   // Written down so it gets deleted rather than kept out of habit. Today
-  // /api/extract-youtube refunds on its own fall-through, outside every try it
-  // wrote; the day no route does that, this exclusion is dead weight hiding a
-  // rule nobody is testing.
+  // /api/extract-youtube hands the attempt back on its own fall-through — a
+  // void when a provider was asked, a refund when none was — outside every try
+  // it wrote; the day no route does that, this exclusion is dead weight hiding
+  // a rule nobody is testing.
   const sites = metered().filter((r) =>
-    [...r.src.matchAll(/await\s+refundRateLimit\s*\(/g)].some(
+    [...r.src.matchAll(/await\s+(?:refund|void)RateLimit\s*\(/g)].some(
       (m) => m.index > chargedFrom(r.src) && !inside(spans(r.src).guarded, m.index) && !inside(spans(r.src).handlers, m.index),
     ),
   );
-  assert.ok(sites.length >= 1, "no route refunds outside a try any more — drop the exclusion");
+  assert.ok(sites.length >= 1, "no route hands back outside a try any more — drop the exclusion");
 });
 
 test("no exception leaves a route that has already counted the attempt", () => {

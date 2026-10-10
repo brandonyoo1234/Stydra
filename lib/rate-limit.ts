@@ -767,22 +767,34 @@ export async function voidRateLimit(userId: string, route: RouteName): Promise<v
   }
   if (id === null) return;
 
-  const { error } = await admin
-    .from("api_usage")
-    .update({ route: voidRoute(route) })
-    .eq("id", id)
-    // The id already came from a read filtered on this user, so this changes
-    // nothing about which row is written. It says whose row it is in the write
-    // itself, which is what tests/owned-writes.test.ts asks of every write to a
-    // table with an owner column — an id on its own leaves the answer in a
-    // policy that isn't in this repo, and this runs as the service role, where
-    // there is no policy at all.
-    .eq("user_id", userId);
-  if (!error) return;
+  // In a try, like everything else here that talks to the database. A route
+  // calls this on its way out with nothing around it (/api/extract-youtube's
+  // fall-through does), so a write that throws instead of answering `{ error }`
+  // would replace the answer the student was about to get with a bare 500.
+  // tests/escaped-throw.test.ts excuses this call from its rule on the strength
+  // of that, and checks it.
+  let failure: unknown;
+  try {
+    const { error } = await admin
+      .from("api_usage")
+      .update({ route: voidRoute(route) })
+      .eq("id", id)
+      // The id already came from a read filtered on this user, so this changes
+      // nothing about which row is written. It says whose row it is in the write
+      // itself, which is what tests/owned-writes.test.ts asks of every write to a
+      // table with an owner column — an id on its own leaves the answer in a
+      // policy that isn't in this repo, and this runs as the service role, where
+      // there is no policy at all.
+      .eq("user_id", userId);
+    failure = error;
+  } catch (error) {
+    failure = error;
+  }
+  if (!failure) return;
 
   console.error(
     `[rate-limit] couldn't void ${route} for ${userId} — refunding instead`,
-    error,
+    failure,
   );
   await refundRateLimit(userId, route);
 }

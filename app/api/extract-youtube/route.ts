@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
 import { unreadableBody } from "@/lib/ai-error";
 import { fetchWithDeadline, raceDeadline } from "@/lib/fetch-deadline";
 import { captionLangs, pickCaptionTrack } from "@/lib/caption-track";
@@ -24,12 +24,22 @@ import { YoutubeTranscript } from "youtube-transcript";
  */
 const PROVIDER_DEADLINE_MS = 20_000;
 
+/**
+ * How many requests this one import has sent to a transcript provider.
+ *
+ * Counted where each request is made rather than worked out afterwards from
+ * which providers are configured, because it decides what a failed import
+ * costs: see the fall-through at the bottom of POST. One per request, so a
+ * provider added later has to say when it has left the building too.
+ */
+type Outbound = { sent: number };
+
 function extractVideoId(url: string): string | null {
   const match = url.match(/(?:v=|\/embed\/|\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
   return match?.[1] ?? null;
 }
 
-async function fetchViaSupadata(videoId: string, locale: Locale): Promise<string | null> {
+async function fetchViaSupadata(videoId: string, locale: Locale, outbound: Outbound): Promise<string | null> {
   const apiKey = process.env.SUPADATA_API_KEY;
   if (!apiKey) return null;
 
@@ -37,6 +47,7 @@ async function fetchViaSupadata(videoId: string, locale: Locale): Promise<string
   // answers with the video's default track, which for a Sinhala student
   // watching an English lecture with Sinhala captions is the wrong one — and
   // it is the first provider tried, so it decides for the other two.
+  outbound.sent++;
   const res = await fetchWithDeadline(
     `https://api.supadata.ai/v1/youtube/transcript?videoId=${videoId}&text=true&lang=${locale}`,
     { headers: { "x-api-key": apiKey } },
@@ -50,7 +61,8 @@ async function fetchViaSupadata(videoId: string, locale: Locale): Promise<string
   return data?.content?.trim() || null;
 }
 
-async function fetchViaInnerTube(videoId: string, locale: Locale): Promise<string | null> {
+async function fetchViaInnerTube(videoId: string, locale: Locale, outbound: Outbound): Promise<string | null> {
+  outbound.sent++;
   const playerRes = await fetchWithDeadline("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
     method: "POST",
     headers: {
@@ -80,6 +92,7 @@ async function fetchViaInnerTube(videoId: string, locale: Locale): Promise<strin
   const track = pickCaptionTrack(tracks, locale);
   if (!track) return null;
 
+  outbound.sent++;
   const captionRes = await fetchWithDeadline(track.baseUrl, {
     headers: { "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14)" },
   }, { ms: PROVIDER_DEADLINE_MS });
@@ -94,7 +107,7 @@ async function fetchViaInnerTube(videoId: string, locale: Locale): Promise<strin
     .replace(/\s+/g, " ").trim();
 }
 
-async function fetchViaLibrary(url: string, locale: Locale): Promise<string | null> {
+async function fetchViaLibrary(url: string, locale: Locale, outbound: Outbound): Promise<string | null> {
   const attempts = [
     () => YoutubeTranscript.fetchTranscript(url),
     ...captionLangs(locale).map((lang) => () => YoutubeTranscript.fetchTranscript(url, { lang })),
@@ -106,6 +119,7 @@ async function fetchViaLibrary(url: string, locale: Locale): Promise<string | nu
       // the request itself is left to finish into nothing. Worth it anyway —
       // three attempts that can each hang forever is three ways for the route
       // to end in a platform kill instead of an answer.
+      outbound.sent++;
       const transcript = await raceDeadline(attempt(), PROVIDER_DEADLINE_MS);
       if (transcript?.length) {
         return transcript.map((i) => i.text).join(" ").replace(/\s+/g, " ").trim();
@@ -159,9 +173,11 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "youtube");
   if (limited) return limited;
 
+  const outbound: Outbound = { sent: 0 };
+
   // 1. Supadata (bypasses IP blocks — requires SUPADATA_API_KEY env var)
   try {
-    const text = await fetchViaSupadata(videoId, locale);
+    const text = await fetchViaSupadata(videoId, locale, outbound);
     if (text) { console.log("[youtube] supadata success"); return NextResponse.json({ text }); }
   } catch (err) {
     console.error("[youtube] supadata threw:", err instanceof Error ? err.message : err);
@@ -169,7 +185,7 @@ export async function POST(req: Request) {
 
   // 2. Direct InnerTube ANDROID API
   try {
-    const text = await fetchViaInnerTube(videoId, locale);
+    const text = await fetchViaInnerTube(videoId, locale, outbound);
     if (text) { console.log("[youtube] innertube success"); return NextResponse.json({ text }); }
   } catch (err) {
     console.error("[youtube] innertube threw:", err instanceof Error ? err.message : err);
@@ -177,16 +193,40 @@ export async function POST(req: Request) {
 
   // 3. youtube-transcript library fallback
   try {
-    const text = await fetchViaLibrary(url, locale);
+    const text = await fetchViaLibrary(url, locale, outbound);
     if (text) { console.log("[youtube] library success"); return NextResponse.json({ text }); }
   } catch (err) {
     console.error("[youtube] library threw:", err instanceof Error ? err.message : err);
   }
 
   // All three providers came back empty. Whatever the cause — captions off, a
-  // private video, YouTube blocking us — the student has no transcript, so the
-  // attempt goes back.
-  await refundRateLimit(user.id, "youtube");
+  // private video, YouTube blocking us — the student has no transcript.
+  //
+  // The attempt used to go back whole: `refundRateLimit` deletes the usage row,
+  // and a deleted row is on neither the per-minute count nor the month's. So a
+  // request that fails was never counted by anything, and a request can be made
+  // to fail on purpose — any eleven characters that aren't a video will do. One
+  // free account looping this route reached Supadata on every turn, twelve
+  // times in under a second in the test that found it, with no ceiling: the
+  // paid key's shared allowance, which is every other student's YouTube import,
+  // and YouTube's patience with our address, spent by somebody who was never
+  // metered at all.
+  //
+  // So once anything has been sent, the row is voided instead: it stops being a
+  // `youtube` row and stays on the two meters that read the whole family
+  // (`spendRoutes` in lib/rate-limit.ts) — four a minute, and the month's
+  // fair-use ceiling. That second one is a cost to an honest student and is
+  // meant: this route has no plan quota apart from that ceiling, so a failed
+  // lookup now counts toward the month the way a successful one always has.
+  // What it bought is the lookup, and the lookup is what the ceiling is for.
+  //
+  // The plain refund is kept for the import that never left the process, which
+  // is the only kind that provably cost nothing. With InnerTube unconditional
+  // that is no request today; it is here so that a provider chain that can be
+  // skipped whole — every key missing, a kill switch — does not start charging
+  // for nothing.
+  if (outbound.sent > 0) await voidRateLimit(user.id, "youtube");
+  else await refundRateLimit(user.id, "youtube");
   return NextResponse.json(
     {
       error:
