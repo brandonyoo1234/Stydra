@@ -152,3 +152,79 @@ test("the mark the stylesheet keys on is still set before the first paint", () =
   assert.match(src("app/layout.tsx"), /setAttribute\("data-auth",/,
     "app/layout.tsx no longer sets `data-auth`; the stand-in would never take its room and the jump is back");
 });
+
+/*
+ * The mark is written once per document, and the buyer does not arrive by one.
+ *
+ * Measured with headless Chrome on main at 390x844, the plan read held 1.5 s:
+ * /auth?redirect=%2Fupgrade opened signed out, a sign-in through the form, and
+ * /upgrade reached by `router.push`. `data-auth` still said "out" with the
+ * token in storage, the stand-in was `display: none`, and "Try it risk-free"
+ * went 403 -> 520 (a shift of 0.057; Korean at 320: 403 -> 539). The page now
+ * asks the storage again on mount, in a layout effect, through
+ * app/upgrade/auth-mark.ts.
+ */
+const mark = withoutComments(src("app/upgrade/auth-mark.ts"));
+
+test("the page asks again whether a session is stored, before it paints", () => {
+  assert.match(page, /import \{ restampAuthMark \} from "\.\/auth-mark";/, "the page no longer imports `restampAuthMark`");
+  assert.match(page, /useLayoutEffect\(\(\) => \{ restampAuthMark\(\); \}, \[\]\);/,
+    "app/upgrade/page.tsx does not re-ask for `data-auth` in a mount-only layout effect: a visitor sent here by the router after signing in keeps \"out\", the stand-in holds no room, and the refund line jumps 117px");
+  assert.doesNotMatch(page, /useEffect\(\(\) => \{ restampAuthMark\(\)/, "the mark is re-asked in a passive effect, which is after the paint the stand-in has to be in");
+  assert.match(mark, /import \{ authAttrFor \} from "@\/lib\/auth-hint";/, "the re-ask no longer goes through `authAttrFor`, the rule the home uses");
+  assert.match(mark, /setAttribute\("data-auth", authAttrFor\(null, /, "the re-ask does not write `authAttrFor(null, …)`: null is the state that reads the storage instead of inheriting a previous page's answer");
+});
+
+/** An element that remembers what was written on it, starting from `was`. */
+const html = (was: string | null) => {
+  const el = { now: was, setAttribute(name: string, value: string) { assert.equal(name, "data-auth"); el.now = value; } };
+  return el;
+};
+type Held = { readonly length: number; key: (i: number) => string | null };
+/** A localStorage holding these keys. */
+const holding = (...keys: string[]) => (): Held => ({ length: keys.length, key: (i) => keys[i] ?? null });
+const TOKEN = "sb-abcdefgh-auth-token";
+
+test("a stale mark is replaced by what the storage says now", async () => {
+  const { restampAuthMark } = await import("../app/upgrade/auth-mark");
+
+  const signedIn = html("out");
+  restampAuthMark(signedIn, holding("stydra-lang", TOKEN));
+  assert.equal(signedIn.now, "in", "signed in since the document loaded: the mark still says \"out\" and the stand-in holds no room");
+
+  const chunked = html("out");
+  restampAuthMark(chunked, holding(`${TOKEN}.0`, `${TOKEN}.1`));
+  assert.equal(chunked.now, "in", "a session stored in numbered chunks is not read as a session");
+
+  const signedOut = html("in");
+  restampAuthMark(signedOut, holding("stydra-lang", "stydra-consent"));
+  assert.equal(signedOut.now, "out", "signed out since the document loaded: the mark still says \"in\" and a stranger's cards hold an empty gap");
+
+  const empty = html("in");
+  restampAuthMark(empty, holding());
+  assert.equal(empty.now, "out", "an empty store that could be read is an answer, and the answer is nobody");
+
+  for (const was of ["in", "out"]) {
+    const same = html(was);
+    restampAuthMark(same, was === "in" ? holding(TOKEN) : holding("stydra-lang"));
+    assert.equal(same.now, was, `a hard load, where the script was right, must stay "${was}"`);
+  }
+});
+
+test("a store that cannot be read leaves the mark as it was", async () => {
+  const { restampAuthMark } = await import("../app/upgrade/auth-mark");
+  const refusals: [string, () => Held | null | undefined][] = [
+    ["localStorage is null (a webview with DOM storage off)", () => null],
+    ["localStorage is undefined", () => undefined],
+    ["reading localStorage throws (a partitioned or blocked store)", () => { throw new Error("SecurityError"); }],
+    ["enumerating it throws part way", () => ({ length: 2, key: (i) => { if (i === 1) throw new Error("denied"); return TOKEN; } })],
+    ["its length throws", () => ({ get length(): number { throw new Error("denied"); }, key: () => null })],
+  ];
+  for (const [what, store] of refusals) {
+    for (const was of ["in", "out", null]) {
+      const el = html(was);
+      assert.doesNotThrow(() => restampAuthMark(el, store), `${what}: the layout effect threw, which takes the whole page down`);
+      assert.equal(el.now, was, `${what}: the mark went from ${JSON.stringify(was)} to ${JSON.stringify(el.now)}; "can't tell" is not "signed out" when the mark may be another screen's settled answer`);
+    }
+  }
+});

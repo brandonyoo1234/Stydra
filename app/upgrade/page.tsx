@@ -24,6 +24,7 @@ import { CopyEmail } from "@/components/CopyEmail";
 import { SUPPORT_EMAIL } from "./tap-sizes";
 import { TrustLine } from "./trust-line";
 import { BILLING_PREPAINT_CSS, billingPrepaintScript, showAskedBilling } from "./billing-prepaint";
+import { restampAuthMark } from "./auth-mark";
 import LoadFailed from "@/components/LoadFailed";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
@@ -149,6 +150,13 @@ export default function UpgradePage() {
   // store's own correction is a passive effect, which is after. It sets no
   // state. See ./billing-prepaint.
   useLayoutEffect(() => { showAskedBilling(asked); }, [asked]);
+  // The other mark on <html> this page is drawn by, and the same gap: the
+  // script that writes `data-auth` runs once per document, and the buyer
+  // arrives here from /auth by the router, seconds after signing in, with
+  // "out" still on the element. `.payer-reserve` below then holds no room and
+  // the refund line jumps when the plan lands. Asked again on mount, before
+  // the first paint of this screen; it sets no state. See ./auth-mark.
+  useLayoutEffect(() => { restampAuthMark(); }, []);
   // Someone who pays in the checkout tab comes back to this one: the card
   // flips to "your current plan" instead of keeping a live buy button up.
   // Through useCheckoutPlanRefresh, so the hook's own first read — which can
@@ -439,6 +447,8 @@ export default function UpgradePage() {
    * only `html[data-auth="in"]`, the mark app/layout.tsx sets before the first
    * paint when a session is stored, turns it into a hidden box that keeps its
    * room. A stranger is not about to be given the block, and holds nothing.
+   * (That mark is asked for again when this page mounts, above: the buyer
+   * comes here from /auth by the router, where the script does not run.)
    *
    * Once per paid card and not inside `skeleton`, because Pro draws that twice
    * while the month's copy stands beside the year's. And only while the read
