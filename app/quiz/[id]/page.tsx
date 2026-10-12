@@ -46,6 +46,7 @@ import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { failedStartOffers, keptRun, type KeptRun } from "@/lib/quiz-failed-start";
+import { keepLateQuiz, planInTime, type StartPress } from "@/lib/quiz-late-arrival";
 
 type Pack = {
   id: number;
@@ -57,20 +58,6 @@ type Pack = {
 
 /** How long a failed start waits to learn the plan before it is drawn without the plans link. */
 const PLAN_READ_MS = 3000;
-
-/**
- * The plan behind a month limit, or null when it could not be read in time.
- * Never throws and never holds the alert up for long: the refusal is already
- * decided, and this only chooses whether a link to the plans goes under it.
- */
-async function planFor(uid: string | null): Promise<string | null> {
-  if (!uid) return null;
-  // readPlan answers null for a read that failed, never "free", so a
-  // subscriber whose row could not be read is not offered the plans.
-  const read = readPlan(supabase, uid).catch(() => null);
-  const giveUp = new Promise<null>((resolve) => setTimeout(() => resolve(null), PLAN_READ_MS));
-  return Promise.race([read, giveUp]);
-}
 
 /** A streak with three figures in it, for sizing the room the results screen
  *  holds for the streak pill. The same number components/ReviewSession.tsx
@@ -166,6 +153,39 @@ function QuizScreen({ id }: { id: string }) {
   // And told when it changes: a student who took the plans link in another tab
   // and came back paid should not find the link still under the refusal.
   usePlanRefresh(userId, plan, setPlan);
+  // Whether this screen is still up. The start request is no longer cut off
+  // when it goes, so its answer can come back to nobody, and what is done with
+  // it then is lib/quiz-late-arrival.ts's to say. Set in the effect rather than
+  // only cleared, because a development render mounts twice.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  // Which start the failure on screen belongs to. A plan read that lost its
+  // three seconds still lands, and it is only let in while the refusal it was
+  // read for is the one being shown.
+  const startTurn = useRef(0);
+
+  /**
+   * The plan behind a month limit, or null when it could not be read in time.
+   * Never throws and never holds the alert up for long: the refusal is already
+   * decided, and this only chooses whether a link to the plans goes under it.
+   *
+   * A read that arrives after the three seconds is not dropped. It is put
+   * where the alert reads it, so a free account on a slow connection gets the
+   * link when the answer does land, and a subscriber's late answer changes
+   * nothing they can see.
+   */
+  function planFor(uid: string | null): Promise<string | null> {
+    if (!uid) return Promise.resolve(null);
+    const turn = startTurn.current;
+    // readPlan answers null for a read that failed, never "free", so a
+    // subscriber whose row could not be read is not offered the plans.
+    return planInTime(readPlan(supabase, uid), PLAN_READ_MS, (late) => {
+      if (mounted.current && startTurn.current === turn) setPlan(late);
+    });
+  }
   // The finished run Retake cleared, held until a new quiz has arrived. A
   // start that fails leaves the student with neither quiz otherwise: the stored
   // run goes on the press, and the request it was cleared for returned nothing.
@@ -474,6 +494,11 @@ function QuizScreen({ id }: { id: string }) {
     // when the pack changed under it — but it is the guard that stops a paid
     // generation, so it is checked here rather than trusted to the render.
     if (!pack || !source) return;
+    // Whose quiz this is and which pack's, as they stand at the press. The
+    // answer can land twenty seconds later with this screen gone, and it is
+    // filed under these and nothing read then.
+    const asked: StartPress = { userId, packId, at: Date.now() };
+    startTurn.current += 1;
     setGenError(null);
     setFailCode(null);
     setGenerating(true);
@@ -484,9 +509,13 @@ function QuizScreen({ id }: { id: string }) {
     // those throws — on any error response questions is undefined, and
     // reading .length of undefined killed the handler mid-flight.
     try {
+      // Not cut off when the screen goes. A quiz takes ten to twenty-five
+      // seconds to write and the route has usually reached the model by the
+      // time a student taps elsewhere, so cutting it off threw away questions
+      // that were already on the meters. The deadline below still ends it, and
+      // closing the tab still ends the connection.
       const response = await fetchWithDeadline("/api/quiz", {
         method: "POST",
-        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         // `packId` so the route can look for the notes this pack was built
         // from and write the quiz out of the document rather than out of its
@@ -495,6 +524,13 @@ function QuizScreen({ id }: { id: string }) {
         body: JSON.stringify({ flashcards: source, title: pack.title, language: locale, packId: pack.id }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ questions?: Question[] }>(response);
+      if (!mounted.current) {
+        // Nobody is here to show it to. A quiz goes to storage, and this page
+        // opens on it the next time it is visited; a refusal is said to no one.
+        // No state is set from here on: the screen that held it is gone.
+        if (r.ok) keepLateQuiz(asked, mounted.current, r.data.questions);
+        return;
+      }
       if (!r.ok) {
         // Read before the alert is drawn, so the alert and what is offered
         // under it arrive together and nothing moves a second later.
@@ -517,9 +553,9 @@ function QuizScreen({ id }: { id: string }) {
       setExplanations(noReasons(r.data.questions.length));
       setGeneratedAt(Date.now());
     } catch (err) {
-      setGenError(userMessage(err, t("quiz.generateFailed")));
+      if (mounted.current) setGenError(userMessage(err, t("quiz.generateFailed")));
     } finally {
-      setGenerating(false);
+      if (mounted.current) setGenerating(false);
     }
   }
 
@@ -534,6 +570,8 @@ function QuizScreen({ id }: { id: string }) {
    */
   function backToResults() {
     if (!kept) return;
+    // The refusal leaves the screen here, and a plan read for it has nowhere to land.
+    startTurn.current += 1;
     setQuestions(kept.questions);
     setAnswers(kept.answers);
     setExplanations(kept.explanations);

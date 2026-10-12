@@ -120,8 +120,13 @@ function firstArg(call: string): string {
  * meaning it and then navigated — and a delete that reached the route and was
  * cancelled halfway is a pack with its cards gone and its row still there.
  *
+ * And one that changes nothing on the server but has been paid for by the time
+ * anybody could leave: starting a quiz. Its product is not only a response the
+ * screen renders. Storage keeps it, the quiz page opens on it at the next visit,
+ * and cutting it off left the attempt on the meters with nothing to show for it.
+ *
  * That distinction is not derivable from the method: every AI generation in the
- * app is a POST too, and all of them are abortable. So it is a list, keyed by
+ * app is a POST too, and all the others are abortable. So it is a list, keyed by
  * file, method and URL rather than by file — /pack/[id] and /invite/[token] each
  * hold both kinds, and a per-file exemption would quietly excuse the reads
  * sitting next to these.
@@ -142,6 +147,10 @@ const NO_ABORT = new Map([
   [
     "app/invite/[token]/InviteView.tsx POST `/api/invite/${encodeURIComponent(token)}`",
     "joining a pack, which then navigates *to* that pack: the navigation is the success case, and it unmounts this screen",
+  ],
+  [
+    'app/quiz/[id]/page.tsx POST "/api/quiz"',
+    "a quiz takes up to twenty-five seconds and is on the meters long before it lands; one that arrives after the student stepped away is written to storage and is the quiz the page opens on next (lib/quiz-late-arrival.ts)",
   ],
 ]);
 
