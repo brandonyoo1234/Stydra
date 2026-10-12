@@ -261,7 +261,7 @@ test("/dashboard's upgrade nudge counts the packs the student made, not the samp
     "the nudge's count is not the helper's answer, or a library not read whole reaches it as a number");
   assert.match(D, /const NO_SHARED: ReadonlySet<number> = new Set\(\);/);
   assert.match(D, /const libraryWhole = packTotal !== null;/);
-  assert.match(D, /const owned = packsRes\.rows\.filter\(\(r\) => !packsRes\.sharedIds\.has\(r\.id\)\);\s*setPacks\(coerceStoredPacks\(owned\)\);/,
+  assert.match(D, /const owned = packsRes\.rows\.filter\(\(r\) => !packsRes\.sharedIds\.has\(r\.id\)\);\s*(?:if \(!keepPacks\) \{\s*)?setPacks\(coerceStoredPacks\(owned\)\);/,
     "`packs` is no longer the owned half of the read, so passing it no shared ids counts somebody else's pack");
 });
 

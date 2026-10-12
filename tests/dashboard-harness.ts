@@ -66,15 +66,22 @@ export function world({
   refresh = "ok" as "ok" | "refused",
   profile = { username: "ada" } as { username: string | null } | "none" | "fails",
   packs = 0 as number | "fails",
+  progress = "ok" as "ok" | "fails",
+  exams = "ok" as "ok" | "fails",
 }: {
   signedIn?: boolean; stored?: "valid" | "expired" | "none"; reply?: UserReply; refresh?: "ok" | "refused";
   /** What GET /rest/v1/profiles answers: this row, no row at all, or a 500. */
   profile?: { username: string | null } | "none" | "fails";
   /** How many packs the account owns, or a packs read answered with a 500. */
   packs?: number | "fails";
+  /** A card_progress read, or an exam_dates read, answered with a 500. */
+  progress?: "ok" | "fails";
+  exams?: "ok" | "fails";
 } = {}) {
   const sent: { method: string; path: string }[] = [];
-  const state = { reply, refresh };
+  // The three reads sit on `state` beside the auth replies, so a test can fail
+  // a later run over the same client: the re-read that follows a first load.
+  const state = { reply, refresh, packs, progress, exams };
   const fetchStub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     sent.push({ method: (init?.method ?? "GET").toUpperCase(), path: url.pathname });
@@ -102,7 +109,14 @@ export function world({
       if (profile === "fails") return json(500, { code: "XX000", message: "the profile read failed" });
       return json(200, profile === "none" ? [] : [{ user_id: USER.id, username: profile.username, plan: "free" }]);
     }
+    if (url.pathname === "/rest/v1/card_progress" && state.progress === "fails") {
+      return json(500, { code: "XX000", message: "the card_progress read failed" });
+    }
+    if (url.pathname === "/rest/v1/exam_dates" && state.exams === "fails") {
+      return json(500, { code: "XX000", message: "the exam_dates read failed" });
+    }
     if (url.pathname === "/rest/v1/packs") {
+      const packs = state.packs;
       if (packs === "fails") return json(500, { code: "XX000", message: "the packs read failed" });
       if (packs > 0) {
         const rows = Array.from({ length: packs }, (_, i) => ({
@@ -151,7 +165,7 @@ const SETTERS = [
 const NAMES = [
   "alive", "supabase", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console", "readStudyPacks", "fetchAllRows",
   "readProfile", "coerceStoredPacks", "toEase", "streakFromDays", "dayKey", "getReviewedToday",
-  "claimMilestoneOnce", "STREAK_MILESTONES", "needsOnboarding", "ONBOARDING_PATH", "router", ...SETTERS,
+  "claimMilestoneOnce", "STREAK_MILESTONES", "needsOnboarding", "ONBOARDING_PATH", "router", "libraryOf", ...SETTERS,
 ];
 
 const makeLoadAll = (() => {
@@ -165,14 +179,23 @@ const makeLoadAll = (() => {
   return exported.make as (...v: unknown[]) => () => Promise<void>;
 })();
 
-/** One run of the dashboard's load over `client`, recording every setter it calls. */
-export async function dashboard(client: unknown, clock: () => number = Date.now) {
+/**
+ * One run of the dashboard's load over `client`, recording every setter it calls.
+ *
+ * `libraryOf` is the page's ref of the same name: whose library is on screen
+ * when the run starts. A fresh one, holding nobody, is a first load; hand the
+ * same object to a second run and that run is a re-read over what the first
+ * one drew (tests/dashboard-reread-keeps-library.test.ts).
+ */
+export async function dashboard(
+  client: unknown, clock: () => number = Date.now, libraryOf: { current: string | null } = { current: null },
+) {
   const set: Record<string, unknown[]> = {};
   const errors: unknown[][] = [];
   /** Every address the load handed to `router.replace`, in order. */
   const replaced: string[] = [];
   const values: Record<string, unknown> = {
-    alive: true, supabase: client,
+    alive: true, supabase: client, libraryOf,
     sharedGetUser: (c: Parameters<typeof sharedGetUser>[0]) => sharedGetUser(c, clock),
     speculate, storedUserId, isSessionOutage, readStudyPacks, fetchAllRows, readProfile, coerceStoredPacks, toEase,
     streakFromDays, dayKey, getReviewedToday, claimMilestoneOnce, STREAK_MILESTONES,

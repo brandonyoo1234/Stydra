@@ -286,6 +286,22 @@ export default function Dashboard() {
   // would put `t` in its dependencies and reload the whole dashboard every time
   // the language changes.
   const [loadError, setLoadError] = useState<"loadIncomplete" | "loadFailed" | null>(null);
+  // The banner's ✕, and which message it was pressed on. Its own state, not a
+  // write to `loadError`: that value also decides between the LoadFailed panel
+  // and "Let's build your first pack", so a ✕ that cleared it turned a library
+  // that never arrived into an invitation to start one. Closing a message
+  // hides that message and nothing else. A different verdict from the loader,
+  // or none (which is also what Retry writes), is a new message: put back
+  // here, while rendering, so no read has to remember to do it.
+  const [bannerClosed, setBannerClosed] = useState<"loadIncomplete" | "loadFailed" | null>(null);
+  if (bannerClosed !== null && bannerClosed !== loadError) setBannerClosed(null);
+  // Whose library is on screen: the account id of the last run whose pack read
+  // was answered, and `null` while none has been. A re-read that starts over a
+  // drawn library (the same-day return, the morning) and comes back failed or
+  // short keeps what is drawn, see `keepPacks` in the loader. Every write of
+  // "loadFailed" leaves this `null`, and Retry is only offered under that
+  // verdict, so a Retry never runs as a re-read over a kept library.
+  const libraryOf = useRef<string | null>(null);
   // Whether today's queue could be counted at all: the packs and the schedule
   // rows, both, in full. Its own state rather than a reading of `loadError`,
   // because that banner has a ✕ on it — closing a warning is not learning
@@ -545,7 +561,11 @@ export default function Dashboard() {
         // distinction was first worked out, and now nine others share it.
         if (isSessionOutage(userError)) {
           console.error("[dashboard] couldn't read the session:", userError);
-          setLoadError("loadFailed");
+          // Over a library already drawn the screen is not replaced, so it
+          // is the banner that speaks, and it says what is true: the screen
+          // may be behind. "loadFailed" stays the word for nothing arriving.
+          if (libraryOf.current) setLoadError("loadIncomplete");
+          else setLoadError("loadFailed");
         }
         setLoading(false);
         return;
@@ -583,22 +603,43 @@ export default function Dashboard() {
       // achievement counts are claims about what this student has made — a pack
       // somebody shared belongs in neither — and the two lists render as
       // different things further down, one of them without a Delete button.
+      //
+      // This run is a re-read when this same student's library is already on
+      // screen. Then a read that failed or stopped short has nothing better
+      // than what is drawn: `owned` is empty or a prefix, and writing it took
+      // three packs off the screen and put the LoadFailed panel in their
+      // place after one dropped request on a train. So each of the three
+      // lists is replaced only by a read that landed whole, and kept
+      // otherwise; the banner says the screen may be behind. A first load, a
+      // Retry and another account have nothing to keep and write as before.
+      const kept = libraryOf.current === userData.user.id;
+      const keepPacks = kept && (!!packsRes.error || !packsRes.complete);
+      const keepProgress = kept && (!!progressRes.error || !progressRes.complete);
+      const keepExams = kept && (!!examRes.error || !examRes.complete);
       const owned = packsRes.rows.filter((r) => !packsRes.sharedIds.has(r.id));
-      setPacks(coerceStoredPacks(owned));
-      setSharedPacks(packsRes.rows.filter((r) => packsRes.sharedIds.has(r.id)));
-      // The total only becomes a number here, and only for a read that landed
-      // in full. `complete` is false when a page stopped short and `error` is
-      // set when the read never landed at all; either one leaves `owned` a
-      // prefix, and the header is the one place on this screen that speaks for
-      // the whole library rather than for the cards it happens to be holding.
-      setPackTotal(packsRes.complete && !packsRes.error ? owned.length : null);
+      if (!keepPacks) {
+        setPacks(coerceStoredPacks(owned));
+        setSharedPacks(packsRes.rows.filter((r) => packsRes.sharedIds.has(r.id)));
+        // The total only becomes a number here, and only for a read that landed
+        // in full. `complete` is false when a page stopped short and `error` is
+        // set when the read never landed at all; either one leaves `owned` a
+        // prefix, and the header is the one place on this screen that speaks for
+        // the whole library rather than for the cards it happens to be holding.
+        setPackTotal(packsRes.complete && !packsRes.error ? owned.length : null);
+        libraryOf.current = packsRes.error ? null : userData.user.id;
+      }
       // The ring's denominator is counted from these two lists together, so it
       // is known exactly when both of them are whole. A prefix of either is a
       // shorter queue than the student has, and the shorter it gets the more
       // finished the day looks — see `dailyGoal` and the ring below.
-      setQueueWhole(packsRes.complete && !packsRes.error && progressRes.complete && !progressRes.error);
-      setExamDates(examRes.rows);
-      setCardProgress(progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })));
+      //
+      // With either list kept, the answer already held is the one about what
+      // is on screen: a whole list beside a kept one is as whole as it was.
+      if (!keepPacks && !keepProgress) {
+        setQueueWhole(packsRes.complete && !packsRes.error && progressRes.complete && !progressRes.error);
+      }
+      if (!keepExams) setExamDates(examRes.rows);
+      if (!keepProgress) setCardProgress(progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })));
       // From the rows already in hand. `getStreak` used to run here as a
       // seventh promise, reading `study_sessions` a second time — the same table
       // this screen pages two lines up — and it read it unpaged, so it was also
@@ -641,7 +682,10 @@ export default function Dashboard() {
       // perfectly intact and simply didn't arrive.
       if (packsRes.error) {
         console.error("[dashboard] couldn't load the packs:", packsRes.error);
-        verdict = "loadFailed";
+        // A kept library is on screen and intact, so the panel that stands in
+        // for one is never asked for: the banner, over the packs.
+        if (keepPacks) verdict = "loadIncomplete";
+        else verdict = "loadFailed";
       }
       setLoadError(verdict);
       const uname = profileRes.row?.username || userData.user.email?.split("@")[0] || "";
@@ -682,6 +726,8 @@ export default function Dashboard() {
     loadAll().catch((e) => {
       console.error("[dashboard] couldn't load the dashboard:", e);
       if (!alive) return;
+      // Whatever was half written is not a library to keep on the next read.
+      libraryOf.current = null;
       setLoadError("loadFailed");
       // A throw partway through the writes above leaves the library set and the
       // schedule empty, which is the one arrangement that fills the ring.
@@ -1121,11 +1167,18 @@ export default function Dashboard() {
 
   const sortedFiltered = [...filtered].sort(bySoonestDeadline((pack) => daysLeftFor(pack.id)));
 
+  // The LoadFailed panel is on screen: the library gate below, on the branch
+  // that draws it. Named so the banner can stand down while it is.
+  const libraryFailed = !loading && studyPacks.length === 0 && loadError === "loadFailed";
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <Confetti fire={confetti} onDone={() => setConfetti(false)} />
 
-      {loadError && (
+      {/* Not over the LoadFailed panel: that says the same thing in the page,
+          with the Try again this overlay has no room for, and two alerts for
+          one failure is one too many. */}
+      {loadError && bannerClosed !== loadError && !libraryFailed && (
         <div role="alert" className="fixed inset-x-0 top-0 z-[80] flex items-start justify-center px-4 pt-4 safe-top">
           <div className="flex max-w-md items-start gap-3 rounded-xl px-4 py-3 text-sm" style={{
             background: "color-mix(in srgb, #F87171 14%, var(--surface))",
@@ -1135,7 +1188,7 @@ export default function Dashboard() {
             <span className="flex-1">{t(`dashboard.${loadError}`)}</span>
             {/* Full opacity. This is the only way to dismiss the banner, and
                 at `opacity-70` the glyph sat at 3.25:1 on its own tint. */}
-            <button onClick={() => setLoadError(null)} aria-label={t("common.close")}
+            <button onClick={() => setBannerClosed(loadError)} aria-label={t("common.close")}
               className="shrink-0 font-medium"><Icon name="x" size={16} weight={2} /></button>
           </div>
         </div>
@@ -1612,8 +1665,10 @@ export default function Dashboard() {
             read and on anything thrown inside `loadAll` — so the branch inside
             the gate is what tells them apart. The banner at the top of the
             screen is not a substitute: it is a dismissible overlay with its own
-            ✕, and once it is gone the only thing left on the page invites a
-            student with a full library to start it over. The gate itself stays
+            ✕, and that ✕ once cleared the very value this branch reads, so one
+            tap left a student with a full library invited to start it over.
+            The ✕ now hides the banner and writes nothing here; `loadError` is
+            the loader's and Retry's. The gate itself stays
             exactly as it was, because the hero is drawn on its complement and
             the two have to keep asking one question — see
             tests/dashboard-shared-library.test.ts. */}

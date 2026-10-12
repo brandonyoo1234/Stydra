@@ -112,8 +112,9 @@ test("the verdict is one variable, written to state in one place and below both 
   const at = PAGE.indexOf("async function loadAll()");
   const body = PAGE.slice(at, PAGE.indexOf("loadAll().catch", at));
   const writes = [...body.matchAll(/setLoadError\(([^)]*)\)/g)].map((m) => m[1]);
-  // The outage branch, which returns before any read, and the verdict.
-  assert.deepEqual(writes, ['"loadFailed"', "verdict"]);
+  // The outage branch, which returns before any read (and says "may be behind"
+  // rather than "failed" over a library already drawn), and the verdict.
+  assert.deepEqual(writes, ['"loadIncomplete"', '"loadFailed"', "verdict"]);
   assert.match(body, /let verdict: "loadIncomplete" \| "loadFailed" \| null = null;/);
   const incomplete = body.indexOf('verdict = "loadIncomplete";');
   const failed = body.indexOf('verdict = "loadFailed";');
