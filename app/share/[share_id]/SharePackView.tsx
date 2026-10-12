@@ -802,10 +802,26 @@ export default function SharePackView({
             the route answers. */}
         {pack && (
           <>
-            <div className="flex items-start justify-between gap-3">
+            {/* On a phone the title has the row to itself and Share sits under
+                the count. Side by side, Share and its gap took 85 of a 320 px
+                screen's 272 and left the title a 187 px column, which 30 px
+                bold type cannot give a 13-letter word: "rearrangement" was cut
+                in two and a 92-character course title ran to nine lines, the
+                whole first screen. Stacked at 24 px it is six lines with every
+                word whole. From `sm` up there is room for both, and the row is
+                what it was.
+
+                `wrap-anywhere` stays on the title, and the stacked column needs
+                it more than the row did: a column's item is never narrower
+                than its longest word unless that word may break anywhere, and
+                `min-w-0` does not reach across the axis. With `break-word` in
+                its place a 90-letter title with no space in it laid the page
+                out 1,192 px wide in a 320 px window. It still only breaks a
+                word that does not fit on a line of its own. */}
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
               <div className="min-w-0">
                 <p className="label mb-1" {...fpText("share.sharedPack")}>{t("share.sharedPack")}</p>
-                <h1 className="font-display text-3xl sm:text-4xl font-bold wrap-anywhere" {...headingMark}>{packTitle}</h1>
+                <h1 className="font-display text-2xl sm:text-4xl font-bold wrap-anywhere" {...headingMark}>{packTitle}</h1>
                 <p className="mt-2 text-sm tnum" style={{ color: S.muted }} {...fpText("share.flashcardCount")}>{t("share.flashcardCount", { count: cardsLeft(pack.flashcards) })}</p>
               </div>
               {/* "Share", not "Copy link", and the same word the pack screen's
