@@ -322,6 +322,11 @@ test("the month a rival was checked is read off its date, in UTC", () => {
     if (tz === undefined) delete process.env.TZ;
     else process.env.TZ = tz;
   }
+  // The loop above catches a local-time parse. It cannot catch a local-time
+  // format: lib/i18n/format.ts caches its formatters, so the zone the first
+  // call ran in is the zone every later one prints in. That half is held here.
+  const helper = withoutComments(readFileSync(join(ROOT, "lib/comparison-date.ts"), "utf8"));
+  assert.match(helper, /formatDate\("en", date, \{ month: "long", year: "numeric", timeZone: "UTC" \}\)/);
   for (const r of RIVALS) {
     assert.match(checkedMonth(r.checked), MONTH, r.name);
     assert.ok(checkedMonth(r.checked).endsWith(r.checked.slice(0, 4)), r.name);
