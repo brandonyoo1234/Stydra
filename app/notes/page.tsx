@@ -22,6 +22,8 @@ import {
 } from "@/lib/pack-shape";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
@@ -101,6 +103,23 @@ export default function LiveNotesPage() {
   const [cutOff, setCutOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /**
+   * The route's refusal of the last Generate: its code, and the sentence that
+   * code was turned into.
+   *
+   * "Couldn't reach the AI just now. Try again in a moment." reads as the
+   * student's connection, and on this screen the student has a lecture that
+   * happened once and a button to keep pressing. So an outage code asks the
+   * health route, and a "down" draws one muted line under the red box.
+   *
+   * The sentence is kept beside the code because `say` is the one writer of
+   * `error` and stays that way: the note is drawn only while the box still
+   * holds the sentence this refusal wrote, so a microphone refusal or an
+   * empty transcript that takes the box over takes the note with it, with no
+   * second thing to remember to clear. Null on arrival, so arriving asks
+   * nothing.
+   */
+  const [failure, setFailure] = useState<{ code: string | null; message: string } | null>(null);
+  /**
    * The pack generated but the insert didn't land.
    *
    * Its own state rather than a sentence in `error`, for the reason
@@ -164,6 +183,9 @@ export default function LiveNotesPage() {
    * `error` so the upgrade buttons never depend on matching message text.
    */
   const [quota, setQuota] = useState<"free" | null>(null);
+  // Down here because it reads `quota`: the red box this sits under is drawn
+  // for `error && !quota`, and a quota wall is not an outage. See `failure`.
+  const aiDown = useAiDown(isAiOutageCode(failure?.code) && error !== null && !quota && error === failure?.message);
   /**
    * Where the free wall stands: at the top, under the meter, when the mount
    * raised it; beside the Generate button when a press did.
@@ -655,9 +677,12 @@ export default function LiveNotesPage() {
       truncated: false,
       stopped: false,
     };
+    // What the route refused with, for the catch: see `failure`.
+    let refused: { code: string | null; message: string } | null = null;
 
     try {
       say(null);
+      setFailure(null);
       // The line that said "press Generate" has been answered.
       setNowPaid(null);
       // Read again rather than trusting the meter drawn on mount: a lecture is
@@ -745,6 +770,7 @@ export default function LiveNotesPage() {
           say(message, "free");
           return;
         }
+        refused = { code: r.code ?? null, message };
         throw new UserFacingError(message);
       }
       // A refusal whose body parsed as a success envelope — nothing our route
@@ -926,6 +952,7 @@ export default function LiveNotesPage() {
       }
 
       say(userMessage(err, t("common.error")));
+      setFailure(refused);
     } finally {
       setGenerating(false);
     }
@@ -1287,6 +1314,9 @@ export default function LiveNotesPage() {
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
               </div>
             )}
+            {/* Whose side an outage is on, once the health route has said
+                there is one. Outside the red box: it is not a failure. */}
+            {aiDown && <AiDownNote className="mb-4" text={t("errors.aiDownShort")} />}
             {/* And under the microphone's refusal, for the same reason: the
                 sentence above points at an icon in an address bar, and an
                 app's browser has neither. Safari or Chrome proper keeps the

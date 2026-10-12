@@ -571,6 +571,10 @@ test("no other screen fetches the health route", () => {
     "app/solve/page.tsx",
     "app/voice-tutor/page.tsx",
     "app/try/page.tsx",
+    "components/UseCaseDemo.tsx",
+    "app/notes/page.tsx",
+    "app/deepdive/page.tsx",
+    "app/podcast/page.tsx",
   ]);
   const users = sources()
     .filter(([, source]) => /\b(?:useAiDown|useAiVerdict|useOfferClear|watchAiHealth)\(/.test(withoutComments(source)))

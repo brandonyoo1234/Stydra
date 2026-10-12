@@ -52,6 +52,8 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { demoCharsToGo, demoNotesHint, demoTooShort, TRY_MAX_CHARS } from "@/lib/demo-limits";
 import { AI_REQUEST_DEADLINE_MS, fetchWithDeadline, readWithStallDeadline } from "@/lib/fetch-deadline";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 
 /** One line off the JSONL stream `/api/try` answers with. */
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
@@ -118,12 +120,24 @@ function DemoCard({ card, index }: { card: Flashcard; index: number }) {
   );
 }
 
+/** Drawn under a failed press, and only once /api/health/ai has said "down". */
+const AI_DOWN =
+  "This is on our side, not your connection or your notes. Making cards is paused for everyone right now; what you pasted is still in the box.";
+
 export default function UseCaseDemo({ copy }: { copy: UseCaseDemoCopy }) {
   const [notes, setNotes] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [title, setTitle] = useState("");
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * The code the route refused with, beside the sentence it wrote. Null until
+   * a press is refused and null again at the next press, so arriving on one of
+   * these five pages asks the health route nothing, and a cap or a paste that
+   * is too short (neither is an outage code) never does.
+   */
+  const [failCode, setFailCode] = useState<string | null>(null);
+  const aiDown = useAiDown(isAiOutageCode(failCode) && error !== null);
   /** Whether this browser let us keep the pack for the account they may make. */
   const [carried, setCarried] = useState(true);
   /** Read once, at the press — see `generate`. */
@@ -141,6 +155,7 @@ export default function UseCaseDemo({ copy }: { copy: UseCaseDemoCopy }) {
       // Not the hint's own sentence again six pixels above it: the hint counts
       // down passively, this says why the press did nothing.
       setError(`Not enough here to make cards from yet — about ${demoCharsToGo(typed)} more characters.`);
+      setFailCode(null);
       return;
     }
 
@@ -177,6 +192,7 @@ export default function UseCaseDemo({ copy }: { copy: UseCaseDemoCopy }) {
 
     setKnown(reader === "in");
     setError(null);
+    setFailCode(null);
     setTitle("");
     setCards([]);
     setCarried(true);
@@ -203,6 +219,7 @@ export default function UseCaseDemo({ copy }: { copy: UseCaseDemoCopy }) {
           // its job and a provider being down are two different things to
           // learn from this page.
           track("demo_refused", { refusalCode: failure.code ?? undefined });
+          setFailCode(failure.code ?? null);
           throw new UserFacingError(
             failure.status === 413
               ? `That paste is longer than the demo reads. Trim it to about ${TRY_MAX_CHARS} characters.`
@@ -304,6 +321,11 @@ export default function UseCaseDemo({ copy }: { copy: UseCaseDemoCopy }) {
           {error}
         </p>
       )}
+      {/* "Try again in a moment" reads as the visitor's connection or their
+          notes. Once the health route has said the AI is down, say whose side
+          it is on. English like the rest of this component, which has no `t`;
+          `notes` is not touched by a failure, so the paste really is kept. */}
+      {aiDown && <AiDownNote className="mt-3" text={AI_DOWN} />}
 
       {cards.length > 0 && (
         <div className="mt-8">

@@ -13,6 +13,8 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -159,6 +161,16 @@ export default function PodcastPage() {
   // the one control the student would press is dead.
   const [audioBlocked, setAudioBlocked] = useState<SpeakOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * The route's refusal of the last recap: its code and the sentence written
+   * from it. An outage code asks the health route, and the note is drawn only
+   * while the red box still holds that sentence. `error` has other writers
+   * here (the month's quota, a device with no voice), and each of them
+   * replaces the sentence and so takes the note away without knowing about
+   * it. Null on arrival: arriving asks nothing.
+   */
+  const [failure, setFailure] = useState<{ code: string | null; message: string } | null>(null);
+  const aiDown = useAiDown(isAiOutageCode(failure?.code) && error !== null && !generating && error === failure?.message);
   const [progress, setProgress] = useState(0);
   // Two things go wrong quietly here. A failed pack read offers nothing to make
   // a podcast from, and a failed usage count reads as 0 of 7 used — so a Max
@@ -412,9 +424,12 @@ export default function PodcastPage() {
     setScript(null);
     setScriptTruncated(false);
     setError(null);
+    setFailure(null);
     setPlaybackStarted(false);
     setPlaying(false);
     setProgress(0);
+    // What the route refused with, for the catch: see `failure`.
+    let refused: { code: string | null; message: string } | null = null;
     // Everything from here down is inside the try. What used to sit above it —
     // the cancel, and the three `.map`s below — is exactly the code a throw
     // could get out of without `generating` ever coming back down.
@@ -446,7 +461,11 @@ export default function PodcastPage() {
         body: JSON.stringify({ notes, title: pack.title, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ script: string; truncated?: boolean }>(res);
-      if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
+      if (!r.ok) {
+        const message = apiErrorMessage(r, t, "errors.failed");
+        refused = { code: r.code ?? null, message };
+        throw new UserFacingError(message);
+      }
       const data = r.data;
       setScript(data.script);
       // The language it was asked for in, taken before the request went out —
@@ -473,6 +492,7 @@ export default function PodcastPage() {
     } catch (err) {
       console.error("[podcast] script request failed:", err);
       setError(userMessage(err, t("common.error")));
+      setFailure(refused);
       setSelectedPack(null);
     } finally {
       // `generating` doesn't grey out a button on this screen — it replaces the
@@ -731,6 +751,9 @@ export default function PodcastPage() {
               </button>
             </div>
           )}
+          {/* Whose side an outage is on, once the health route has said there
+              is one. Outside the red box: it is not a failure. */}
+          {aiDown && <AiDownNote className="mt-3" text={t("errors.aiDownShort")} />}
 
           {script && selectedPack && !generating && (
             <div className="space-y-4">

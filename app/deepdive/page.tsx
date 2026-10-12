@@ -11,6 +11,8 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage } from "@/lib/user-error";
 import { readProfile } from "@/lib/profile";
@@ -56,6 +58,15 @@ export default function DeepDivePage() {
   const [article, setArticle] = useState<Article | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * The route's refusal of the last dive: its code and the sentence written
+   * from it. An outage code asks the health route, and the note is drawn only
+   * while the red box still holds that sentence, so "couldn't save" or
+   * "couldn't load" taking the box over takes the note with it. Null on
+   * arrival: arriving asks nothing.
+   */
+  const [failure, setFailure] = useState<{ code: string | null; message: string } | null>(null);
+  const aiDown = useAiDown(isAiOutageCode(failure?.code) && error !== null && error === failure?.message);
   const [loadingPacks, setLoadingPacks] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   // Read alongside the id and handed to the wall for the same two reasons the
@@ -221,6 +232,7 @@ export default function DeepDivePage() {
    */
   async function runDeepDive(pack: Pack): Promise<boolean> {
     setError(null); setArticle(null); setLoading(true);
+    setFailure(null);
     try {
       // The eight questions this dive is built around, read for the pack that
       // was picked — see lib/pack-content.ts. Inside the try, because it is a
@@ -252,7 +264,9 @@ export default function DeepDivePage() {
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ title?: string; content?: string }>(response);
       if (!r.ok) {
-        setError(apiErrorMessage(r, t, "deepdive.failed"));
+        const message = apiErrorMessage(r, t, "deepdive.failed");
+        setError(message);
+        setFailure({ code: r.code ?? null, message });
         return false;
       }
       const data = r.data;
@@ -426,6 +440,9 @@ export default function DeepDivePage() {
                   {error}
                 </div>
               )}
+              {/* Whose side an outage is on, once the health route has said
+                  there is one. Outside the red box: it is not a failure. */}
+              {aiDown && <AiDownNote className="mt-3" text={t("errors.aiDownShort")} />}
               {!article && !loading && (
                 <div ref={subjectsRef} tabIndex={-1} aria-labelledby="deepdive-title">
                   <div className="mt-8 flex gap-2">

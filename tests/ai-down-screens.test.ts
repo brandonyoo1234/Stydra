@@ -1,12 +1,13 @@
 /**
- * "This is on our side", on the four screens that said only "Couldn't reach
+ * "This is on our side", on the eight screens that said only "Couldn't reach
  * the AI just now. Try again in a moment." through an outage: the tutor sheet,
- * /solve, the voice tutor and /try.
+ * /solve, the voice tutor and /try (w57), and the paste demo on the five
+ * search landings, Live Notes, Deep dive and the Podcast recap (w58).
  *
  * That sentence reads as the student's own connection. /upload has said whose
  * side it is on since w56 (tests/ai-down-notice.test.ts covers the route's
  * reading, the cache and that screen). What is pinned here is the same three
- * things on each of these four:
+ * things on each of these eight:
  *
  *   - the health route is asked only once an outage failure is on screen, so
  *     the hook's argument is the route's code and never `true`;
@@ -26,7 +27,14 @@ const SCREENS = {
   solve: "app/solve/page.tsx",
   voice: "app/voice-tutor/page.tsx",
   demo: "app/try/page.tsx",
+  seo: "components/UseCaseDemo.tsx",
+  notes: "app/notes/page.tsx",
+  deepdive: "app/deepdive/page.tsx",
+  podcast: "app/podcast/page.tsx",
 } as const;
+
+/** The three signed-in screens w58 added, which keep the refusal the way /solve does. */
+const KEPT = ["notes", "deepdive", "podcast"] as const;
 
 const code = Object.fromEntries(
   Object.entries(SCREENS).map(([name, file]) => [name, withoutComments(src(file))]),
@@ -72,6 +80,102 @@ test("no screen asks on arrival: the hook's argument starts from the route's out
   assert.match(code.voice, /const \[messages, setMessages\] = useState<VoiceMessage\[\]>\(\[\]\);/);
   assert.match(code.demo, /const \[failCode, setFailCode\] = useState<string \| null>\(null\);/);
   assert.match(code.solve, /const \[failure, setFailure\] = useState<\{ code: string \| null; message: string \} \| null>\(null\);/);
+  assert.match(code.seo, /const \[failCode, setFailCode\] = useState<string \| null>\(null\);/);
+  for (const name of KEPT) {
+    assert.match(code[name], /const \[failure, setFailure\] = useState<\{ code: string \| null; message: string \} \| null>\(null\);/, name);
+  }
+});
+
+test("the paste demo on the search landings draws one English line under the alert, and the paste is still in the box", () => {
+  const argument = hookArgument(code.seo, SCREENS.seo);
+  assert.match(argument, /^isAiOutageCode\(failCode\) && error !== null$/);
+  // Written from the route's refusal, and taken away by the next press and by
+  // a press on a paste that is too short. Neither of those is an outage.
+  assert.equal(code.seo.split("setFailCode(").length - 1, 3);
+  assert.match(code.seo, /track\("demo_refused", \{ refusalCode: failure\.code \?\? undefined \}\);\s+setFailCode\(failure\.code \?\? null\);/);
+  assert.match(code.seo, /setError\(null\);\s+setFailCode\(null\);/);
+  assert.match(code.seo, /setError\(`Not enough here[^`]*`\);\s+setFailCode\(null\);\s+return;/);
+  // Straight after the alert, outside it.
+  assert.ok(
+    /\{error && \(\s*<p role="alert"[^>]*>\s*\{error\}\s*<\/p>\s*\)\}\s*(?:\{\s*\}\s*)?\{aiDown && <AiDownNote className="mt-3" text=\{AI_DOWN\} \/>\}/.test(code.seo),
+    "the note follows the alert and is not inside it",
+  );
+  // This component has no `t`: the line is a constant, in English, once.
+  const line = /const AI_DOWN =\s+"([^"]+)";/.exec(code.seo);
+  assert.ok(line, "one constant");
+  assert.equal(
+    line[1],
+    "This is on our side, not your connection or your notes. Making cards is paused for everyone right now; what you pasted is still in the box.",
+  );
+  assert.doesNotMatch(line[1], /[\u2014\u2013]/, "no dash");
+  assert.doesNotMatch(code.seo, /useI18n|\bt\("/);
+  // "Still in the box" is a fact: the textarea is written by typing and by
+  // nothing else, so no failure path can empty it.
+  assert.equal(code.seo.split("setNotes(").length - 1, 1);
+  assert.match(code.seo, /onChange=\{\(e\) => setNotes\(e\.target\.value\)\}/);
+});
+
+test("Live Notes, Deep dive and the Podcast recap draw it for the sentence the refusal wrote, under the red box", () => {
+  for (const name of KEPT) {
+    const source = code[name];
+    const argument = hookArgument(source, SCREENS[name]);
+    // Only while the box still holds that refusal's sentence: `error` has
+    // other writers on all three (a save that failed, a microphone, a month's
+    // quota, a device with no voice), and none of them knows about the note.
+    assert.match(argument, /^isAiOutageCode\(failure\?\.code\) && error !== null && /, name);
+    assert.match(argument, / && error === failure\?\.message$/, name);
+    // The existing sentence in ten languages; nothing new to translate.
+    assert.equal(source.split('t("errors.aiDownShort")').length - 1, 1, name);
+    // Null again at the press, and written once from the route's answer.
+    assert.equal(source.split("setFailure(").length - 1, 2, `${name}: cleared at the press, written at the refusal`);
+    assert.match(source, /setFailure\(null\);/, name);
+  }
+
+  // Live Notes: the box is drawn for `error && !quota`, and so is the note.
+  assert.equal(hookArgument(code.notes, SCREENS.notes), "isAiOutageCode(failure?.code) && error !== null && !quota && error === failure?.message");
+  // The pack quota left above it, with the wall; everything else the route
+  // refuses with is noted for the catch.
+  const noted = code.notes.indexOf("refused = { code: r.code ?? null, message };");
+  const wall = code.notes.lastIndexOf('if (r.code === "quota_packs_free") {', noted);
+  assert.ok(wall > 0 && wall < noted);
+  assert.match(code.notes.slice(wall, noted), /say\(message, "free"\);\s+return;\s+\}\s*$/);
+  assert.match(code.notes.slice(noted, noted + 200), /^refused = \{ code: r\.code \?\? null, message \};\s+throw new UserFacingError\(message\);/);
+  assert.match(code.notes, /let refused: \{ code: string \| null; message: string \} \| null = null;\s+try \{\s+say\(null\);\s+setFailure\(null\);/);
+  // After the half-pack branch has returned: a pack that was cut off is kept
+  // and said in amber, and has no red box to sit under.
+  assert.match(code.notes, /say\(userMessage\(err, t\("common\.error"\)\)\);\s+setFailure\(refused\);\s+\} finally \{/);
+  assert.ok(
+    /\{error && !quota && \(\s*<div[^>]*>\s*<p role="alert"[^>]*>\{error\}<\/p>\s*<\/div>\s*\)\}\s*(?:\{\s*\}\s*)?\{aiDown && <AiDownNote className="mb-4" text=\{t\("errors\.aiDownShort"\)\} \/>\}/.test(code.notes),
+    "Live Notes: the note follows the red box and is not inside it",
+  );
+
+  // Deep dive: the route's answer is read in one place and has no catch between.
+  assert.equal(hookArgument(code.deepdive, SCREENS.deepdive), "isAiOutageCode(failure?.code) && error !== null && error === failure?.message");
+  assert.match(code.deepdive, /setError\(null\); setArticle\(null\); setLoading\(true\);\s+setFailure\(null\);/);
+  assert.match(
+    code.deepdive,
+    /if \(!r\.ok\) \{\s+const message = apiErrorMessage\(r, t, "deepdive\.failed"\);\s+setError\(message\);\s+setFailure\(\{ code: r\.code \?\? null, message \}\);\s+return false;/,
+  );
+  assert.ok(
+    /<div role="alert"[^>]*>\s*\{error\}\s*<\/div>\s*\)\}\s*(?:\{\s*\}\s*)?\{aiDown && <AiDownNote className="mt-3" text=\{t\("errors\.aiDownShort"\)\} \/>\}/.test(code.deepdive),
+    "Deep dive: the note follows the red box and is not inside it",
+  );
+
+  // Podcast: the box is hidden while a recap is being written, and so is the note.
+  assert.equal(hookArgument(code.podcast, SCREENS.podcast), "isAiOutageCode(failure?.code) && error !== null && !generating && error === failure?.message");
+  assert.match(code.podcast, /setError\(null\);\s+setFailure\(null\);/);
+  assert.match(
+    code.podcast,
+    /if \(!r\.ok\) \{\s+const message = apiErrorMessage\(r, t, "errors\.failed"\);\s+refused = \{ code: r\.code \?\? null, message \};\s+throw new UserFacingError\(message\);\s+\}/,
+  );
+  assert.match(code.podcast, /setError\(userMessage\(err, t\("common\.error"\)\)\);\s+setFailure\(refused\);/);
+  // The month's quota is refused by the screen itself, before any request,
+  // and writes a sentence no refusal wrote.
+  assert.match(code.podcast, /setError\(t\("errors\.quotaPodcast", \{ quota: RECAP_QUOTA \}\)\);\s+return;/);
+  assert.ok(
+    /\{t\("podcast\.goBack"\)\}\s*<\/button>\s*<\/div>\s*\)\}\s*(?:\{\s*\}\s*)?\{aiDown && <AiDownNote className="mt-3" text=\{t\("errors\.aiDownShort"\)\} \/>\}/.test(code.podcast),
+    "Podcast: the note follows the red box, under Go back, and is not inside it",
+  );
 });
 
 test("the tutor sheet and the sidebar draw it while the failed bubble is the last one, above Try again", () => {

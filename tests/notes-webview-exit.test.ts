@@ -77,8 +77,12 @@ test("a refused microphone gets the strip beside its sentence", () => {
   const box = NOTES.indexOf('<p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>');
   assert.ok(box > 0, "the error box moved; re-point this test");
   assert.ok(strip > box, "the mic strip is drawn before the sentence it answers");
-  assert.match(NOTES.slice(box, strip), /\{error\}<\/p>\s*<\/div>\s*\)\}\s*(?:\{\s*\}\s*)?\{micBlocked && inAppBrowser && $/,
+  // The one line allowed between them is the outage note, which is drawn only
+  // while the box holds a refused generation's sentence (`error ===
+  // failure?.message`), so never while it holds the microphone's.
+  assert.match(NOTES.slice(box, strip), /\{error\}<\/p>\s*<\/div>\s*\)\}\s*(?:\{\s*\}\s*)?(?:\{aiDown && <AiDownNote className="mb-4" text=\{t\("errors\.aiDownShort"\)\} \/>\}\s*)?(?:\{\s*\}\s*)?\{micBlocked && inAppBrowser && $/,
     "something now sits between the microphone's sentence and its way out");
+  assert.match(NOTES, /const aiDown = useAiDown\(isAiOutageCode\(failure\?\.code\) && error !== null && !quota && error === failure\?\.message\);/);
   assert.ok(under(strip, /!\s*hasResults\b/), `the mic strip left the recorder's screen: ${JSON.stringify(guards(strip))}`);
 });
 
