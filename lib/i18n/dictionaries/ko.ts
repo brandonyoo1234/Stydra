@@ -1440,6 +1440,12 @@ const ko: Dictionary = {
     shareResult: "결과 공유",
     shareText: "내 노트로 만든 퀴즈에서 {score}/{total} 맞혔어요. 직접 해 보세요:",
     shareFailed: "지금은 공유하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    // quiz-failed-start (w57): a start that failed. The way back to the
+    // results Retake cleared, the plans at the month limit, and the line
+    // that says an outage is ours.
+    backToResults: "결과로 돌아가기",
+    seePlans: "플랜 보기",
+    aiDownNote: "지금은 저희 쪽 문제이며, 인터넷 연결 문제가 아닙니다. 플랜 사용량에 포함되지 않았고, 저장한 카드는 계속 공부할 수 있습니다.",
   },
   pack: {
     notYoursTitle: "이 팩은 다른 사람의 계정에 있습니다",

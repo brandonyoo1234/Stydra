@@ -1736,6 +1736,12 @@ const en = {
     shareResult: "Share result",
     shareText: "I got {score}/{total} on a quiz made from my own notes. Try it with yours:",
     shareFailed: "Couldn’t share just now. Try again in a moment.",
+    // quiz-failed-start (w57): a start that failed. The way back to the
+    // results Retake cleared, the plans at the month limit, and the line
+    // that says an outage is ours.
+    backToResults: "Back to your results",
+    seePlans: "See plans",
+    aiDownNote: "This is on our side, not your connection. It was not counted against your plan, and your saved cards still work.",
   },
   pack: {
     notYoursTitle: "This pack belongs to someone’s account",

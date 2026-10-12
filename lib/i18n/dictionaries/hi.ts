@@ -1342,6 +1342,12 @@ const hi: Dictionary = {
     shareResult: "नतीजा शेयर करें",
     shareText: "मेरे अपने नोट्स से बने क्विज़ में मुझे {score}/{total} मिले। अपने नोट्स के साथ आज़माएँ:",
     shareFailed: "अभी शेयर नहीं हो सका। थोड़ी देर में फिर कोशिश करें।",
+    // quiz-failed-start (w57): a start that failed. The way back to the
+    // results Retake cleared, the plans at the month limit, and the line
+    // that says an outage is ours.
+    backToResults: "अपने नतीजों पर वापस",
+    seePlans: "प्लान देखें",
+    aiDownNote: "यह समस्या हमारी तरफ़ है, आपके कनेक्शन की नहीं। यह आपके प्लान में नहीं गिना गया, और आपके सेव किए कार्ड अब भी काम करते हैं।",
   },
   pack: {
     notYoursTitle: "यह पैक किसी और के खाते का है",

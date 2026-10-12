@@ -1349,6 +1349,12 @@ const fr: Dictionary = {
     shareResult: "Partager le résultat",
     shareText: "J’ai eu {score}/{total} à un quiz créé à partir de mes propres notes. Essayez avec les vôtres :",
     shareFailed: "Impossible de partager pour le moment. Réessayez dans un instant.",
+    // quiz-failed-start (w57): a start that failed. The way back to the
+    // results Retake cleared, the plans at the month limit, and the line
+    // that says an outage is ours.
+    backToResults: "Retour à vos résultats",
+    seePlans: "Voir les plans",
+    aiDownNote: "Le problème vient de chez nous, pas de votre connexion. Cela n’a pas été décompté de votre plan et vos cartes enregistrées fonctionnent toujours.",
   },
   pack: {
     notYoursTitle: "Ce pack appartient au compte de quelqu’un d’autre",

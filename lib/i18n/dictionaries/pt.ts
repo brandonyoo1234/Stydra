@@ -1349,6 +1349,12 @@ const pt: Dictionary = {
     shareResult: "Compartilhar resultado",
     shareText: "Tirei {score}/{total} num quiz feito com minhas próprias anotações. Experimente com as suas:",
     shareFailed: "Não foi possível compartilhar agora. Tente de novo em instantes.",
+    // quiz-failed-start (w57): a start that failed. The way back to the
+    // results Retake cleared, the plans at the month limit, and the line
+    // that says an outage is ours.
+    backToResults: "Voltar aos seus resultados",
+    seePlans: "Ver planos",
+    aiDownNote: "O problema é do nosso lado, não da sua conexão. Isso não foi descontado do seu plano e seus cartões salvos continuam funcionando.",
   },
   pack: {
     notYoursTitle: "Este pacote pertence à conta de outra pessoa",

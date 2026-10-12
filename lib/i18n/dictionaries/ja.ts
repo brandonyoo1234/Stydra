@@ -1314,6 +1314,12 @@ const ja: Dictionary = {
     shareResult: "結果をシェア",
     shareText: "自分のノートから作ったクイズで{score}/{total}でした。あなたのノートでも試してみてください：",
     shareFailed: "今は共有できませんでした。少し待ってもう一度お試しください。",
+    // quiz-failed-start (w57): a start that failed. The way back to the
+    // results Retake cleared, the plans at the month limit, and the line
+    // that says an outage is ours.
+    backToResults: "結果に戻る",
+    seePlans: "プランを見る",
+    aiDownNote: "これはこちら側の問題で、お使いの接続のせいではありません。プランの利用回数には数えられていません。保存済みのカードも引き続き使えます。",
   },
   pack: {
     notYoursTitle: "このパックは他の人のアカウントのものです",

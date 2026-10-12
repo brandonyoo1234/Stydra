@@ -126,11 +126,14 @@ test("a failed explanation is said under the question and kept nowhere", () => {
   assert.doesNotMatch(PAGE, /setExplanations\([^)]*(explainFailed|apiErrorMessage|userMessage)/);
 });
 
-test("every write to the list is one of the four this file knows", () => {
+test("every write to the list is one of the five this file knows", () => {
   const writes = [...PAGE.matchAll(/setExplanations\(([^;]*)\);/g)].map((m) => m[1]).sort();
   assert.deepEqual(writes, [
     "(kept) => keepReason(kept, turnOf, reason)",
     "[]",
+    // The reasons Retake cleared, put back whole when the start it cleared them
+    // for failed. Bought once, with the run. See tests/quiz-failed-start.test.ts.
+    "kept.explanations",
     "noReasons(r.data.questions.length)",
     "reasons",
   ]);

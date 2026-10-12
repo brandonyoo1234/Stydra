@@ -41,6 +41,10 @@ import { correctRun, optionFx, upFrom } from "@/lib/study-fx";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
 import { ExplainPanel } from "@/components/study-fx/ExplainPanel";
 import { QuizCelebration } from "@/components/study-fx/QuizCelebration";
+import { AiDownNote } from "@/components/AiDownNote";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { readProfile } from "@/lib/profile";
+import { failedStartOffers, keptRun, type KeptRun } from "@/lib/quiz-failed-start";
 
 type Pack = {
   id: number;
@@ -49,6 +53,23 @@ type Pack = {
   /** The pack's public address, when its owner has shared it; null for a private pack. Read, never written here. */
   share_id: string | null;
 };
+
+/** How long a failed start waits to learn the plan before it is drawn without the plans link. */
+const PLAN_READ_MS = 3000;
+
+/**
+ * The plan behind a month limit, or null when it could not be read in time.
+ * Never throws and never holds the alert up for long: the refusal is already
+ * decided, and this only chooses whether a link to the plans goes under it.
+ */
+async function planFor(uid: string | null): Promise<string | null> {
+  if (!uid) return null;
+  const read = readProfile<{ plan?: string | null }>(supabase, uid, "plan")
+    .then(({ row, error }) => (error ? null : row?.plan ?? "free"))
+    .catch(() => null);
+  const giveUp = new Promise<null>((resolve) => setTimeout(() => resolve(null), PLAN_READ_MS));
+  return Promise.race([read, giveUp]);
+}
 
 /** A streak with three figures in it, for sizing the room the results screen
  *  holds for the streak pill. The same number components/ReviewSession.tsx
@@ -133,6 +154,21 @@ function QuizScreen({ id }: { id: string }) {
   // double tap's second half long after the 400 ms were over.
   const press = useRef(pressStamp());
   const [genError, setGenError] = useState<string | null>(null);
+  // The code the failed start came back with, or null: no failure on screen, or
+  // one that never got a reply (a timeout, a dropped connection). It decides
+  // what is offered under the alert. See lib/quiz-failed-start.ts.
+  const [failCode, setFailCode] = useState<string | null>(null);
+  // The plan, read only when the month's allowance is what refused the start,
+  // because that is the one refusal a plan changes. Null is nobody asked or
+  // nobody could say, and neither is taken as free.
+  const [plan, setPlan] = useState<string | null>(null);
+  // The finished run Retake cleared, held until a new quiz has arrived. A
+  // start that fails leaves the student with neither quiz otherwise: the stored
+  // run goes on the press, and the request it was cleared for returned nothing.
+  const [kept, setKept] = useState<KeptRun | null>(null);
+  // Asked only once an outage is the failure on screen, so a quiz that starts
+  // never causes the request. See lib/use-ai-health.ts.
+  const aiDown = useAiDown(isAiOutageCode(failCode) && genError !== null);
   // Separate from "no such pack", because the two deserve different sentences
   // and only one of them is worth a Retry button.
   const [loadFailed, setLoadFailed] = useState(false);
@@ -435,6 +471,7 @@ function QuizScreen({ id }: { id: string }) {
     // generation, so it is checked here rather than trusted to the render.
     if (!pack || !source) return;
     setGenError(null);
+    setFailCode(null);
     setGenerating(true);
 
     // try/catch/finally is load-bearing: `generating` hides the start screen,
@@ -455,6 +492,10 @@ function QuizScreen({ id }: { id: string }) {
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ questions?: Question[] }>(response);
       if (!r.ok) {
+        // Read before the alert is drawn, so the alert and what is offered
+        // under it arrive together and nothing moves a second later.
+        if (r.code === "rate_month") setPlan(await planFor(userId));
+        setFailCode(r.code ?? null);
         setGenError(apiErrorMessage(r, t, "quiz.generateFailed"));
         return;
       }
@@ -465,6 +506,8 @@ function QuizScreen({ id }: { id: string }) {
         return;
       }
       questionDue.current = true;
+      // There is a new quiz now, so the old results have nothing to go back to.
+      setKept(null);
       setQuestions(r.data.questions);
       setAnswers(new Array(r.data.questions.length).fill(null));
       setExplanations(noReasons(r.data.questions.length));
@@ -474,6 +517,30 @@ function QuizScreen({ id }: { id: string }) {
     } finally {
       setGenerating(false);
     }
+  }
+
+  /**
+   * The results Retake cleared, put back after a start that failed.
+   *
+   * State only. The save effect sees a finished run with its own stamp and
+   * writes it to storage again, so a reload shows these results too. Nothing
+   * that finishing does is done a second time: `handleNext` is the one place a
+   * score is recorded and a study day asked for, and this does not pass it.
+   * `answeredHere` is already false, so the celebration does not play again.
+   */
+  function backToResults() {
+    if (!kept) return;
+    setQuestions(kept.questions);
+    setAnswers(kept.answers);
+    setExplanations(kept.explanations);
+    setCurrent(kept.current);
+    setSelected(null);
+    setGeneratedAt(kept.generatedAt);
+    setLastScore(kept.lastScore);
+    setFinished(true);
+    setGenError(null);
+    setFailCode(null);
+    setKept(null);
   }
 
   // Guarded because the `selected !== null` line below is React state: it
@@ -834,6 +901,9 @@ function QuizScreen({ id }: { id: string }) {
   // header used to offer "Back to pack" all the same, which led to a second
   // not-found. A read that failed is not this — the pack may well be there.
   const packMissing = !loading && !pack && !loadFailed;
+  // What the start screen draws under a failed start. With no failure on
+  // screen the code is null, and that is the plain Start button.
+  const offers = failedStartOffers(genError ? failCode : null, plan);
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -917,10 +987,35 @@ function QuizScreen({ id }: { id: string }) {
                 {genError}
               </p>
             )}
-            <button onClick={startQuiz}
-              className="btn-glow px-5 py-2.5 mt-8 text-sm">
-              {genError ? t("common.retry") : t("quiz.startQuiz")}
-            </button>
+            {/* Said under the alert once the health route agrees the AI is
+                down: the failure is ours, and nothing was counted. */}
+            {aiDown && <AiDownNote className="mt-3" text={t("quiz.aiDownNote")} />}
+            {/* What a failed start offers is decided in
+                lib/quiz-failed-start.ts. At the month limit Try again cannot
+                work until the 1st, so it is not drawn; a free account gets the
+                plans in its place. After Retake the results that were on
+                screen are one press away. */}
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              {offers.retry && <button onClick={startQuiz} className="btn-glow px-5 py-2.5 text-sm">{genError ? t("common.retry") : t("quiz.startQuiz")}</button>}
+              {offers.plans && (
+                <Link href="/upgrade" data-quiz-see-plans
+                  className="btn-glow inline-flex min-h-11 items-center px-5 py-2.5 text-sm">
+                  {t("quiz.seePlans")}
+                </Link>
+              )}
+              {genError && kept && (
+                <button onClick={backToResults} data-quiz-back-to-results
+                  className="btn-ghost min-h-11 px-5 py-2.5 text-sm">
+                  {t("quiz.backToResults")}
+                </button>
+              )}
+              {!offers.retry && (
+                <Link href={`/pack/${id}`}
+                  className="btn-ghost inline-flex min-h-11 items-center px-5 py-2.5 text-sm">
+                  {t("quiz.backToPackBtn")}
+                </Link>
+              )}
+            </div>
           </div>
         )}
 
@@ -1332,8 +1427,10 @@ function QuizScreen({ id }: { id: string }) {
               {/* Retake buys a new quiz, so the old run has to go with the old
                   questions — otherwise the load effect restores it over the
                   start screen the moment this page is opened again. It is the
-                  only thing that removes a finished run. */}
-              <button onClick={() => { setQuestions([]); setAnswers([]); setExplanations([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); setShareFailed(false); setLastScore(null); clearQuizRun(userId, packId); }}
+                  only thing that removes a finished run. What it removes is
+                  held in `kept` until the new quiz arrives, so a start that
+                  fails can still go back to these results. */}
+              <button onClick={() => { setQuestions([]); setAnswers([]); setExplanations([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); setShareFailed(false); setLastScore(null); setKept(keptRun({ finished, questions, answers, explanations, current, generatedAt, lastScore })); clearQuizRun(userId, packId); }}
                 className="btn-ghost px-5 py-2.5 text-sm">
                 {t("quiz.retakeQuiz")}
               </button>

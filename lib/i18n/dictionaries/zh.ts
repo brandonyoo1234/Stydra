@@ -1312,6 +1312,12 @@ const zh: Dictionary = {
     shareResult: "分享成绩",
     shareText: "我用自己的笔记生成的测验得了 {score}/{total}。用你的笔记也试试：",
     shareFailed: "暂时无法分享。请稍后再试。",
+    // quiz-failed-start (w57): a start that failed. The way back to the
+    // results Retake cleared, the plans at the month limit, and the line
+    // that says an outage is ours.
+    backToResults: "返回你的成绩",
+    seePlans: "查看方案",
+    aiDownNote: "这是我们这边的问题，不是你的网络。这次没有计入你的方案用量，已保存的卡片也照常可用。",
   },
   pack: {
     notYoursTitle: "这个学习包属于别人的账号",

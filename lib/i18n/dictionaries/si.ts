@@ -1354,6 +1354,12 @@ const si: Dictionary = {
     shareResult: "ප්‍රතිඵලය බෙදාගන්න",
     shareText: "මගේම සටහන් වලින් හැදූ ප්‍රශ්නාවලියකින් මට {score}/{total} ලැබුණා. ඔබේ සටහන් වලින් උත්සාහ කරන්න:",
     shareFailed: "දැන් බෙදාගත නොහැකි විය. මොහොතකින් නැවත උත්සාහ කරන්න.",
+    // quiz-failed-start (w57): a start that failed. The way back to the
+    // results Retake cleared, the plans at the month limit, and the line
+    // that says an outage is ours.
+    backToResults: "ඔබේ ප්‍රතිඵල වෙත ආපසු",
+    seePlans: "සැලසුම් බලන්න",
+    aiDownNote: "මෙය අපේ පැත්තේ ගැටලුවක්, ඔබේ සම්බන්ධතාවයේ නොවේ. මෙය ඔබේ සැලැස්මට ගණන් කළේ නැත, සුරැකි කාඩ්පත් තවමත් වැඩ කරයි.",
   },
   pack: {
     notYoursTitle: "මෙම පැකේජය වෙනත් අයෙකෙක්ගේ ගිණුමට අයත් වේ",
