@@ -46,16 +46,49 @@ function unreadable(code: PdfRefusal) {
  * that the file was the problem and to retype it. /api/extract-image has
  * always called the same failure `ai_unavailable`.
  *
- * The transcriber's error carries whether the read may have been billed and
- * not the status, and "may have been billed" is true of a timeout as well. So
- * the one case that stays the file's is told by the message
- * lib/vision-extract.ts writes for a 2xx it could not read. Anything else,
- * including an error that is not the transcriber's at all, is an outage: if
+ * "May have been billed" is true of a timeout as well, so this case is told by
+ * the message lib/vision-extract.ts writes for a 2xx it could not read. If
  * that wording ever moves, the mistake is "try again in a moment" about a file,
  * not "retype it" about an outage, and tests/extract-pdf-outage.test.ts fails.
  */
 function answeredUnusable(err: unknown): boolean {
   return err instanceof VisionError && err.billed && err.message.startsWith("unreadable ");
+}
+
+/**
+ * A provider message about our account and not about the request. It is read
+ * here, on the server, to tell two 400s apart, and never sent anywhere.
+ */
+const ABOUT_OUR_ACCOUNT = /credit|billing|balance/i;
+
+/**
+ * What a failed scan read was, as far as the student is concerned.
+ *
+ * w56 made every refusal an outage, and a refusal is not always one. The
+ * provider answers 413 to a request over its size limit and 400 to a PDF over
+ * its page limit, and this route checks bytes and never pages: a long
+ * low-resolution scan under MAX_PDF_BYTES reaches the model and is refused,
+ * identically, every time. That student was told "Try again in a moment",
+ * each try was refunded so nothing stopped the loop, and the one instruction
+ * that works (paste the text) was never given. So:
+ *
+ *   - `file`: a 2xx nobody could use, a 413, or a 400 that is not about our
+ *     account. The sentence that says to paste the text.
+ *   - `busy`: a 529, the provider shedding load, after `anthropicFetch` has
+ *     already asked twice. "Give it a minute" is the true advice.
+ *   - `outage`: everything else. A 400 about credit, a 401, a 403, any other
+ *     5xx, the 503 `anthropicFetch` reports for a connection nobody accepted,
+ *     its 504 for a call that never came back (a deadline, a dropped socket
+ *     and a caller who left share that number, so it is not called a
+ *     timeout), and any error that is not the transcriber's at all.
+ */
+function scanFailure(err: unknown): "file" | "busy" | "outage" {
+  if (answeredUnusable(err)) return "file";
+  if (!(err instanceof VisionError)) return "outage";
+  if (err.status === 413) return "file";
+  if (err.status === 400 && !ABOUT_OUR_ACCOUNT.test(err.message)) return "file";
+  if (err.status === 529) return "busy";
+  return "outage";
 }
 
 export async function POST(req: Request) {
@@ -161,14 +194,23 @@ export async function POST(req: Request) {
       billed = visionBilled(err);
       if (billed) await voidRateLimit(user.id, "extract");
       else await refundRateLimit(user.id, "extract");
-      if (answeredUnusable(err)) {
+      const failure = scanFailure(err);
+      if (failure === "file") {
         return NextResponse.json(
           {
             error:
               "This PDF has no selectable text and we couldn't read it as images. Please try again, or paste the text directly.",
             code: "pdf_unreadable",
           },
-          { status: 502 },
+          // 502 for an answer that arrived unusable, as before. A refusal is
+          // about what was sent, like the other files this route turns away.
+          { status: billed ? 502 : 400 },
+        );
+      }
+      if (failure === "busy") {
+        return NextResponse.json(
+          { error: "The AI is at capacity right now. Give it a minute and try again.", code: "ai_busy" },
+          { status: 503 },
         );
       }
       // An outage, said as one. The sentence and the code are extract-image's,

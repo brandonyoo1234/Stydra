@@ -19,6 +19,17 @@
  * `pdf_no_text`. What the attempt cost is decided as before, by `visionBilled`,
  * and is asserted here beside every answer.
  *
+ * PREMISE ADDED 2026-10-12 (w57). "The provider refused" is not one thing. A
+ * 413, and a 400 that is not about our account, are the provider declining
+ * this file: it is over the request size, or over the 100 pages a PDF may
+ * have, and the route checks bytes and never pages, so a long low-resolution
+ * scan reaches the model and is refused the same way every time. w56 told
+ * that student "Try again in a moment", each try refunded, and nothing ever
+ * said the one thing that works. Those two are `pdf_unreadable` again, which
+ * says to paste the text. A 529 is the provider shedding load and is
+ * `ai_busy`. A 400 about credit, a 401, a 403, any other 5xx and a connection
+ * nobody accepted stay `ai_unavailable`.
+ *
  * Driven end to end like vision-void: the route's own POST, a local server
  * standing in for Supabase that records what happened to the extract meter, a
  * fetch stub standing in for the provider. Nothing leaves the process.
@@ -37,8 +48,11 @@ const STUDENT = "7e7e7e7e-7e7e-4e7e-8e7e-7e7e7e7e7e7e";
 /** What the provider's own bodies say. None of it may reach the student. */
 const CREDIT = "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.";
 const OVERLOADED = "Overloaded";
+const TOO_LARGE = "Request exceeds the maximum allowed number of bytes.";
+const TOO_MANY_PAGES = "A maximum of 100 PDF pages may be provided.";
+const FORBIDDEN = "unreadable 200 body: this API key does not have permission to use documents";
 
-type Provider = "credit" | "529" | "500" | "lookalike" | "refused" | "hangup" | "notjson" | "blank" | "ok";
+type Provider = "credit" | "413" | "pages" | "401" | "529" | "500" | "lookalike" | "refused" | "hangup" | "notjson" | "blank" | "ok";
 /** What the provider answers call by call; the last entry repeats. */
 let script: Provider[] = ["ok"];
 let calls = 0;
@@ -69,16 +83,32 @@ function answer(kind: Provider): Response {
         { type: "error", error: { type: "invalid_request_error", message: CREDIT } },
         { status: 400 },
       );
+    case "413":
+      return Response.json(
+        { type: "error", error: { type: "request_too_large", message: TOO_LARGE } },
+        { status: 413 },
+      );
+    case "pages":
+      return Response.json(
+        { type: "error", error: { type: "invalid_request_error", message: TOO_MANY_PAGES } },
+        { status: 400 },
+      );
+    case "401":
+      return Response.json(
+        { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } },
+        { status: 401 },
+      );
     case "529":
       return Response.json({ type: "error", error: { type: "overloaded_error", message: OVERLOADED } }, { status: 529 });
     case "500":
       return Response.json({ type: "error", error: { type: "api_error", message: "Internal server error" } }, { status: 500 });
     case "lookalike":
       // A refusal whose own message opens the way the transcriber words an
-      // unusable 2xx. Nothing was written and nothing billed.
+      // unusable 2xx. Nothing was written and nothing billed. A 403 and not a
+      // 400: since w57 a 400 that is not about our account is the file's.
       return Response.json(
-        { type: "error", error: { type: "invalid_request_error", message: "unreadable 200 body: document" } },
-        { status: 400 },
+        { type: "error", error: { type: "permission_error", message: FORBIDDEN } },
+        { status: 403 },
       );
     case "refused":
       // The request never left: undici's error for a connection nobody
@@ -237,15 +267,53 @@ test("an out-of-credit provider is an outage, not an unreadable file, and the at
   assert.notEqual(shown(r), en.errors.pdfUnreadable);
 });
 
-test("an overloaded provider is an AI-side answer and the attempt comes back", async () => {
-  const r = await ask("529");
-  assert.ok(
-    r.code === "ai_unavailable" || r.code === "ai_busy",
-    `a 529 was answered ${r.code}, which blames the file`,
+test("a scan over the provider's request size is told to paste the text, and the attempt comes back", async () => {
+  const r = await ask("413");
+  assert.deepEqual(
+    [r.status, r.code],
+    [400, "pdf_unreadable"],
+    "a file the provider will refuse every time was told to try again in a moment",
   );
-  assert.ok(r.status === 502 || r.status === 503);
+  assert.ok(!r.raw.includes(TOO_LARGE), "the provider's own sentence reached the body");
+  assert.doesNotMatch(r.raw, /maximum allowed|bytes|anthropic/i);
+  // Refused before a token was written: the row is deleted, once.
+  assert.deepEqual([r.voided, r.refunded], [0, 1]);
+  assert.equal(r.model, 1, "a 413 about the request is not asked twice");
+  assert.equal(shown(r), en.errors.pdfUnreadable);
+  assert.match(shown(r), /paste the text/);
+});
+
+test("a scan over the provider's page limit is told to paste the text, and the attempt comes back", async () => {
+  const r = await ask("pages");
+  assert.deepEqual(
+    [r.status, r.code],
+    [400, "pdf_unreadable"],
+    "a 120-page scan was told to try again in a moment, which cannot work",
+  );
+  assert.ok(!r.raw.includes(TOO_MANY_PAGES), "the provider's own sentence reached the body");
+  assert.doesNotMatch(r.raw, /maximum of|100|pages may/i);
+  assert.deepEqual([r.voided, r.refunded], [0, 1]);
+  assert.equal(r.model, 1);
+  assert.equal(shown(r), en.errors.pdfUnreadable);
+});
+
+test("a rejected key is an outage, not the file's", async () => {
+  const r = await ask("401");
+  assert.deepEqual([r.status, r.code], [502, "ai_unavailable"]);
+  assert.doesNotMatch(r.raw, /api-key|invalid/i);
+  assert.deepEqual([r.voided, r.refunded], [0, 1]);
+});
+
+test("an overloaded provider is told as busy and the attempt comes back", async () => {
+  const r = await ask("529");
+  assert.deepEqual(
+    [r.status, r.code],
+    [503, "ai_busy"],
+    "a provider shedding load was told as one that is down",
+  );
   assert.ok(!r.raw.includes(OVERLOADED), "the provider's own word reached the body");
   assert.deepEqual([r.voided, r.refunded], [0, 1]);
+  assert.equal(shown(r), en.errors.aiBusy);
 });
 
 test("a provider 500 is an outage and the attempt comes back", async () => {
@@ -280,7 +348,7 @@ test("an answer the provider wrote and nobody could use is still the file's sent
   assert.deepEqual([r.voided, r.refunded], [1, 0]);
 });
 
-test("a refusal is an outage whatever the provider's message happens to say", async () => {
+test("a refusal that is not about the file is an outage whatever the provider's message happens to say", async () => {
   // The fork reads the transcriber's wording, and a refusal's message is the
   // provider's to write. What keeps the two apart is that a refusal was never
   // billed.

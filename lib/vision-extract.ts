@@ -50,13 +50,24 @@ type Block =
  * `billed` is `mayHaveBilled`'s answer for a response that was not ok, and
  * `true` for a 2xx whose body could not be used: the provider answered, and
  * the tokens went out whatever came back.
+ *
+ * `status` is the provider's own, and is there only for a response that was
+ * not ok. "Refused" turned out to be three different things to say to a
+ * student: a 413 or a 400 about the document is this file and will be refused
+ * the same way on every retry, a 529 is a minute's wait, and the rest is an
+ * outage. A 2xx that could not be read carries none, so a caller cannot mistake
+ * an answer for a refusal. It is also what `anthropicFetch` reports for a call
+ * that never reached the provider (503) or never came back (504), so those two
+ * numbers are not the provider's word for anything.
  */
 export class VisionError extends Error {
   readonly billed: boolean;
-  constructor(message: string, billed: boolean) {
+  readonly status?: number;
+  constructor(message: string, billed: boolean, status?: number) {
     super(message);
     this.name = "VisionError";
     this.billed = billed;
+    this.status = status;
   }
 }
 
@@ -108,7 +119,7 @@ async function transcribe(block: Block, maxTokens: number, signal: AbortSignal):
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     const msg = (err as { error?: { message?: string } })?.error?.message ?? `API error ${res.status}`;
-    throw new VisionError(msg, mayHaveBilled(res));
+    throw new VisionError(msg, mayHaveBilled(res), res.status);
   }
 
   // Past this line the provider has answered. A body that will not parse is
