@@ -17,19 +17,27 @@
  * The rule that matters most is the one about what a redirect must NOT take:
  * they are checked before the filesystem, so a rule with no host condition
  * whose source names a page, a locale or /api replaces it for everybody.
+ *
+ * One `headers()` rule is held here too, being the same kind of promise about
+ * an address: the five header logos are kept by the browser for a week.
+ * Measured on main: `https://stydra.xyz/logo-224.webp` answered
+ * `cache-control: public, max-age=0, must-revalidate`, a conditional round
+ * trip on every hard load for the logo above the fold. Resolved as the server
+ * resolves headers: every matching rule applies, a later one winning a key.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import type { IncomingMessage } from "node:http";
 import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
 import { matchHas } from "next/dist/shared/lib/router/utils/prepare-destination";
 import { modifyRouteRegex } from "next/dist/lib/redirect-status";
-import nextConfig, { APEX_ORIGIN, WWW_HOST } from "../next.config";
+import nextConfig, { APEX_ORIGIN, NAV_LOGOS, NAV_LOGO_CACHE, WWW_HOST } from "../next.config";
 import { loginPath, signupPath } from "../lib/auth-intent";
 import { LOCALES } from "../lib/i18n/config";
 import { SITE_ORIGIN } from "../lib/public-pages";
+import { withoutCssComments } from "./strip-comments";
 
 const ROOT = path.resolve(__dirname, "..");
 const APEX_HOST = new URL(SITE_ORIGIN).host;
@@ -150,4 +158,53 @@ test("a rule with no host condition takes no page, no locale and nothing under /
     assert.ok(existsSync(path.join(ROOT, "app", target, "page.tsx")), `${rule.destination} is not a page`);
     assert.ok(!sources.has(target.toLowerCase()), `${rule.source} leads to another redirect`);
   }
+});
+
+/** Every header `pathname` is answered with, keys lower-cased: all matching rules apply, a later one wins a key. */
+async function headersAt(pathname: string): Promise<Record<string, string>> {
+  assert.equal(typeof nextConfig.headers, "function", "next.config.ts sets no headers");
+  const out: Record<string, string> = {};
+  for (const rule of await nextConfig.headers!()) {
+    assert.ok(!rule.has && !rule.missing, `${rule.source} depends on the request; resolve that here`);
+    const match = getPathMatch(rule.source, { strict: true, removeUnnamedParams: true, regexModifier: (regex) => modifyRouteRegex(regex), sensitive: false });
+    if (match(pathname) === false) continue;
+    for (const header of rule.headers) out[header.key.toLowerCase()] = header.value;
+  }
+  return out;
+}
+
+test("the five header logos are kept for a week, with the security headers still on them, and nothing else is", async () => {
+  const css = withoutCssComments(readFileSync(path.join(ROOT, "app", "globals.css"), "utf8"));
+  const drawn = [...new Set(css.match(/\/logo\d?-224\.webp/g))].sort();
+  assert.deepEqual([...NAV_LOGOS].sort(), drawn, "the logos app/globals.css draws and the ones kept for a week are not the same files");
+  assert.equal(NAV_LOGOS.length, 5);
+
+  for (const logo of NAV_LOGOS) {
+    assert.ok(existsSync(path.join(ROOT, "public", logo)), `${logo} is not in public/: a renamed logo keeps no cache rule`);
+    const headers = await headersAt(logo);
+    assert.equal(headers["cache-control"], NAV_LOGO_CACHE, `${logo} is asked for again on every hard load`);
+    assert.equal(headers["x-content-type-options"], "nosniff");
+    assert.equal(headers["x-frame-options"], "DENY");
+    assert.ok(headers["content-security-policy"]);
+    assert.equal(headers["referrer-policy"], "strict-origin-when-cross-origin");
+  }
+
+  const others = ["/logo.png", "/logo1.png", "/logo-224.webp.map", "/logo5-224.webp", "/logo-224xwebp", "/logo-224.webp/x", "/x/logo-224.webp", "/", "/try", "/auth", "/upgrade", "/ko", "/sw.js", "/manifest.json", "/api/health/ai", "/pack/3f2b8c1e"];
+  for (const pathname of others) {
+    const headers = await headersAt(pathname);
+    assert.equal(headers["cache-control"], undefined, `${pathname} is given a Cache-Control and should keep the server's own`);
+    assert.equal(headers["x-frame-options"], "DENY");
+  }
+});
+
+test("a redrawn logo reaches every browser: a week, a month of stale-while-revalidate behind it, never immutable", () => {
+  assert.deepEqual(NAV_LOGO_CACHE.split(",").map((part) => part.trim()), ["public", `max-age=${7 * 24 * 60 * 60}`, `stale-while-revalidate=${30 * 24 * 60 * 60}`]);
+  assert.match(NAV_LOGO_CACHE, /max-age=604800/);
+  assert.ok(!/immutable/i.test(NAV_LOGO_CACHE), "the names carry no hash; immutable would keep an old logo for good");
+});
+
+test("no other rule sets a Cache-Control, and the ones that do are literal file names: a pattern could cache a page or an API answer", async () => {
+  const setters = (await nextConfig.headers!()).filter((rule) => rule.headers.some((header) => header.key.toLowerCase() === "cache-control"));
+  assert.deepEqual(setters.map((rule) => rule.source).sort(), [...NAV_LOGOS].sort());
+  for (const rule of setters) assert.match(rule.source, /^\/[a-z0-9-]+\.webp$/, `${rule.source} must be one literal file name`);
 });

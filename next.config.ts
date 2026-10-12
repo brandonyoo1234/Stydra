@@ -118,6 +118,29 @@ const GUESSED_PATHS = [
   { source: "/pricing", destination: "/upgrade" },
 ];
 
+/**
+ * The header logo, kept by the browser for a week.
+ *
+ * Every screen draws one of these five files above the fold from CSS (`--logo`
+ * and the four themes' in app/globals.css). A file in public/ is served with
+ * `max-age=0`, so each hard load asked the server whether the logo had changed
+ * before it could be drawn from cache: one conditional round trip per visit,
+ * on a phone, for 6-8 kB that changes about never. For a week the browser now
+ * asks nobody, and for thirty days after that it draws the copy it has while
+ * it fetches a fresh one behind it.
+ *
+ * Not `immutable` and not a year: the names carry no hash, so a logo redrawn
+ * over the same name has to reach every browser, and a week is how long that
+ * may take. Literal paths rather than a pattern, so the rule can take nothing
+ * nobody listed (logo.png, a sixth theme, a page). Next lets `headers()` set
+ * Cache-Control on anything but its own hashed assets (node_modules/next/dist/
+ * docs/01-app/03-api-reference/05-config/01-next-config-js/headers.md);
+ * tests/next-redirects.test.ts resolves these the way the server does and
+ * holds that each file exists and is one globals.css draws.
+ */
+export const NAV_LOGOS = ["/logo-224.webp", "/logo1-224.webp", "/logo2-224.webp", "/logo3-224.webp", "/logo4-224.webp"];
+export const NAV_LOGO_CACHE = "public, max-age=604800, stale-while-revalidate=2592000";
+
 const nextConfig: NextConfig = {
   async redirects() {
     return [
@@ -135,6 +158,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       ...ID_IN_PATH.map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "strict-origin" }] })),
       ...LANGUAGE_HEADERS,
+      ...NAV_LOGOS.map((source) => ({ source, headers: [{ key: "Cache-Control", value: NAV_LOGO_CACHE }] })),
     ];
   },
 };
