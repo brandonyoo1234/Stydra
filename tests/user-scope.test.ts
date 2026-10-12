@@ -81,6 +81,10 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // computer the next student's first quiz on a shared pack would otherwise be
   // congratulated for going up from a score somebody else got.
   "stydra-quiz-score-": "PER_USER",
+  // The typed tutor's conversation, kept in the tab so a reload does not lose
+  // it (lib/tutor-store.ts). The student's own questions and the answers their
+  // month paid for, and replayed to the model as the history of the next turn.
+  "stydra-tutor-thread": "PER_USER",
   "stydra-last-solve": "PER_USER",
   stydra_upgrade_nudge_dismissed_at: "PER_USER",
   // Whether this account's first pack has already been counted. One student's
@@ -488,6 +492,10 @@ function resolveKey(expr: string, src: string, seen = new Set<string>()): Resolv
 const UNAUTHORED: Record<string, string> = {
   "lib/store-sweep.ts:getItem(key)": "asks its caller about a key name read back out of storage",
   "lib/store-sweep.ts:removeItem(key)": "and removes it — neither name is authored here",
+  // Sign out's sweep of the tutor's kept conversations (lib/tutor-store.ts). It
+  // has no account id to build a key from, so it removes every name the store
+  // already holds under that module's own scoped prefix, and nothing else.
+  "lib/tutor-store.ts:removeItem(threadName)": "removes names read back out of storage under the tutor's scoped prefix",
 };
 
 /**

@@ -24,6 +24,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { scrollBehavior } from "@/lib/reduced-motion";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
+import { readTutor, saveTutor } from "@/lib/tutor-store";
 import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn, questionTooLong, TUTOR_QUESTION_MAX_CHARS } from "@/lib/tutor-turn";
 import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
@@ -339,6 +340,61 @@ function useAITutor() {
   const [usage, setUsage] = useState<Allowance | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  /**
+   * The conversation this tab was having before it was reloaded, exactly as it
+   * was put back, or null when nothing was.
+   *
+   * `messages` above was the only place a conversation lived, so a refresh or a
+   * phone that dropped the tab brought back an empty tutor and sent the next
+   * question up with no history. It is kept per account in lib/tutor-store.ts
+   * and put back here once the account is known.
+   *
+   * Kept as the array itself because "is what is on screen the restore,
+   * untouched?" is then one comparison, and two things ask it: the write below
+   * (a restore is not a turn, and writing it back would restart its twelve
+   * hours on every reload) and the rail's scroll (see AISidebar). Nothing reads
+   * a restored reply aloud, because `speak` is called from a turn and from
+   * nowhere else. The first thing the student sends makes a new array and both
+   * are back to what they were.
+   */
+  const [restored, setRestored] = useState<SidebarMessage[] | null>(null);
+  // The account the store has been read for. Two reads below learn who is
+  // signed in, whichever lands first, and the store is read once per account.
+  const [seededFor, setSeededFor] = useState<string | null>(null);
+  // Put the kept conversation back, in the render the account is first known
+  // in. State adjusted while rendering and not an effect on `userId`: React
+  // runs this render again before it draws anything, so the id and the
+  // conversation reach the screen together and the greeting is never drawn in
+  // between. This component is never rendered on the server (see above), so
+  // there is always a store to read.
+  if (userId && seededFor !== userId) {
+    setSeededFor(userId);
+    // Keyed by the account, so another account's thread in this tab is not
+    // read at all, and one past its twelve hours comes back as nothing.
+    const kept = readTutor(userId);
+    // Only into an empty transcript. The account is known a round trip after
+    // the tutor can be typed into, and a question already asked is the
+    // conversation: the kept one must not land on top of it.
+    //
+    // A restored failed turn keeps its `retryable` mark, and Try again under it
+    // works: `retryQuestion` below reads the question off the transcript and
+    // nothing else. What is not restored is `failCode`, so the "this is on our
+    // side" note is not drawn under a failure from before the reload, which
+    // may well be over.
+    if (kept.length > 0 && messages.length === 0) {
+      setRestored(kept);
+      setMessages(kept);
+    }
+  }
+  useEffect(() => {
+    // After each settled turn, and never during one: while `loading` the last
+    // thing on the transcript is a question with no answer, and the tab that
+    // goes away then should come back to the last whole exchange.
+    if (loading || !userId) return;
+    // Not the greeting, and not the restore handed straight back.
+    if (messages.length === 0 || messages === restored) return;
+    saveTutor(userId, messages);
+  }, [messages, loading, userId, restored]);
   /**
    * The read itself, not the state it lands in.
    *
@@ -702,7 +758,7 @@ function useAITutor() {
 
   const retryPacks = useCallback(() => setPacksKey((k) => k + 1), []);
 
-  return { ...speech, messages, input, setInput, tooLong, sheetOpenRef, loading, packs, packsFailed, retryPacks, warmPacks, sendMessage, canRetry: retryText !== null, retryLast, aiDown, usage, userId, userEmail, t };
+  return { ...speech, messages, input, setInput, tooLong, sheetOpenRef, loading, packs, packsFailed, retryPacks, warmPacks, sendMessage, canRetry: retryText !== null, retryLast, aiDown, usage, userId, userEmail, restored, t };
 }
 
 /** Everything the two tutor surfaces below read. One state, two renderings. */
@@ -909,11 +965,31 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
   setCollapsed: (v: boolean) => void;
 }) {
   const {
-    messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, canRetry, retryLast, aiDown, t,
+    messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, canRetry, retryLast, aiDown, restored, t,
     canHear, listening, speaking, startListening, stopListening, stopSpeaking,
   } = tutor;
   // Collapsed, the list isn't rendered at all, so there is nothing to follow.
-  const { bottomRef, replyRef } = useScrollAnchor(messages, !collapsed);
+  //
+  // And a conversation put back after a reload is not followed either. The rail
+  // is on screen from the first paint, the student has sent nothing in this
+  // page, and `scrollIntoView` is what moved the first Tab of every signed-in
+  // screen into the tutor (see useScrollAnchor). The sheet needs no such rule:
+  // it is closed after a reload, and opening it is the student's own act.
+  const { bottomRef, replyRef } = useScrollAnchor(messages, !collapsed && messages !== restored);
+  useEffect(() => {
+    // Where the restored conversation is left instead: on the first line of its
+    // last reply, which is where it was when that reply landed. Done by moving
+    // the list and only the list, so the page does not scroll, focus stays
+    // where it was, and the next Tab still starts from the top of the page.
+    //
+    // `replyRef` alone: what is kept is whole exchanges, so a restored thread
+    // always ends on the tutor's turn. The list is that row's offset parent
+    // (it is `relative`), and the 12 is the row's own `scroll-mt-3`, so this
+    // is the place `scrollIntoView` put it.
+    if (collapsed || messages !== restored) return;
+    const el = replyRef.current;
+    el?.parentElement?.scrollTo(0, el.offsetTop - 12);
+  }, [messages, restored, collapsed, replyRef]);
   // The mic in this header is on screen from the first paint on a desktop pack,
   // and by default it prefetched /voice-tutor inside the pack's own reads. It
   // waits for them the way the bottom nav's tabs and the pack's own tutor

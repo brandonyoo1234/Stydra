@@ -1,4 +1,5 @@
 import { forgetSupabaseSession } from "@/lib/store-sweep";
+import { forgetTutor } from "@/lib/tutor-store";
 
 /**
  * The one Sign out that actually signs out.
@@ -127,7 +128,8 @@ async function endedOrGivenUp(endPush: () => Promise<unknown>, ms: number): Prom
  * `forget` and `leave` are injected for the tests — one of them deletes from
  * storage and the other reloads the page, and neither is something a test can
  * be allowed to actually do. `endPush` is injected for the same reason: the
- * real one talks to the browser's push service.
+ * real one talks to the browser's push service. `forgetThread` is the tutor's
+ * kept conversation, injected so a test can see that it was asked for.
  */
 export async function signOutOfThisDevice(
   client: SignsOut | Promise<SignsOut>,
@@ -135,12 +137,14 @@ export async function signOutOfThisDevice(
     deadlineMs = SIGN_OUT_DEADLINE_MS,
     forget = forgetSupabaseSession,
     endPush = endPushFromItsOwnChunk,
+    forgetThread = forgetTutor,
     leave = () => {
       window.location.href = "/";
     },
   }: {
     deadlineMs?: number;
     forget?: () => void;
+    forgetThread?: () => void;
     endPush?: () => Promise<unknown>;
     leave?: () => void;
   } = {},
@@ -188,5 +192,15 @@ export async function signOutOfThisDevice(
   // On both paths, confirmed or not: whether the server revoked the token has
   // nothing to do with whether this browser is still subscribed.
   await pushEnded;
+  // And on both paths, the tutor's conversation. It is kept in sessionStorage,
+  // which a sign-out does not touch and the page load below does not empty, so
+  // without this the last student's questions stayed in the tab of a library
+  // computer after they had signed out of it. Last, so nothing the tutor does
+  // during the waits above can write it back; see lib/tutor-store.ts.
+  try {
+    forgetThread();
+  } catch (e) {
+    console.error("[sign-out] couldn't clear the tutor's conversation:", e);
+  }
   leave();
 }

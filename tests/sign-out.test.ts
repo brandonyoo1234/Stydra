@@ -477,3 +477,92 @@ test("the failure path does more than log", () => {
   assert.match(code, /forget\(\)/, "logging a session that is still on a shared machine is not a fix");
   assert.match(code, /leave\(\)/, "and clearing storage leaves the client in memory holding it");
 });
+
+// ── the tutor's conversation ────────────────────────────────────────────────
+
+/**
+ * The typed tutor keeps its conversation in sessionStorage so a reload does not
+ * lose it (lib/tutor-store.ts). A sign-out does not touch sessionStorage and
+ * the page load after it does not empty it, so on the library computer the
+ * last student's questions would have stayed in the tab.
+ */
+test("the tutor's conversation is forgotten before the page leaves, however the sign-out went", { timeout: 2000 }, async () => {
+  for (const answer of ["ok", "error", "throw", "hang"] as const) {
+    const order: string[] = [];
+    const log = captureErrors();
+    try {
+      await signOutOfThisDevice(client(answer), {
+        deadlineMs: 20,
+        forget: () => void order.push("session"),
+        endPush: async () => void order.push("push"),
+        forgetThread: () => void order.push("thread"),
+        leave: () => void order.push("leave"),
+      });
+    } finally {
+      log.restore();
+    }
+    assert.equal(order.filter((o) => o === "thread").length, 1, `${answer}: forgotten once`);
+    assert.deepEqual(order.slice(-2), ["thread", "leave"], `${answer}: and last, so nothing writes it back during the waits`);
+  }
+});
+
+test("a store that refuses the forgetting does not keep the student on the page", async () => {
+  const s = spies();
+  const log = captureErrors();
+  try {
+    await signOutOfThisDevice(client("ok"), {
+      forget: s.forget,
+      endPush: s.endPush,
+      leave: s.leave,
+      forgetThread: () => {
+        throw new Error("SecurityError");
+      },
+    });
+  } finally {
+    log.restore();
+  }
+  assert.equal(s.left(), 1);
+  assert.match(log.lines.join("\n"), /\[sign-out\].*tutor/);
+});
+
+test("with nothing injected, it is the real store that is emptied, on both paths", async () => {
+  const { saveTutor, readTutor } = await import("../lib/tutor-store");
+  const turns = [{ role: "user" as const, content: "What is ATP?" }, { role: "assistant" as const, content: "The cell's currency." }];
+  const real = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  try {
+    for (const answer of ["ok", "error"] as const) {
+      const kept = new Map<string, string>();
+      Object.defineProperty(globalThis, "sessionStorage", {
+        configurable: true,
+        value: {
+          get length() { return kept.size; },
+          key: (i: number) => [...kept.keys()][i] ?? null,
+          getItem: (k: string) => kept.get(k) ?? null,
+          setItem: (k: string, v: string) => void kept.set(k, v),
+          removeItem: (k: string) => void kept.delete(k),
+        },
+      });
+      // Two accounts: a sign-out has no id to hand over, and nothing of either
+      // should be left. Written by hand in the shape the store reads, because
+      // the store stops writing once a sign-out has been through the page and
+      // this loop goes through it twice.
+      for (const id of ["user-a", "user-b"]) kept.set(`stydra-tutor-thread::${id}`, JSON.stringify({ at: Date.now(), turns }));
+      kept.set("stydra-something-else", "kept");
+      assert.deepEqual(readTutor("user-a"), turns, "the hand-written thread is one the store reads");
+      const s = spies();
+      const log = captureErrors();
+      try {
+        await signOutOfThisDevice(client(answer), { forget: s.forget, endPush: s.endPush, leave: s.leave });
+      } finally {
+        log.restore();
+      }
+      assert.deepEqual([...kept.keys()], ["stydra-something-else"], `${answer}: a thread was left in the tab`);
+      assert.equal(s.left(), 1);
+      saveTutor("user-a", turns);
+      assert.deepEqual([...kept.keys()], ["stydra-something-else"], `${answer}: and a turn settling on the way out wrote it back`);
+    }
+  } finally {
+    if (real) Object.defineProperty(globalThis, "sessionStorage", real);
+    else delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+  }
+});

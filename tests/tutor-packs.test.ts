@@ -239,7 +239,9 @@ test("the surface that isn't on screen doesn't chase the conversation", () => {
   // And each surface has to name the condition that makes it the visible one.
   // A constant `true` satisfies every shape check above and switches the guard
   // straight back off.
-  assert.match(code, /useScrollAnchor\(messages, !collapsed\)/,
+  // The rail also stands down for a conversation put back after a reload
+  // (tests/tutor-store.test.ts); `!collapsed` still has to lead the condition.
+  assert.match(code, /useScrollAnchor\(messages, !collapsed(?: && messages !== restored)?\)/,
     "the sidebar renders no list at all while collapsed");
   assert.match(code, /useScrollAnchor\(messages, open\)/,
     "the sheet stays mounted and merely translated away while closed");
