@@ -14579,3 +14579,269 @@ New owner calls from w57:
      scans an implementer can run in seconds; the wave script should
      name them for any item touching a profile, a plan or a list read.
    - Evidence caveats as in (b): single runs, the fake, headless Chrome.
+
+## Session 68 — w58, eleven fixes on the Mac: the signed-in home stops selling Pro while the AI is down, the offers wait 2.5 s for health instead of 20 and remember the last answer, a quiz started and then left is kept, /notes, /deepdive, /podcast and the flashcard demo say an outage is ours, a card rated by keyboard keeps the focus and a failed grade or study plan says whose fault it is, a typed capital in an address redirects, a blocked microphone says so and offers the text tutor, the phone tutor stops talking when closed and stops a question over 4,000 characters before it is sent, /upload says each phase and puts the focus on the finished pack, the invite page's preview is drawn as words, and a saved shared pack offers Open my copy — deployed onto a production whose Anthropic credit is still out
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w58 script (`112a1b29`): 14 picked by the planner,
+11 briefed, 11 built and landed. Lean wave: implementers and reviewers ran
+no build and no full suite. One review came back blocking and its fix
+landed with the item: upload-generate-announced (the finished pack's focus
+was decided by "was anything pressed", which a pack carried from
+onboarding never is; it is now decided by `readyFocus({putBack,
+lastInput, focusFree})` in `lib/pack-ready-focus.ts`, with the student's
+hands heard through `listenForInput`). The fix was read by the integrator
+and not re-reviewed. Nothing was dropped; no cherry-pick conflicts
+(`tests/ai-down-notice.test.ts` merged itself across four items).
+
+The merged tree passed as it landed; the integrator changed no source.
+Gate: tsc 0 · eslint silent · **9738 pass / 0 fail / 0 skipped** (Session
+67: 9602; +136), run as `STYDRA_GATE=1 npm test` twice, once after the
+build against the harness's fake Supabase and once after the normal-env
+build, same totals · build **87/87** both times (the first fake-env build
+failed on the next/font fetch and passed on an identical retry). Main was
+`52aaff7e` + the script commit; 12 cherry-picks. One dictionary key was
+added (1,694 → 1,695, `tutor.tooLong`, ten locales).
+- `home-outage-offers` 9c314119 → a11c40c1 · `health-wait-bounded`
+  d5116695 → 9e708fe0 · `quiz-kept-through-leaving` 60287df9 → f5d6da0d ·
+  `outage-screens-rest` 1fc089ac → 78d0b1a5 ·
+  `pack-study-focus-and-outage` ad9d711e → d2a8c6e8 · `case-typed-paths`
+  b2c85384 → 8f1b5804 · `voice-mic-blocked` e9c26cb0 → 47ab1da6 ·
+  `tutor-quiet-and-too-long` b2bfab46 → 8e71472e ·
+  `upload-generate-announced` e8c21274 → 6b0ee621, fix ce16aae8 →
+  a3640a8d · `invite-preview-prose` 5b85860f → 5805f325 ·
+  `share-saved-copy-remembered` ae9d8958 → cd69d773 · briefs d8c15f6d
+  (`.claude/million/waves/w58-briefs/`).
+
+**Deploy.** The integrator pushed `52aaff7e..d8c15f6d` at 17:01 UTC on
+2026-10-12 (02:01 KST on the 13th); `stydra-k6r0owmip`
+(dpl_B66tcM42ELkXdSNey9Lr4oaapDQT) Ready (Production) by 17:03. Seen only
+by curl at 17:03 UTC: `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` has 149.99; `/Try` and `/TRY` → `/try`,
+`/Upgrade` → `/upgrade`, `/Auth?mode=signup` → `/auth?mode=signup`, `/Si`
+→ `/si`, `/Try?utm_source=x` → `/try?utm_source=x`, each one 308; `/Blog`
+still 404 and `/Login` still 307 to `/auth`. The other ten items are
+signed-in, client or outage-only code; the nearest a GET reaches is the
+served script, and the chunks of /upload carry "tutor reads up to", of
+/voice-tutor `service-not-allowed`, of a /share page `stydra-share-copy-`
+(weak markers: they show the code shipped, not that it works). `npm run
+indexnow` ran once, at 17:04 UTC: "IndexNow 200: submitted 23 URLs for
+stydra.xyz". /api/generate and /api/try were never called on production
+or through a local server; no browser on production; no POST to
+production; the reminder cron was not triggered, no mail or push sent.
+
+**`/api/health/ai` still answers `{"ok":false}`.** The integrator made
+no Anthropic call and did not read the log; Session 66's reason (400
+"Your credit balance is too low") is assumed to stand. **Every AI route
+on production is still down until the owner adds credit**; w58 again
+changes only where a student is told and what they are not sold
+meanwhile (local harness only, below).
+
+**Every before/after read of w58 starts from about 17:03 UTC on 2026-10-12.**
+Evidence is under `scratchpad/w58/<item>/` and `scratchpad/w58/integrate/`
+(`<item>/merged.out`, `generic.out`, `authcount.out`, `indexnow.log`).
+Traffic is about 33 visitors a week with no paying customer: nothing
+below claims a funnel effect, only what the screen or the route now does.
+
+### (a) What shipped
+
+Merged-tree checks, on the local production build against the fake: `/`
+and `/try` render in en and si with no hydration warning and no console
+message; a hard /dashboard and /upload each read `auth/v1/user` once;
+/upgrade's HTML has 19.99, 39.99 and 149.99. The kill switch blocked
+nothing but the health route's own call to the provider.
+
+**home-outage-offers.** Before: the signed-in home drew 4 checkout links
+through an outage (Session 67). After, merged, health 503 answered after
+1 s: 0 checkout links over the whole visit at 390x844, 1280x720 and
+320x568 (en, si, de, and with 4 packs), one `role="status"` note, no
+`upgrade_shown`, one health GET; health ok: 0 links while asking, then 4
+(6 with 4 packs) and `upgrade_shown:home` once.
+
+**health-wait-bounded.** Before: the dashboard nudge and the pack offers
+waited up to 20 s for health. After, merged, health held 30 s: the
+dashboard's first Buy link at 2.9 s and the pack page's at 3.2 s (packs
+and title by 0.5–0.7 s); a stored "down" answer and a 503 six seconds in:
+0 Buy-link frames of 626; a stored "ok": the link at 0.4 s. /upgrade
+left and returned to in the same tab, or loaded with "down" stored, ends
+at scrollY 0 with the line already there; a first-ever late line is
+still corrected by its 88 px.
+
+**quiz-kept-through-leaving.** Before: leaving during the quiz wait
+cancelled the request and lost the quiz, and a month limit whose plan
+read took over 3 s never offered the plans. After, merged: leaving to
+/dashboard at 2 s leaves 1 POST, 0 cancelled and a stored run of 5
+questions; reopening the quiz opens Question 1 of 5 with still 1 POST; a
+failure while away stores nothing. With the profile read delayed 5 s on a
+free account See plans appears at 5.1 s; a paid one gets only Back to
+pack.
+
+**outage-screens-rest.** Before: /notes, /deepdive, /podcast and the
+flashcard-maker demo said only that it failed. After, merged, en and si
+at 390 and 320: each draws exactly one `role="status"` note under the
+alert with health down, one health GET, nothing asked on arrival, no
+overflow, the typed text kept.
+
+**pack-study-focus-and-outage.** Before: rating a card by keyboard
+dropped the focus to the body, and a failed grade or study plan did not
+say whose side it was on. After, merged: Enter on Forgot or Got it puts
+the focus on the next card's button inside the dialog; 30 presses, or 26
+by Tab and Enter alone, reach "Session complete" with its heading
+focused, 6/6 rated and 6 card_progress rows; a mouse gets no ring. With
+health down a failed grade says to compare with the model answer and one
+note that it is on our side; the plan pane the same, with no half plan
+saved and Generate offered again after a reload; a quota refusal draws no
+note.
+
+**case-typed-paths.** As the production curls above; before, `/Try` and
+its like were 404s.
+
+**voice-mic-blocked.** Before: a refused microphone read "Mic error — tap
+to retry", which cannot work. After, merged, en and ko at 390 and 320: a
+`not-allowed` refusal says the microphone is blocked and offers the text
+tutor in a 48 px target that opens it; with the permission denied the
+lecture path makes 0 chat calls, speaks nothing and starts no recogniser.
+
+**tutor-quiet-and-too-long.** Before: the phone tutor went on speaking
+after its sheet closed, read failures and the upgrade wall aloud, and a
+question over 4,000 characters was sent, refused and lost. After, merged:
+closing by X or backdrop takes the speech queue from 24 to 0; a wall, an
+HTML 502, a drop and an outage speak nothing, a good reply is spoken. In
+ko at 320x568, 4,600 characters and Enter send no request, keep the text
+and show the limit above the box inside the sheet; trimmed to 3,900 it is
+sent once and the box empties.
+
+**upload-generate-announced.** Before: a pack being made was silent to a
+screen reader, the finished pack left the focus on a removed button under
+two h1s, and the sticky Start studying sat under the Themes pill. After,
+merged, by keyboard at 1280x720 and 390x844: one h1 throughout, each
+phase said in the live region, the focus on the h1 "Your study pack is
+ready" with a ring and the heading in view; a reload takes no focus; a
+mouse or wheel user who has scrolled (746 → 1127) is not pulled back. At
+1280, 1024 and 768 the pill and the bar do not intersect.
+
+**invite-preview-prose.** Before: /invite's three preview cards showed a
+maths pack's `$\frac`, `**` and backticks raw and a long address ran out
+of the panel. After, merged, signed out, en, ko and si at 390 and 320:
+the server's HTML and the screen carry none of the marks, the cards read
+the same as /share's, page and panel overflow 0, no console message.
+
+**share-saved-copy-remembered.** Before: Save, Back, Save made a second
+pack of the same name. After, merged, a free student at 390x844: Save
+makes pack 9000 with 1 POST; after Back, and in a new tab, the page
+offers Open my copy → /pack/9000 and no Save; still 1 POST and one
+dashboard row.
+
+### (b) Unverified
+
+- **Nothing a signed-in or outage-only item does was exercised on
+  production**, and with the credit out nothing that calls the model can
+  be. Ten of eleven items have no behavioural marker a GET can read.
+- upload-generate-announced: the path its blocking review was about, a
+  pack carried from onboarding, is proven by the suite only; neither the
+  fixer nor the integrator walked it in a browser, and the fix was not
+  re-reviewed.
+- quiz-kept-through-leaving: the Quiz tab's Resume label after leaving
+  was not measured (the probe returned nothing); the stored run and the
+  reopened quiz were.
+- tutor-quiet-and-too-long: Escape as a close was not read from the
+  merged output; the desktop rail was not walked.
+- invite-preview-prose and share-saved-copy-remembered were walked with
+  the local server's service key set to the value those two fakes
+  expect; the invite page's bundle size change was not measured.
+- The first-load budgets passed in the suite; their byte counts were not
+  read this time.
+- "Before" numbers are the implementers', mostly on dev builds.
+- The reviewers' non-blocking notes for w58 were not carried into this
+  record in full; they are in the wave's journal and each item's
+  scratchpad directory.
+- /upgrade's 19.99 was read from the HTML; the on-screen text sample
+  does not reach it.
+- Session 64's two stand: `pg_policies` for card_progress is unread, and
+  the events fallback has only met the stub. The day budget has still
+  never counted a real table (Session 66).
+- Single runs, headless Chrome only; no Safari, no Firefox, no device, no
+  real screen reader or microphone.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided), and ahead of all of them: **add
+Anthropic credit.**
+
+Carried owner calls from Sessions 46–67, unchanged, except that w58
+closes two of Session 67's: the signed-in home no longer shows checkout
+links during an outage, and the offers wait 2.5 s for health, not 20.
+Still the owner's, restated: Got it's 14/21-day ladder with no row
+migrated; `LS_VARIANT_PRO_YEARLY` unset; the funnel_events alter block
+and a unique index on `event_id`; `pg_policies` for card_progress; the
+Lemon Squeezy webhook and Supabase Site URL naming the apex; the next
+16.3.8 bump; `AI_PAUSED`; the week-long logo cache; Grade's 1,500
+characters; /upgrade scrolling by the outage line's height on a
+first-ever late answer; the legal dates sealed to their text;
+/vs/turbolearn's naming; quizzes on very large packs written from a
+sample; /upgrade and /auth close to their first-load budgets.
+
+The planner's loose-ends triage is carried as Session 67 wrote it
+(`packs.card_count`, the `api_usage(created_at)` index, `npm run
+ai-spend`, the double study_sessions POST, the Study buttons' 56 px,
+tutor and solve voids).
+
+New owner calls from w58:
+- **On a health check slower than 2.5 s with nothing stored, the offers
+  are drawn and then withdrawn if the answer is "down".** Seen on the
+  merged tree in two places: the dashboard's Buy link drawn from 2.9 s
+  to 6.5 s, and the signed-in home's 4 checkout links drawn at 2.5 s
+  with `upgrade_shown:home` fired, then removed when a 3 s check answered
+  503. It is health-wait-bounded's stated trade (a slow check no longer
+  hides the offers for 20 s) meeting home-outage-offers; after the first
+  answer the stored one prevents it. Waiting longer, or not firing
+  `upgrade_shown` until the answer, is the owner's call.
+- **The last health answer is remembered in the browser** and trusted
+  until the next one arrives, so a student returning after an outage ends
+  sees the outage state for the length of one check.
+- **A quiz request now outlives the page that started it**: leaving
+  costs the quiz attempt it would have cost anyway and the run is waiting
+  on return.
+- **A typed capital redirects with a 308** (permanent), unlike w57's
+  guessed addresses (307); `/Blog` and `/Share/<id>` are left 404
+  deliberately.
+- **A saved shared pack is remembered per browser**, not per account: on
+  another device the link offers Save again and makes a second copy.
+- **A tutor question over 4,000 characters is stopped in the page** with
+  the count; the limit is the route's.
+
+### (d) Next candidates
+
+1. **Credit, then the measure handoff** as Session 64 (d) 1 has it, now
+   w30–w58 (w58 from 17:03 UTC 10-12).
+2. **Session 64 (d) 2–4, Session 65 (d) 3–4, Session 66 (d) 3–4 and
+   Session 67 (d) 3–4 stand,** minus what w58 closed: leaving during the
+   quiz wait; the `/Try` redirect; the signed-in home's checkout links
+   during an outage; the quiz plan read giving up after 3 s with no
+   plans link. Still there from Session 67: the badge unlock moment, a
+   next-badge line, per-locale social cards and og images, the 20-letter
+   Sinhala name, the 88 px shift when an outage ends on an open tab, the
+   paid-list page failure that alerts nobody.
+3. **Dropped by the w58 planner** (11 picked, not 14): a two-press
+   confirm on Stop sharing and New link (needs `app/pack/[id]/page.tsx`,
+   which another item held); the tutor conversation kept across a reload
+   (`lib/tutor-store.ts`); share-versus-invite wording in the ten
+   dictionaries; the `/blog` redirect, deliberately unanswered. Folded
+   rather than dropped: the Themes pill into upload-generate-announced,
+   the pack grade and study-plan outage wording into
+   pack-study-focus-and-outage.
+4. **Left by this integration:**
+   - The drawn-then-withdrawn offers on a slow first health check
+     (above), on the home and the dashboard.
+   - upload-generate-announced: walk the onboarding-carried pack in a
+     browser; have the fix reviewed.
+   - share-saved-copy-remembered: the copy is known per browser; a
+     server-side "you already have this" would need a column or a read
+     of the student's packs by source.
+   - quiz-kept-through-leaving: measure the Quiz tab's label after
+     leaving mid-wait.
+   - The harness's server needs each item's service key; two walks came
+     back empty and green-looking until it was set. A walk should fail
+     when its fixture never renders.
+   - Evidence caveats as in (b): single runs, the fake, headless Chrome.
