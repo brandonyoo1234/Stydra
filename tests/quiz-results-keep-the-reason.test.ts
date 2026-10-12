@@ -104,7 +104,8 @@ test("only the route's own text is a reason, and it is kept under the question t
   assert.ok(keeps[0].index! < CATCH_AT, "and it is on the reply, not in the catch");
   // By `turnOf`, the question the request was made about. `current` is the
   // question on screen when the reply lands, which Next may have changed.
-  assert.match(ok, /if \(reason\) setExplanations\(\(kept\) => keepReason\(kept, turnOf, reason\)\);/);
+  // Reached only with a reason: a reply without one has returned, as a failure.
+  assert.match(ok, /if \(!reason\) \{\s*failed\([^;]*\);\s*return;\s*\}\s*setExplanation\(reason\);[^;]*?setExplanations\(\(kept\) => keepReason\(kept, turnOf, reason\)\);/);
   assert.doesNotMatch(EXPLAIN, /keepReason\([^)]*\bcurrent\b/);
   // After the turn was checked: a reply for a question that has left the
   // screen is dropped whole, as it was.
@@ -114,12 +115,13 @@ test("only the route's own text is a reason, and it is kept under the question t
 
 test("a failed explanation is said under the question and kept nowhere", () => {
   const failed = EXPLAIN.slice(CATCH_AT);
-  assert.match(failed, /setExplanation\(userMessage\(err, t\("quiz\.explainFailed"\)\)\)/, "the catch still says so");
+  // Said as a failure, in the failure's own state (tests/quiz-explain-panel.test.ts).
+  assert.match(failed, /failed\(userMessage\(err, t\("quiz\.explainFailed"\)\), explainRetryable\(null\)\)/, "the catch still says so");
   assert.doesNotMatch(failed, /setExplanations|keepReason/);
   // The two sentences an answered request can end in are painted and not kept:
   // the only thing ever handed to `keepReason` is `reason`.
   const ok = EXPLAIN.slice(0, CATCH_AT);
-  assert.match(ok, /\?\s*apiTextOr\(r\.data\.explanation, t\("quiz\.explainFailed"\)\)\s*:\s*apiErrorMessage\(r, t, "quiz\.explainFailed"\)/);
+  assert.match(ok, /r\.ok \? t\("quiz\.explainFailed"\) : apiErrorMessage\(r, t, "quiz\.explainFailed"\)/);
   for (const call of PAGE.matchAll(/keepReason\(([^)]*)\)/g)) {
     assert.equal(call[1], "kept, turnOf, reason");
   }

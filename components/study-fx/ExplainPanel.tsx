@@ -23,16 +23,31 @@ import { S } from "@/lib/theme-tokens";
  * The answer line is `aria-hidden`: this sits inside the quiz's live region,
  * which already says "The correct answer is …" in a sentence a translator
  * wrote, and the region is atomic.
+ *
+ * A reason that could not be had is `error`, and it is drawn as that: muted,
+ * in the room the reason would have taken, with Try again under it when the
+ * page hands over `onRetry`. It used to arrive as `explanation` and be printed
+ * in the reason's own ink, a sentence about the request standing where the
+ * reason for the answer goes, and there was nothing to press. The page leaves
+ * `onRetry` out for a refusal that asking again cannot change
+ * (lib/explain-failure.ts). The button is 44 px tall and sits inside the
+ * reserve, so Next is where it was.
  */
 export function ExplainPanel({
   answer,
   loading,
   explanation,
+  error,
+  onRetry,
   children,
 }: {
   answer: string;
   loading: boolean;
   explanation: string | null;
+  /** The sentence for a reason that could not be had. Never the reason. */
+  error?: string | null;
+  /** Ask again. Left out when asking again would get the same refusal. */
+  onRetry?: () => void;
   /** The "this stops early" note, when the reply hit its ceiling. */
   children?: ReactNode;
 }) {
@@ -72,6 +87,17 @@ export function ExplainPanel({
               {explanation}
             </p>
             {children}
+          </div>
+        ) : error ? (
+          <div className="study-fx-reveal" data-explain-failed>
+            <p className="max-w-[var(--measure)] text-[15px] leading-relaxed wrap-anywhere" style={{ color: S.muted }}>
+              {error}
+            </p>
+            {onRetry && (
+              <button type="button" onClick={onRetry} data-explain-retry className="btn-ghost mt-3 min-h-11 max-w-full px-4 text-sm wrap-anywhere">
+                {t("common.retry")}
+              </button>
+            )}
           </div>
         ) : null}
       </div>

@@ -77,8 +77,11 @@ test("the page asks with the two values that decide whether the panel is drawn",
   const asked = /t\(`quiz\.\$\{verdictLineKey\(selected === questions\[current\]\.correct, current, ([^)]*)\)\}`\)/.exec(QUIZ);
   assert.ok(asked, "the line is not chosen by verdictLineKey");
   assert.equal(asked[1], "loadingExplanation || !!explanation");
-  // The panel's own guard, so the two cannot drift apart unnoticed.
-  assert.match(QUIZ, /selected !== questions\[current\]\.correct && \(loadingExplanation \|\| explanation\) && \(\s*<div ref=\{explainBox\}/);
+  // The panel's own guard, so the two cannot drift apart unnoticed. The guard
+  // has one more term than the line is asked with: a reason that could not be
+  // had still draws the panel, for the right answer and for Try again, and the
+  // line over it must not say a reason is below.
+  assert.match(QUIZ, /selected !== questions\[current\]\.correct && \(loadingExplanation \|\| explanation \|\| explainError\) && \(\s*<div ref=\{explainBox\}/);
   // And nothing prints a wrongN line past the helper.
   assert.doesNotMatch(QUIZ, /\bverdictKey\(/, "the page picks a line without asking whether the panel is there");
 });

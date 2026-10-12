@@ -85,16 +85,21 @@ test("the page asks the rule before every write a reply makes, and ends the turn
   const body = PAGE.slice(open, PAGE.indexOf("function leaveQuestion()"));
   assert.match(body, /const turn = beginExplain\(turns, turnOf\);\s*if \(turn === null\) return;/);
   // The success path stops before its writes.
-  assert.match(body, /await readApi<[^\n]*\n\s*if \(!replyApplies\(turns, turn\)\) return;\s*setExplanation\(/);
+  assert.match(body, /await readApi<[^\n]*\n\s*if \(!replyApplies\(turns, turn\)\) return;\s*const reason = /);
   // The failure line and the end of the loading line are each behind it too.
-  assert.match(body, /catch \(err\) \{\s*if \(replyApplies\(turns, turn\)\) setExplanation\(/);
+  // A failure is written by `failed`, into its own state and never into the
+  // reason's (tests/quiz-explain-panel.test.ts).
+  assert.match(body, /catch \(err\) \{\s*if \(replyApplies\(turns, turn\)\) failed\(/);
   assert.match(body, /finally \{\s*if \(replyApplies\(turns, turn\)\) setLoadingExplanation\(false\);\s*\}/);
-  // No write to the panel's state in a reply that is not behind the rule.
+  // No write to the panel's state in a reply that is not behind the rule: the
+  // reason, its "stops early" note and the end of the loading line, and the
+  // two ways it can fail.
   const afterAwait = body.slice(body.indexOf("await readApi"));
-  const writes = afterAwait.match(/set(Explanation|ExplanationTruncated|LoadingExplanation)\(/g) ?? [];
-  assert.equal(writes.length, 4, "a write was added to the reply; put it behind replyApplies and count it here");
+  const writes = afterAwait.match(/set(Explanation|ExplainError|ExplanationTruncated|LoadingExplanation)\(/g) ?? [];
+  assert.equal(writes.length, 3, "a write was added to the reply; put it behind replyApplies and count it here");
+  assert.equal((afterAwait.match(/\bfailed\(/g) ?? []).length, 2, "a third way to fail; put it behind replyApplies and count it here");
 
-  assert.match(PAGE, /function leaveQuestion\(\) \{\s*endExplain\(explaining\.current\);\s*setExplanation\(null\);\s*setExplanationTruncated\(false\);\s*setLoadingExplanation\(false\);\s*\}/);
+  assert.match(PAGE, /function leaveQuestion\(\) \{\s*endExplain\(explaining\.current\);\s*failedTurn\.current = null;\s*setExplanation\(null\);\s*setExplainError\(null\);\s*setExplanationTruncated\(false\);\s*setLoadingExplanation\(false\);\s*\}/);
   // Behind the press rule and nothing else (tests/next-press.test.ts).
   assert.match(PAGE, /function handleNext\(\) \{\s*if \(!nextPressTaken\([^\n]*\) return;\s*nextShownAt\.current = null;\s*setAnsweredHere\(false\);\s*leaveQuestion\(\);/);
 });

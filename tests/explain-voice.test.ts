@@ -264,7 +264,7 @@ test("the panel says the right answer first, then why, and holds its height", ()
   const page = src("app/quiz/[id]/page.tsx");
   assert.match(
     page,
-    /<ExplainPanel answer=\{plainAnswer\(questions\[current\]\.options\[questions\[current\]\.correct\]\)\} loading=\{loadingExplanation\} explanation=\{explanation\}>\s*\{explanationTruncated && <PartialAnswer \/>\}\s*<\/ExplainPanel>/,
+    /<ExplainPanel answer=\{plainAnswer\(questions\[current\]\.options\[questions\[current\]\.correct\]\)\} loading=\{loadingExplanation\} explanation=\{explanation\}\s*error=\{explainError\?\.text \?\? null\} onRetry=\{explainError\?\.retry \? retryExplain : undefined\}>\s*\{explanationTruncated && <PartialAnswer \/>\}\s*<\/ExplainPanel>/,
   );
   assert.doesNotMatch(withoutComments(page), /animate-spin rounded-full border-2 border-t-transparent shrink-0"\s*style=\{\{ borderColor: "#F87171"/);
 });

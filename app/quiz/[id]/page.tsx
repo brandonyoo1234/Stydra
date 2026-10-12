@@ -33,6 +33,7 @@ import { clearQuizRun, readQuizRun, readQuizScore, recordQuizScore, saveQuizRun 
 import { quizSource } from "@/lib/quiz-source";
 import { missedCards, missedStudyHref } from "@/lib/quiz-missed";
 import { beginExplain, endExplain, explainSignal, explainTurns, replyApplies } from "@/lib/explain-turn";
+import { explainRetryable, type ExplainFailure } from "@/lib/explain-failure";
 import { heldKey, nextPressTaken, pressStamp } from "@/lib/next-press";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { RESULT_CARD_FILENAME, resultCardFits, resultCardPath, resultShareUrl } from "@/lib/result-card";
@@ -124,6 +125,15 @@ function QuizScreen({ id }: { id: string }) {
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explanationTruncated, setExplanationTruncated] = useState(false);
   const [loadingExplanation, setLoadingExplanation] = useState(false);
+  // A reason that could not be had, kept apart from the reason. `explanation`
+  // is only ever the model's own text: the sentence about a failed request was
+  // written into it, and the panel drew it under "Why" with nothing to press.
+  // See lib/explain-failure.ts.
+  const [explainError, setExplainError] = useState<ExplainFailure | null>(null);
+  // The turn whose request failed in a way asking again could fix, or null.
+  // Try again is taken once for it: the second tap of the same frame finds
+  // null here and buys nothing.
+  const failedTurn = useRef<number | null>(null);
   // Which question the explanation on its way belongs to. Next no longer waits
   // for that request, so a reply can arrive after its question has left the
   // screen; this is what it is checked against before it writes anything. See
@@ -655,12 +665,21 @@ function QuizScreen({ id }: { id: string }) {
     const signal = explainSignal(turns, turn, leaveSignal());
 
     setExplanation(null);
+    setExplainError(null);
     setExplanationTruncated(false);
     setLoadingExplanation(true);
     // try/finally is load-bearing: without it a network failure throws out of
     // here with loadingExplanation still true, which leaves the loading line
-    // running for good. Falling back to a message also avoids rendering an
-    // empty box.
+    // running for good. A failure is drawn as one, with a way to ask again,
+    // which also avoids rendering an empty box.
+    //
+    // Both failure branches end here. `retry` is asked of
+    // lib/explain-failure.ts, and the turn is remembered only when the answer
+    // is yes, which is what `retryExplain` checks before it asks again.
+    const failed = (text: string, retry: boolean) => {
+      failedTurn.current = retry ? turn : null;
+      setExplainError({ text, retry });
+    };
     try {
       const res = await fetchWithDeadline("/api/quiz-explain", {
         method: "POST",
@@ -689,24 +708,28 @@ function QuizScreen({ id }: { id: string }) {
       // fair-use 429 taught students the feature was broken.
       const r = await readApi<{ explanation?: string; truncated?: boolean }>(res);
       if (!replyApplies(turns, turn)) return;
-      setExplanation(
-        r.ok
-          ? apiTextOr(r.data.explanation, t("quiz.explainFailed"))
-          : apiErrorMessage(r, t, "quiz.explainFailed")
-      );
-      // The model's own text, or nothing. Only this is a reason: the two
-      // sentences the panel can fall back to above are about the request, and
-      // so is the one in the catch.
+      // The model's own text, or nothing. Only this is a reason: the refusal's
+      // sentence and "couldn't write an explanation" are about the request,
+      // and so is the one in the catch. None of the three is ever handed to
+      // `setExplanation`.
       const reason = r.ok ? apiTextOr(r.data.explanation, "") : "";
+      if (!reason) {
+        failed(
+          r.ok ? t("quiz.explainFailed") : apiErrorMessage(r, t, "quiz.explainFailed"),
+          explainRetryable(r.ok ? { status: res.status } : r),
+        );
+        return;
+      }
+      setExplanation(reason);
       // Kept for the results, under the question this turn was asked about
       // (`turnOf`), which is the row it will be drawn on. Next empties the
       // panel above and leaves this where it is. See lib/quiz-reasons.ts.
-      if (reason) setExplanations((kept) => keepReason(kept, turnOf, reason));
+      setExplanations((kept) => keepReason(kept, turnOf, reason));
       // The tightest ceiling in the app — 200 tokens — so this is the screen
       // most likely to need it.
       if (r.ok && r.data.truncated) setExplanationTruncated(true);
     } catch (err) {
-      if (replyApplies(turns, turn)) setExplanation(userMessage(err, t("quiz.explainFailed")));
+      if (replyApplies(turns, turn)) failed(userMessage(err, t("quiz.explainFailed")), explainRetryable(null));
     } finally {
       // Only this turn's own loading line. A late reply to the last question
       // must leave the one this question is still waiting on alone.
@@ -717,9 +740,38 @@ function QuizScreen({ id }: { id: string }) {
   /** The question on screen is going away: its explanation, and the request for it, go with it. */
   function leaveQuestion() {
     endExplain(explaining.current);
+    failedTurn.current = null;
     setExplanation(null);
+    setExplainError(null);
     setExplanationTruncated(false);
     setLoadingExplanation(false);
+  }
+
+  /**
+   * Try again, for the question on screen: the same question, the same pick
+   * and the same cards, through `explain`, so the reply is kept for the results
+   * row by the same line and is refused by the same `replyApplies` if Next is
+   * pressed first.
+   *
+   * Only for the turn that failed, and only once for it. `beginExplain`
+   * refuses a second request for a question that already has a turn, which is
+   * right for a second tap on an option and would refuse this press too, so
+   * the failed turn is ended first; its request has already come back.
+   *
+   * The button pressed is about to be replaced by the loading lines. If the
+   * focus was on it, Next takes it, rather than <body>: a held Enter does not
+   * press Next (`holdNext`), and the next Tab starts from where the student is.
+   */
+  function retryExplain() {
+    const turns = explaining.current;
+    const was = failedTurn.current;
+    if (was === null || !replyApplies(turns, was)) return;
+    if (!pack || selected === null || !questions[current]) return;
+    failedTurn.current = null;
+    const held = document.activeElement?.closest("[data-explain-retry]");
+    endExplain(turns);
+    void explain(current, questions[current], selected, pack.flashcards);
+    if (held) nextRef.current?.focus({ preventScroll: true });
   }
 
   function handleNext() {
@@ -1230,15 +1282,21 @@ function QuizScreen({ id }: { id: string }) {
                 reason comes back only if it had arrived before the student
                 left. No second one is bought, and without this the student
                 returns to an empty red box. Every live path sets one or the
-                other, which is why this was never reachable before. */}
-            {selected !== null && selected !== questions[current].correct && (loadingExplanation || explanation) && (
+                other, which is why this was never reachable before.
+
+                `explainError` is the third: the reason could not be had. The
+                panel is still drawn, for the right answer and for Try again,
+                but the line of words above is not asked with it, so it does
+                not say "the reason is below" over a sentence that is not one. */}
+            {selected !== null && selected !== questions[current].correct && (loadingExplanation || explanation || explainError) && (
               <div ref={explainBox} className="mb-4 scroll-mb-36 rounded-xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 {/* The right answer first, then why, in a panel that holds
                     its height while the why is on its way. It was a red box
                     with one grey paragraph in it. The answer goes in as
                     its words: the panel prints the string it is handed, and
                     the option above it has already lost its stars. */}
-                <ExplainPanel answer={plainAnswer(questions[current].options[questions[current].correct])} loading={loadingExplanation} explanation={explanation}>
+                <ExplainPanel answer={plainAnswer(questions[current].options[questions[current].correct])} loading={loadingExplanation} explanation={explanation}
+                  error={explainError?.text ?? null} onRetry={explainError?.retry ? retryExplain : undefined}>
                   {explanationTruncated && <PartialAnswer />}
                 </ExplainPanel>
               </div>
