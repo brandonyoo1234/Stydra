@@ -14327,3 +14327,255 @@ New owner calls from w56:
      lib/themes.ts.
    - The wave script's guard grep still matches by content, not by file
      name (Session 65 (d) 4).
+
+## Session 67 — w57, twelve fixes on the Mac: the dashboard and the pack page stop selling Pro while the AI is down and /upgrade's outage line sits in the flow, the tutor, /solve, the voice tutor and /try say an outage is ours, the day budget prices each route from its cap, leaves paying accounts out and cannot be closed by one student, a scan refused for the file itself is told to paste, Sinhala's Start review is on a 320 px phone's first screen, a quiz start that fails keeps the last results and stops offering a retry that cannot work, a quiz starts on a pack over 40,000 characters, the Quiz tab says Resume or the last score, a streak badge stays earned, the Terms, the Privacy Policy and the sitemap carry the dates of their text, /vs/turbolearn says Turbo AI and August, and ten guessed addresses redirect — deployed onto a production whose Anthropic credit is still out
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w57 script (`148d21f4`): a plan of 12 → 12 built
+and landed. Lean wave: implementers and reviewers ran no build and no
+full suite. One review came back blocking and its fix landed with the
+item: outage-sells (the /upgrade line moved the plan cards under a
+thumb, and the nudge and the pack offer were drawn before health had
+answered; the line is now in the flow with the scroll corrected by
+`lib/hold-still.ts`, and the offers wait for the answer). Nothing was
+dropped; no cherry-pick conflicts.
+
+The merged tree did not pass as it landed. The first full suite was
+**9594 pass / 8 fail**, all guards the items never ran, and the
+integrator repaired them in three commits:
+- `2a1032c2` HANDOFF-CONVERSION.md quotes 1,694 keys (three items each
+  wrote 1,687 → 1,689 and merged cleanly into the wrong number).
+- `2b156862` /try's sitemap date and sealed fingerprint move to
+  2026-10-12, because outage-screens changed the page's words after
+  legal-and-sitemap-dates sealed them.
+- `c4275cb1` the day budget's read of paying accounts is paged by `id`
+  through `fetchAllRows` (it was an unpaged whole-table read) and listed
+  in the two censuses; the quiz page reads the plan through `readPlan`
+  and calls `usePlanRefresh`, is declared in pricing-truth's
+  `PLAN_AWARE`, and its Back-to-results button is written
+  `kept && genError !== null` so it is not read as an unannounced
+  message; the motion guard lets `behavior: "instant"` through, which
+  `lib/hold-still.ts` needs.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **9602 pass
+/ 0 fail / 0 skipped** (Session 66: 9488; +114), run as `STYDRA_GATE=1 npm
+test` twice, once after the build against the harness's fake Supabase and
+once after the normal-env build, same totals · build **87/87** both
+times (one fake-env build failed on the next/font fetch and passed on an
+identical retry). The first-load budgets passed on the merged build:
+/auth 231,957 of 234,000 bytes, /upgrade 230,221 of 231,500. Main was
+`aca49bd5` + the script commit; 15 cherry-picks. Seven dictionary keys
+were added (1,687 → 1,694).
+- `outage-sells` f30afcd1 → b0a2e657, fix 2a8cca62 → bca6373d ·
+  `outage-screens` ee41cdb2 → 7d7bbb91 · `day-budget-prices` 46f06976 →
+  a3b02bba · `scanned-pdf-status` ec7b3b1c → 2bfbd4e3 · `home-si-fold`
+  98568190 → 0b17c309 · `quiz-failed-start` a7ef55dd → 8fb2ac57 ·
+  `quiz-big-pack` b88933e7 → 548527f7 · `quiz-picker-state` 7e0a93c4 →
+  9f6f8b35 · `best-streak-badges` 2ea2d3c7 → 841dfdbb ·
+  `legal-and-sitemap-dates` e3bfe8bb → f52fec74, 7ab95e9c → 0ffc5c57 ·
+  `vs-turbo-name` 54c8153c → b240095a, 46514392 → d0479f9e ·
+  `guessed-paths` 8aef2128 → db170d14 · briefs 5492b06d
+  (`.claude/million/waves/w57-briefs/`).
+
+**Deploy.** The integrator pushed `aca49bd5..5492b06d` at about 14:06 UTC
+on 2026-10-12 (23:06 KST); `stydra-3yk92xypd`
+(dpl_FsaEZS42HFGNJf8ZNBX9Myc99WeC) Ready (Production) by 14:09. Seen only
+by curl at 14:10 UTC: `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` has 149.99; `/en` → `/`, `/demo` →
+`/try`, `/plans` → `/upgrade`, `/tos` → `/terms`, `/privacy-policy` →
+`/privacy`, `/faq` and `/help` → `/#faq`, `/contact` and `/support` →
+`/feedback`, `/about` → `/`, each one 307; `/terms` says October 2, 2026
+and `/privacy` September 25, 2026; the sitemap dates `/try` and
+`/vs/turbolearn` 2026-10-12, `/privacy` 2026-09-25, `/terms` 2026-10-02;
+`/vs/turbolearn` has "Turbo AI" 53 times, "August 2026" 8 times and no
+"July 2026". The other eight items are signed-in, server or outage-only
+code with no signed-out marker a GET can read. `npm run indexnow` ran
+once, at 14:11 UTC: "IndexNow 200: submitted 23 URLs for stydra.xyz".
+/api/generate and /api/try were never called on production or through a
+local server; no browser on production; no POST to production; the
+reminder cron was not triggered, no mail or push sent.
+
+**`/api/health/ai` still answers `{"ok":false}` with a 503.** The
+integrator made no Anthropic call and did not read the log this time;
+Session 66's reason (400 "Your credit balance is too low") is assumed to
+stand. **Every AI route on production is still down until the owner adds
+credit**; what w57 changes about that is where a student is told and
+what they are no longer sold while it lasts (local harness only, below).
+
+**Every before/after read of w57 starts from about 14:10 UTC on 2026-10-12.**
+Evidence is under `scratchpad/w57/<item>/` and `scratchpad/w57/integrate/`
+(`<item>/merged.out`, `generic.out`, `authcount.out`, `test-real.out`,
+`indexnow.log`). Traffic is about 33 visitors a week with no paying
+customer: nothing below claims a funnel effect, only what the screen or
+the route now does.
+
+### (a) What shipped
+
+Merged-tree checks, on the local production build against the fake: `/`
+and `/try` render in en and si with no hydration warning and no console
+message; a hard /dashboard and /upload each read `auth/v1/user` once;
+/upgrade's HTML has 19.99, 39.99 and 149.99 (the yearly link is a fake
+env value locally).
+
+**outage-sells.** Before: with health answering 503 the dashboard's
+nudge, the pack page's Pro offers and the quota walls went on selling a
+plan whose feature was down, and /upgrade's line was laid over the page.
+After, merged: /dashboard with health down draws 0 checkout links and no
+nudge, and fires no `upgrade_shown`; with health ok 2 links and the
+nudge, but only after the answer. Three pack offers likewise 0 down, 2
+up. /upgrade's line is `position: static`, `role="status"`, 88 px tall
+at 390 and 111 at 320; the plan cards and both buy buttons stay where
+they were on screen (moved 0–0.3 px) because the page scrolls by the
+line's height.
+
+**outage-screens.** Before: a failed turn on the tutor, /solve, the voice
+tutor and /try said only "Couldn't reach the AI". After, merged, en and
+si at 390 and 320: with health down all four draw a `role="status"` note
+that it is on our side (4 of 4 runs each); with health ok, rejecting or
+500 none does; a quota or cap refusal draws none and asks health nothing.
+/api/try was answered inside the page, never by a server.
+
+**day-budget-prices.** Before: every row was priced alike, paying
+accounts' rows counted, and one free account could close the free plan's
+day. After, merged, five POSTs to the local /api/quiz: 79 podcast rows
+from 8 free accounts, 100 generate rows of one Pro account, and one
+account's 600 explains + 400 grades all pass the budget (504 at the
+blocked provider); 170 chat rows from 10 accounts and 80 generate rows
+from 8 are refused `ai_busy` with the try refunded. One paid-list read
+per request, now paged.
+
+**scanned-pdf-status.** Before (a w56 regression): a scan the provider
+refused for the file itself was told to try again. After: it is told to
+paste the text. Proven by the suite with the provider stubbed, not by a
+request.
+
+**home-si-fold.** Before: Sinhala's Start review ended 16 px under a
+320x568 fold. After, merged: its bottom is at 544 of 568 with a
+five-letter name (en 514, ko 462), the greeting at 24 px; a pack with an
+exam and no cards no longer gets the bright Take a quiz.
+
+**quiz-failed-start.** Before: Retake cleared the stored run, and a start
+that then failed left neither quiz, with Try again under a month limit
+that a retry cannot pass. After, merged: an outage shows the note, Try
+again and Back to your results, which restores 3/5 exactly and survives
+a reload; a month limit shows See plans to a free account and only Back
+to pack to a paid one, with no second POST; a burst limit keeps Try
+again.
+
+**quiz-big-pack.** Before: a pack whose cards joined to more than 40,000
+characters could not start a quiz. After: the quiz is written from an
+evenly spaced sample. Proven by the suite (tests/quiz-source-fits).
+
+**quiz-picker-state.** Before: every row of the Quiz tab said Start
+quiz. After, merged, en and si at 390 and 320: a row with a stored run
+says Resume and the question it opens on, one with a score says the last
+score, the rest Start quiz; no overflow.
+
+**best-streak-badges.** Before: a streak badge went back to locked when
+the streak broke. After, merged, en and ko on /profile and /dashboard: a
+past 7-day run with a current streak of 2 shows Warming Up and On a Roll
+unlocked (3/14); with no past run they stay locked (1/14). One
+study_sessions read either way.
+
+**legal-and-sitemap-dates, vs-turbo-name, guessed-paths.** As the
+production curls above; before, the Terms and the Privacy Policy carried
+dates older than their text, /vs/turbolearn said TurboLearn and a July
+written by hand, and the ten addresses were 404s.
+
+### (b) Unverified
+
+- **Nothing a signed-in or outage-only item does was exercised on
+  production**, and with the credit out nothing that calls the model can
+  be. Production's health is down right now, so the outage screens are
+  presumably what a visitor sees; nobody looked.
+- **The integrator's own repairs have only met the suite and the
+  harness**: the paged paid-list read against the fake, and
+  `usePlanRefresh` on the quiz page not at all beyond the failed-start
+  walk passing with it mounted.
+- scanned-pdf-status and quiz-big-pack are proven by the suite, not by a
+  request or a screen.
+- The day budget has still never counted a real table (Session 66).
+- "Before" numbers are the implementers', mostly on dev builds.
+- The reviewers' non-blocking notes for w57 were not carried into this
+  record in full; they are in the wave's journal and each item's
+  scratchpad directory.
+- /upgrade's 19.99 was read from the HTML; the harness's on-screen text
+  sample (2,600 characters, yearly toggle on) does not reach it.
+- Session 64's two stand: `pg_policies` for card_progress is unread, and
+  the events fallback has only met the stub.
+- Single runs, headless Chrome only; no Safari, no Firefox, no device.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided), and ahead of all of them: **add
+Anthropic credit.**
+
+Carried owner calls from Sessions 46–66, unchanged, except that w57
+closes Session 66's scanned PDF told to try again for a refusal a retry
+cannot satisfy, and changes its first call: the day estimate now leaves
+paying accounts out, prices each route from its cap and caps what one
+account can be of the day. Still the owner's, restated: Got it's
+14/21-day ladder with no row migrated; `LS_VARIANT_PRO_YEARLY` unset;
+the funnel_events alter block and a unique index on `event_id`;
+`pg_policies` for card_progress; the Lemon Squeezy webhook and Supabase
+Site URL naming the apex; the next 16.3.8 bump; `AI_PAUSED`; the
+week-long logo cache; Grade's 1,500 characters.
+
+From the planner's loose-ends triage, carried as it was written:
+- `packs.card_count` is a generated column and still counts removed
+  slots; changing it is owner DDL.
+- An index on `api_usage(created_at)` (owner DDL).
+- `npm run ai-spend` needs the service key.
+- The double study_sessions POST is most likely the harness's fake.
+- The Study buttons sitting 56 px lower with a date set is deliberate.
+- Tutor and solve voids stay off the plan quota.
+
+New owner calls from w57:
+- **/upgrade scrolls by the outage line's height (66–134 px) when the
+  line arrives**, so the cards stay under the thumb; at scrollTop 0 when
+  the outage ends the cards move up 88 px.
+- **The dashboard nudge and the pack offers now wait for the health
+  answer**, up to 20 s on a slow check, before they are drawn.
+- **The signed-in home still shows its checkout links during an
+  outage** (4 in the merged walk); only the dashboard, the pack page and
+  the walls were in scope.
+- **The Terms now say October 2, 2026 and the Privacy Policy September
+  25, 2026.** A change to either page's text fails the suite until the
+  date and its fingerprint move with it.
+- **/vs/turbolearn calls the rival Turbo AI**, with TurboLearn beside it
+  for the search, and is dated from the day the matrix was checked.
+- **A quiz on a very large pack is written from a sample of its cards**,
+  not all of them.
+- **/upgrade is 1.3 kB and /auth 2.0 kB under their first-load
+  budgets.**
+
+### (d) Next candidates
+
+1. **Credit, then the measure handoff** as Session 64 (d) 1 has it, now
+   w30–w57 (w57 from 14:10 UTC 10-12).
+2. **Session 64 (d) 2–4, Session 65 (d) 3–4 and Session 66 (d) 3–4
+   stand,** minus what w57 closed: AiDownNote on the quiz, the tutor,
+   /solve and the voice tutor; hiding the dashboard and pack-page nudges
+   during an outage; /try's outage wording; Sinhala's Start review under
+   the 320 fold and the bright quiz on an empty exam pack; the scanned
+   PDF's file-side sentence.
+3. **Dropped by the w57 planner:** leaving during the quiz wait; the
+   badge unlock moment; a next-badge line; per-locale social cards and
+   og images for /auth and /upgrade; `/Try` and `/blog` redirects (both
+   still 404).
+4. **Left by this integration:**
+   - home-si-fold: a 20-letter name wraps the Sinhala greeting to two
+     lines and Start review ends 8 px under the 320x568 fold.
+   - outage-sells: the signed-in home's checkout links during an outage
+     (above); a tab left open at scrollTop 0 shifts 88 px when the
+     outage ends.
+   - day-budget-prices: a failed page of the paid list leaves the
+     accounts already read out and logs once; nothing alerts on it.
+   - quiz-failed-start: the plan read gives up after 3 s and then draws
+     no plans link, for a free account too.
+   - The three guard families that caught this wave only at the gate
+     (profile readers, plan-aware screens, unbounded reads) are source
+     scans an implementer can run in seconds; the wave script should
+     name them for any item touching a profile, a plan or a list read.
+   - Evidence caveats as in (b): single runs, the fake, headless Chrome.
