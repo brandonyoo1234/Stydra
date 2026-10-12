@@ -24,9 +24,10 @@
  *    the page is scrolled by as far as it pushed, so its late arrival moves no
  *    Buy button and it lies over nothing: not the top bar, not the tab bar.
  *    The dashboard's nudge and the pack page's Pro offer are not drawn or
- *    counted while the AI is down, nor before the route has answered, so
- *    neither is painted and then pulled; the quota wall stays and says the
- *    same sentence above its button.
+ *    counted while the AI is down, nor before there is an answer, so neither
+ *    is painted and then pulled; the quota wall stays and says the same
+ *    sentence above its button. How long "before there is an answer" may
+ *    last, and what a reload starts from, is tests/ai-health-last-known.test.ts.
  *  - the wiring, read from the source: who asks, when, and what is drawn.
  *  - the two sentences, in all ten languages.
  */
@@ -350,13 +351,16 @@ const packPage = withoutComments(src("app/pack/[id]/page.tsx"));
 
 test("the hook asks only while its argument holds, keeps watching a down, and only a down draws", () => {
   const verdict = hook.slice(hook.indexOf("export function useAiVerdict("), hook.indexOf("export function useAiDown("));
-  assert.match(verdict, /useEffect\(\(\) => \{\s*if \(!when\) return;\s*return watchAiHealth\(setHeard\);\s*\}, \[when\]\);/);
+  // Through `watchAiVerdict`, which is `watchAiHealth` with the tab's last
+  // answer said first (tests/ai-health-last-known.test.ts).
+  assert.match(verdict, /useLayoutEffect\(\(\) => \{\s*if \(!when\) return;\s*return watchAiVerdict\(setHeard, patienceMs\);\s*\}, \[when, patienceMs\]\);/);
+  assert.match(hook, /const stop = watchAiHealth\(say\);/);
   assert.match(verdict, /return when \? heard : null;/);
   const body = hook.slice(hook.indexOf("export function useAiDown("));
   assert.match(body, /return useAiVerdict\(when\) === "down";/);
   // The watcher asks through the shared memo, never the route itself, and the
   // only thing it sets a timer for is a down.
-  const watch = hook.slice(hook.indexOf("export function watchAiHealth("), hook.indexOf("export function useAiVerdict("));
+  const watch = hook.slice(hook.indexOf("export function watchAiHealth("), hook.indexOf("export function watchAiVerdict("));
   assert.match(watch, /void aiHealth\(\)\.then\(/);
   assert.doesNotMatch(watch, /readAiHealth|fetch\(|setInterval/);
   assert.match(watch, /timer = down \? setTimeout\(due, AGAIN_MS\) : undefined;/);
@@ -424,13 +428,15 @@ test("the hold reads the position before the line is let in, and corrects before
   const body = still.slice(at);
   assert.ok(at > 0);
   // Both passes are layout effects: a passive effect runs after the paint the
-  // correction has to beat.
-  assert.equal(body.split("useLayoutEffect(").length - 1, 2);
+  // correction has to beat. The third is the one that hears of the first frame.
+  assert.equal(body.split("useLayoutEffect(").length - 1, 3);
   assert.doesNotMatch(body, /\buseEffect\(/);
   // First the reading, then the change that moves things.
-  assert.match(body, /if \(on === want\) return;\s*was\.current = topOf\(held\.current\);\s*setOn\(want\);\s*\}, \[want, on, held\]\);/);
+  assert.match(body, /if \(on === want\) return;\s*steps\.before\(held\.current\);\s*setOn\(want\);\s*\}, \[want, on, held, steps\]\);/);
   // Then the correction, once per reading.
-  assert.match(body, /const before = was\.current;\s*was\.current = null;\s*holdStill\(held\.current, before\);\s*\}, \[on, held\]\);/);
+  assert.match(body, /useLayoutEffect\(\(\) => \{\s*steps\.after\(held\.current\);\s*\}, \[on, held, steps\]\);/);
+  const steps = still.slice(still.indexOf("export function holdSteps("), at);
+  assert.match(steps, /const from = was;\s*was = null;\s*return holdStill\(el, from, scroller\);/);
   assert.match(body, /return on;/);
   assert.match(still, /scrollBy\(\{ top: moved, behavior: "instant" \}\)/);
 });
@@ -443,7 +449,7 @@ test("an offer to buy is clear only on an answer, and only on one that is not a 
   // A health route that could not be read does not stop the app being paid for.
   assert.equal(offerClear("unknown"), true);
   const use = hook.slice(hook.indexOf("export function useOfferClear("), hook.indexOf("export function useAiDown("));
-  assert.match(use, /return offerClear\(useAiVerdict\(when\)\);/);
+  assert.match(use, /return offerClear\(useAiVerdict\(when, OFFER_PATIENCE_MS\)\);/);
 });
 
 test("the dashboard's nudge is not drawn or counted until the route has answered, nor while the AI is down", () => {

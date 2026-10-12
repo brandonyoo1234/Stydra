@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 /**
  * Whether the model behind every AI feature is answering, asked from a screen.
@@ -40,6 +40,26 @@ export const AI_HEALTH_TTL_MS = 120_000;
 /** Gives up on a route that is itself hanging. The probe behind it allows 15 s. */
 const DEADLINE_MS = 20_000;
 
+/**
+ * How old the tab's last answer may be and still be what a screen starts from
+ * while it asks again.
+ *
+ * Not a lifetime: nothing is ever answered from an answer this old, and the
+ * request goes out all the same. It is only what is drawn in the meantime. An
+ * outage that was on a visitor's screen ten minutes ago is far more likely
+ * still on than over, and a pricing page that opens without its line and grows
+ * one a beat later moves under whoever is reading it. Six hours, because past
+ * an afternoon the last answer says nothing about now.
+ */
+export const LAST_KNOWN_MS = 6 * 60 * 60_000;
+
+/**
+ * How long an offer to buy waits for the first answer before it is drawn
+ * anyway (see `useOfferClear`). A healthy route answers from the CDN's cache
+ * in well under a second; DEADLINE_MS is how long a hung one may take.
+ */
+export const OFFER_PATIENCE_MS = 2_500;
+
 const STORE_KEY = "stydra-ai-health";
 
 /**
@@ -76,18 +96,30 @@ export async function readAiHealth(fetcher: typeof fetch = fetch): Promise<AiHea
   }
 }
 
-/** What a full page load in the same tab finds. Private windows throw; that is "nothing kept". */
-function stored(now: number): AiHealth | null {
+/**
+ * What a full page load in the same tab finds, no older than `within`.
+ * Private windows throw; that is "nothing kept".
+ */
+function stored(now: number, within: number = AI_HEALTH_TTL_MS): AiHealth | null {
   try {
     const raw = sessionStorage.getItem(STORE_KEY);
     if (!raw) return null;
     const kept = JSON.parse(raw) as { v?: unknown; at?: unknown };
     if (kept.v !== "ok" && kept.v !== "down") return null;
-    if (typeof kept.at !== "number" || now < kept.at || now - kept.at >= AI_HEALTH_TTL_MS) return null;
+    if (typeof kept.at !== "number" || now < kept.at || now - kept.at >= within) return null;
     return kept.v;
   } catch {
     return null;
   }
+}
+
+/**
+ * The tab's last answer, however long ago inside LAST_KNOWN_MS it was given:
+ * what to draw until the route has been heard from again, and never a reason
+ * not to ask it. `aiHealth()` does not read this.
+ */
+export function lastKnown(now: number = Date.now()): AiHealth | null {
+  return stored(now, LAST_KNOWN_MS);
 }
 
 function keep(v: AiHealth, at: number) {
@@ -186,16 +218,54 @@ export function watchAiHealth(heard: (v: AiHealth) => void): () => void {
 }
 
 /**
+ * `watchAiHealth`, for a screen: told at once what the tab last knew, and told
+ * "unknown" if the route has said nothing by `patienceMs`.
+ *
+ * The first is said before this returns, so a caller in a layout effect has it
+ * before the browser paints. A reload during an outage then opens with the
+ * outage already said, instead of saying it a beat later, and an offer that an
+ * outage was withholding is not drawn for the length of one request. The
+ * request is made regardless and its answer replaces what was said.
+ *
+ * The second is for a caller who is holding something back until there is an
+ * answer. Without it a route that hangs holds that thing for DEADLINE_MS.
+ * Nothing is said at the patience if anything has been said already, and a
+ * real answer that comes later is passed on like any other, a "down" included.
+ */
+export function watchAiVerdict(heard: (v: AiHealth) => void, patienceMs?: number): () => void {
+  let said = false;
+  const say = (v: AiHealth) => {
+    said = true;
+    heard(v);
+  };
+  const kept = lastKnown();
+  if (kept) say(kept);
+  const patience = patienceMs === undefined
+    ? undefined
+    : setTimeout(() => {
+        if (!said) say("unknown");
+      }, patienceMs);
+  const stop = watchAiHealth(say);
+  return () => {
+    clearTimeout(patience);
+    stop();
+  };
+}
+
+/**
  * The answer while `when` holds, and null until there is one.
  *
- * For a screen that has to tell "not down" from "not asked yet".
+ * For a screen that has to tell "not down" from "not asked yet". The state
+ * starts null on the server and in the browser alike, so the first render
+ * matches the HTML; what the tab last knew arrives in a layout effect, which
+ * is after that render and before the paint.
  */
-export function useAiVerdict(when: boolean): AiHealth | null {
+export function useAiVerdict(when: boolean, patienceMs?: number): AiHealth | null {
   const [heard, setHeard] = useState<AiHealth | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!when) return;
-    return watchAiHealth(setHeard);
-  }, [when]);
+    return watchAiVerdict(setHeard, patienceMs);
+  }, [when, patienceMs]);
   return when ? heard : null;
 }
 
@@ -208,9 +278,16 @@ export function useAiVerdict(when: boolean): AiHealth | null {
  * card was painted and pulled on every visit, the list of packs under it
  * jumping up by its height each time, and for as long as the route took (up
  * to DEADLINE_MS) the card this hook exists to withhold was one tap from the
- * checkout. Waiting costs an ordinary day nothing it was not already paying:
- * these offers arrive late as it is, after the plan, the pack count and a
- * storage read, and the route is answered from the CDN's cache.
+ * checkout.
+ *
+ * Not for ever, either. The second version waited for the route however long
+ * it took, so on a healthy day with a slow or hung check the one card that
+ * asks a free student to pay was absent for up to twenty seconds. The wait is
+ * now OFFER_PATIENCE_MS, after which no answer is read as "unknown"; and a tab
+ * that has heard an answer in the last LAST_KNOWN_MS does not wait at all, it
+ * starts from that answer (`watchAiVerdict`). What is left of the first
+ * version's fault is one case: a tab's first visit, during an outage, with the
+ * route slower than the patience. The card is then drawn and taken back once.
  *
  * "unknown" draws. A check that could not be read is not news about the AI,
  * and a health route that is broken must not be what stops the app from being
@@ -226,11 +303,13 @@ export function offerClear(answer: AiHealth | null): boolean {
  * The same value gates the drawing and the `upgrade_shown` that counts it.
  */
 export function useOfferClear(when: boolean): boolean {
-  return offerClear(useAiVerdict(when));
+  return offerClear(useAiVerdict(when, OFFER_PATIENCE_MS));
 }
 
 /**
- * True once the route has said the AI is down, and only while `when` holds.
+ * True once the route has said the AI is down, or while the tab's last answer
+ * was that and the route is being asked again, and only while `when` holds.
+ * No patience here: an outage is never said on silence.
  *
  * `when` is the whole point of the argument. /upgrade passes `true`, because
  * the question there is "should this person be told before they pay". /upload

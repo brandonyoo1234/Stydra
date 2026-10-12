@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useState, type RefObject } from "react";
 
 /**
  * A line that arrives late, above something a thumb may be on its way to,
@@ -24,6 +24,13 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
  * line's height again would move the page the other way; so the distance is
  * read off the thing being held, before and after, and a distance of nothing
  * scrolls nothing.
+ *
+ * And only for a line that arrives on a screen somebody has seen. A reload in
+ * the middle of an outage knows the answer before its first frame (the tab's
+ * last one, lib/use-ai-health.ts), so the line is there from the start and has
+ * pushed nothing anyone was looking at. Scrolling by its height then opened
+ * /upgrade with its heading off the top of the screen, on every load for as
+ * long as the outage lasted. Before the first frame nothing is corrected.
  */
 
 type Box = { getBoundingClientRect(): { top: number } };
@@ -54,26 +61,64 @@ export function holdStill(el: Box | null | undefined, was: number | null, scroll
 }
 
 /**
+ * The two readings around one change, and whether there is a screen to hold
+ * yet. Kept apart from the hook so that the order of things can be run without
+ * a browser.
+ *
+ * `before` is called with the held box just ahead of the change and `after`
+ * just behind it. Until `frame` has been called, which the hook does on the
+ * screen's first animation frame, `before` records nothing and so `after`
+ * scrolls nothing: whatever changes in that time changes in a page nobody has
+ * been shown.
+ */
+export function holdSteps(scroller?: Scroller) {
+  let drawn = false;
+  let was: number | null = null;
+  return {
+    frame() {
+      drawn = true;
+    },
+    before(el: Box | null | undefined) {
+      was = drawn ? topOf(el) : null;
+    },
+    after(el: Box | null | undefined): number {
+      const from = was;
+      was = null;
+      return holdStill(el, from, scroller);
+    },
+  };
+}
+
+/**
  * `want`, one layout pass late, with `held` kept where it was on the screen
  * across the change. Draw the late line on the value this returns.
  *
  * Two passes, both before the browser paints. The first reads where `held` is
  * and only then lets the line in or out; the second reads it again and scrolls
  * by the difference. Nothing is painted in between.
+ *
+ * The animation frame is what tells a line that was wanted from the start from
+ * one that arrived late. Not "the first pass": the answer a reload starts from
+ * is set in a layout effect of its own, so it reaches this hook on its second
+ * pass, still inside the mount and still ahead of the first frame. Not a
+ * passive effect either, which React runs early whenever a layout effect sets
+ * state, as this one does.
  */
 export function useHeldStill(want: boolean, held: RefObject<Box | null>): boolean {
   const [on, setOn] = useState(false);
-  const was = useRef<number | null>(null);
+  const [steps] = useState(() => holdSteps());
+  useLayoutEffect(() => {
+    const id = requestAnimationFrame(steps.frame);
+    return () => cancelAnimationFrame(id);
+  }, [steps]);
   useLayoutEffect(() => {
     if (on === want) return;
-    was.current = topOf(held.current);
+    steps.before(held.current);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the position has to be read before the line is drawn, and both happen before paint
     setOn(want);
-  }, [want, on, held]);
+  }, [want, on, held, steps]);
   useLayoutEffect(() => {
-    const before = was.current;
-    was.current = null;
-    holdStill(held.current, before);
-  }, [on, held]);
+    steps.after(held.current);
+  }, [on, held, steps]);
   return on;
 }
