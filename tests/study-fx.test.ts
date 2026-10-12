@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
-  celebratesQuiz, correctRun, finishStreak, isRunMilestone, optionFx, ratingFlourish, ratingRun, showsRun, sparkStart, upFrom,
+  celebratesQuiz, correctRun, finishStreak, isRunMilestone, optionFx, ratingFlourish, ratingRun, showsRun, sparkStart, upFrom, verdictFx, verdictRun,
   RUN_MILESTONES, SPARKS, SPARK_GAP, SPARK_SIZE,
 } from "../lib/study-fx";
 import { START, flipCard, rateCard } from "../lib/review-session";
@@ -30,6 +30,24 @@ test("a run is counted back from the newest answer and one miss ends it", () => 
   assert.equal(correctRun([3, 1, 2], q), 2, "a miss at the start does not count against the run since");
   assert.equal(correctRun([0, 1, 0], q), 0, "the newest answer is wrong");
   assert.equal(correctRun([0, 1, 0, 3, 0], q), 2);
+});
+
+test("a Write-mode run is Correct answers only: Almost, Not quite and an answer nobody graded each end it", () => {
+  assert.equal(verdictRun([]), 0);
+  assert.equal(verdictRun(["correct"]), 1);
+  assert.equal(verdictRun(["correct", "correct", "correct"]), 3);
+  assert.equal(verdictRun(["correct", "correct", "partial", "correct"]), 1, "Almost is not a hit: the run restarts after it");
+  assert.equal(verdictRun(["correct", "correct", "partial"]), 0, "the badge does not say 3 in a row over a panel that says Almost");
+  assert.equal(verdictRun(["correct", "correct", "incorrect", "correct", "correct"]), 2);
+  assert.equal(verdictRun(["correct", "correct", null]), 0, "an ungraded answer walked past ends the run");
+  assert.equal(verdictRun(["correct", null, "correct", "correct"]), 2, "and is not stepped over to join the two sides");
+});
+
+test("the verdict panel pops for Correct, shakes for Not quite, and does neither for Almost or ungraded", () => {
+  assert.equal(verdictFx("correct"), "study-fx-correct");
+  assert.equal(verdictFx("incorrect"), "study-fx-wrong");
+  assert.equal(verdictFx("partial"), "");
+  assert.equal(verdictFx(null), "");
 });
 
 test("the question on screen, not yet answered, neither ends nor extends a run", () => {

@@ -19,7 +19,7 @@ import { kept } from "@/lib/rating-outbox";
 import { trackFirstStudy } from "@/lib/first-study";
 import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
-import { finishStreak, ratingRun } from "@/lib/study-fx";
+import { finishStreak, ratingRun, verdictFx, verdictRun } from "@/lib/study-fx";
 import { readFinishStreak, type FinishStreakRead } from "@/lib/finish-streak";
 import { builtCardCount, cardsLeft, changedColumns, dropBlankAdded, EDIT_CARD_CAP, EDIT_READ_MS, isRemoved, markAdded, removeCard, removedSlots, scrollForAddedCard, within } from "@/lib/pack-edit";
 import { nextPressTaken, pressStamp } from "@/lib/next-press";
@@ -1394,6 +1394,13 @@ function RecallMode({
   // long answer) is not an outage.
   const aiDown = useAiDown(result?.outage === true);
   const [tally, setTally] = useState({ correct: 0, partial: 0, incorrect: 0 });
+  // The cards settled so far, in order: the verdict each got, or null for one
+  // nothing graded and the student walked past. What "3 in a row" is counted
+  // over (`verdictRun`); the tally cannot say which answers were neighbours.
+  const [marks, setMarks] = useState<(Verdict | null)[]>([]);
+  // False from "Keep studying" until the next verdict: the badge comes back
+  // with the card, still true, and has no press of this moment to act out.
+  const [runLive, setRunLive] = useState(true);
   const [done, setDone] = useState(false);
   // The study overlay's burst, on the Next that finishes the deck — see
   // lib/study-finish.ts. Not on Exit, which draws this summary too.
@@ -1476,6 +1483,8 @@ function RecallMode({
     // answer did.
     if (answered === 0) backGuard.arm();
     setTally((t) => ({ ...t, [v]: t[v] + 1 }));
+    setMarks((m) => [...m, v]);
+    setRunLive(true);
     // Feed the verdict into spaced repetition: correct→easy, partial→medium, incorrect→hard.
     onRate(current, v === "correct" ? "easy" : v === "partial" ? "medium" : "hard");
   }
@@ -1556,6 +1565,8 @@ function RecallMode({
   }
 
   function next() {
+    // An answer left ungraded ends the run it sat in: see `verdictRun`.
+    if (result && result.verdict === null) setMarks((m) => [...m, null]);
     if (current < total - 1) {
       setCurrent((c) => c + 1);
       setAnswer("");
@@ -1571,11 +1582,18 @@ function RecallMode({
     backGuard.release();
     setCurrent(0); setAnswer(""); setResult(null); setDone(false); setPaused(false);
     setTally({ correct: 0, partial: 0, incorrect: 0 });
+    setMarks([]);
+    setRunLive(true);
     // The burst was for the round that ended, not for this one's first card.
     setConfetti(false);
   }
 
   if (!card) return null;
+  // Cards with an answer behind them: the bar's width, and what the header's
+  // two lines are read off. A card nothing graded is still a card passed.
+  const settled = current + (result ? 1 : 0);
+  // Halfway and the last card, in place of the tally. Not on the summary.
+  const milestone = showSummary ? null : deckMilestone({ done: settled, total });
 
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("pack.recallMode")}
@@ -1587,23 +1605,42 @@ function RecallMode({
           <span className="text-xs font-medium" style={{ color: S.primary }}><Icon name="pencil" size={16} /> {t("pack.recallMode")}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{Math.min(current + 1, total)} / {total}</span>
         </div>
-        <span className="text-xs font-medium" style={{ color: S.primary }}>
-          {tally.correct} <Icon name="check" size={16} weight={2.25} />
-          {/* The tick is the only thing saying what the number counts. */}
-          <span className="sr-only">{t("pack.correct")}</span>
+        {/* The tally, or one of the two places in a pass worth saying, as the
+            study screen's header does and laid out the same way: the three
+            share one grid cell, two drawn invisible, so the slot is as wide as
+            its longest whatever it reads and the mode label does not move
+            when the line arrives. The tally's sizer is the whole deck
+            correct, its widest. The line rises in; the tally it replaces
+            comes back on the next card and does not. */}
+        <span className="tnum grid items-center justify-items-end text-right text-xs font-medium" style={{ color: S.primary }}>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1">{total} <Icon name="check" size={16} weight={2.25} /></span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("pack.halfway")}</span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("pack.lastCard")}</span>
+          {milestone ? (
+            <span key={milestone} className="study-fx-reveal col-start-1 row-start-1">
+              {milestone === "halfway" ? t("pack.halfway") : t("pack.lastCard")}
+            </span>
+          ) : (
+            <span className="col-start-1 row-start-1">
+              {tally.correct} <Icon name="check" size={16} weight={2.25} />
+              {/* The tick is the only thing saying what the number counts. */}
+              <span className="sr-only">{t("pack.correct")}</span>
+            </span>
+          )}
         </span>
       </div>
 
+      {/* The bar eases to its new width, as the study screen's does. */}
       <div className="h-1 w-full" style={{ background: S.border }}>
-        <div className="h-full"
-          style={{ width: `${((current + (result ? 1 : 0)) / total) * 100}%`, background: S.primary }} />
+        <div className="study-fx-fill h-full"
+          style={{ width: `${(settled / total) * 100}%`, background: S.primary }} />
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center-safe px-4 sm:px-6 py-8 overflow-y-auto">
         {showSummary ? (
           /* ── Recall summary: finished, or paused on the way out ── */
           <div className="w-full max-w-md text-center" >
-            {!asking && <Icon name={done ? "brain" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />}
+            {!asking && <Icon name={done ? "brain" : "clock"} size={48} weight={1.3} className="study-fx-land mx-auto mb-3" style={{ color: S.primary }} />}
             <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>
               {done ? t("pack.recallComplete") : t("pack.sessionPaused")}
             </h2>
@@ -1652,7 +1689,7 @@ function RecallMode({
               ) : (
                 /* Back to the card they were typing into, tally intact —
                    `restart` would wipe it. */
-                <button onClick={() => setPaused(false)} className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
+                <button onClick={() => { setPaused(false); setRunLive(false); }} className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
               )}
               {/* `leave`, never `exit`: from this panel, Done leaves — and
                   steps off the Back guard on the way, which `onExit` alone
@@ -1678,7 +1715,17 @@ function RecallMode({
             )}
           </div>
         ) : (
-          <div key={current} className="w-full max-w-xl" >
+          /* The feedback the quiz and the study screen give, on the mode that
+             asks the most of a student: the card rises in, the verdict rises
+             in with a drawn tick for Correct and a shake for Not quite, and a
+             run of Correct answers is named in the question's corner. All of
+             it is CSS inside the reduced-motion query and none of it is
+             waited on: Next is pressable the moment the verdict is drawn. The
+             badge sits outside the keyed card so it stays through Next and
+             replays nothing; it is `absolute`, over the panel's own padding,
+             so it arriving moves no line of the card. */
+          <div className="relative w-full max-w-xl">
+          <div key={current} className="study-fx-card-in w-full">
             <div className="panel p-6 sm:p-8">
               <span className="label" style={{ color: S.primary }}>{t("pack.recallThis")}</span>
               <p className="mt-2 text-lg sm:text-xl font-medium leading-relaxed" style={{ color: S.text }}><ModelProse text={card.question} /></p>
@@ -1712,10 +1759,15 @@ function RecallMode({
             {result && (() => {
               const vs = verdictStyle(result.verdict);
               return (
-                <div className="mt-4 rounded-xl p-5" style={{ background: vs.tint, border: `1px solid ${vs.border}` }}>
+                // Two boxes, because one element carries one animation: the
+                // outer rises in for every verdict, the inner pops or shakes
+                // for the two that earn it. A self-grade changes the inner
+                // one's class, so the tick is drawn for that press too.
+                <div className="study-fx-reveal mt-4">
+                <div className={`rounded-xl p-5 ${verdictFx(result.verdict)}`} style={{ background: vs.tint, border: `1px solid ${vs.border}` }}>
                   {vs.label && (
                     <div className="flex items-center gap-2">
-                      <Icon name={vs.icon} size={17} weight={2.25} style={{ color: vs.color }} />
+                      <Icon name={vs.icon} size={17} weight={2.25} className="study-fx-check" style={{ color: vs.color }} />
                       <span className="text-sm font-semibold" style={{ color: vs.color }}>{vs.label}</span>
                     </div>
                   )}
@@ -1753,6 +1805,7 @@ function RecallMode({
                     </div>
                   )}
                 </div>
+                </div>
               );
             })()}
             </div>
@@ -1777,6 +1830,8 @@ function RecallMode({
             <p className="mt-3 text-center text-xs" style={{ color: S.muted }}>
               {result ? t("pack.cmdEnterNext") : t("pack.dontPeek")}
             </p>
+          </div>
+          <StreakBadge run={verdictRun(marks)} live={runLive} labelKey="review.inARow" />
           </div>
         )}
       </div>

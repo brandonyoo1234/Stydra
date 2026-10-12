@@ -8,6 +8,7 @@
  * anything: it reads what the quiz and the review already know.
  */
 
+import type { Verdict } from "@/lib/grade-answer";
 import type { Ease } from "@/lib/spaced-repetition";
 
 /**
@@ -43,6 +44,36 @@ export function ratingRun(ratings: readonly Ease[]): number {
   let run = 0;
   for (let i = ratings.length - 1; i >= 0 && ratings[i] !== "hard"; i--) run++;
   return run;
+}
+
+/**
+ * Answers recalled in a row in Write mode, ending at the last card settled.
+ *
+ * A typed answer is graded Correct, Almost there or Not quite, or not graded
+ * at all when the grader stood aside and the student pressed Next without
+ * marking it (`null`). Only Correct carries the run on. Almost is not a miss
+ * on the schedule, but "3 in a row" beside an answer the screen has just
+ * called incomplete would be the badge contradicting the panel under it, and
+ * an answer nobody graded is not known to be anything.
+ *
+ * The list is the cards settled so far, in order, and the card being typed is
+ * not in it: unlike the quiz's answers there is no empty slot at the tail to
+ * step over.
+ */
+export function verdictRun(verdicts: readonly (Verdict | null)[]): number {
+  let run = 0;
+  for (let i = verdicts.length - 1; i >= 0 && verdicts[i] === "correct"; i--) run++;
+  return run;
+}
+
+/**
+ * What Write mode's verdict panel wears: the quiz's pop and drawn tick for
+ * Correct, its shake for Not quite, nothing for Almost or for an answer
+ * nothing graded. The panel rises in whatever the verdict (`study-fx-reveal`,
+ * on the box around it: one element carries one animation).
+ */
+export function verdictFx(verdict: Verdict | null): string {
+  return verdict === "correct" ? "study-fx-correct" : verdict === "incorrect" ? "study-fx-wrong" : "";
 }
 
 /**
