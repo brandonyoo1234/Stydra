@@ -14045,3 +14045,285 @@ New owner calls from w55:
    - pack-page-editor-and-study: the aria-label is "Remove 2" (word order
      in verb-final locales, no "card"): a key with `{n}`; "← My packs" on
      a glow button; filter Export CSV with `isRemoved`.
+
+## Session 66 — w56, eleven fixes on the Mac: a pack's exam countdown sits under its title with a button to the study plan, a removed card is no longer drawn, counted or copied on /share nor counted on the dashboard or written to the export, the nav logo is cached for a week, a day's estimated AI spend over a budget turns the free plan's AI off until midnight UTC and AI_PAUSED turns all of it off, `npm run ai-spend` reports what was spent and by whom, the explain, grade and study-plan prompts are bounded, an AI outage is said as ours on /upgrade and under a failed Generate, a scanned PDF that met an outage is told to try again, the review's finish offers a quiz and Weak spots, and the home after a review offers a quiz and puts Start review on a 320 px phone's first screen — deployed onto a production whose Anthropic credit is still out
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w56 script (`1bce788a`): a plan of 11 → 11 built
+and landed. Lean wave: implementers and reviewers ran no build and no
+full suite. One review came back blocking and its fix landed with the
+item: ai-spend-report (the command could not run on this Mac, which has
+no service key in `.env.local`; it now says so in one line and
+OWNER-DO-THIS 9b tells the owner how to supply it). Nothing was dropped;
+no conflicts; no integrator repair.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **9488 pass
+/ 0 fail / 0 skipped** (Session 65: 9363; +125), run as `STYDRA_GATE=1 npm
+test` twice, once after the build against the harness's fake Supabase and
+once after the normal-env build, same totals · build **87/87** both
+times. The first-load budgets passed on the merged build: /auth 231,767
+of 234,000 bytes, /upgrade 229,716 of 231,500. Main was `c5b4feb5` + the
+script commit; 13 cherry-picks. Two dictionary keys were added by
+ai-down-notice (1,685 → 1,687, HANDOFF-CONVERSION.md follows).
+- `pack-exam-row` fee34790 → b1b91c3f · `share-removed-card` a337f13a →
+  37164b9b · `removed-card-counts` 135c052c → 8e3228e3 · `logo-cache`
+  bdbeaad7 → 0a3e092a · `ai-day-budget` 817ec29d → faa60b1b ·
+  `ai-spend-report` 46abf566 → 2c5178ae, fix d475d19a → a8379458 ·
+  `explain-context-bound` 9b98e084 → 2d6d1b4e · `ai-down-notice` 299c0d07
+  → 259e6c5b · `scanned-pdf-outage` f78a8cc6 → 333c29c7 ·
+  `review-finish-next-steps` 15cd1c0b → 4f25684e, 63f4f7c0 → 23f980b4 ·
+  `home-after-review` bcb679f9 → f586f054 · briefs 384dcc7e
+  (`.claude/million/waves/w56-briefs/`).
+
+**Deploy.** The integrator pushed `c5b4feb5..384dcc7e` at 10:46:11 UTC on
+2026-10-12 (19:46 KST); `stydra-59mj35prb`
+(dpl_CBz8G7sRWecgZnbFs396JJjvYxWU) Ready (Production) by 10:50. Seen only
+by curl at 10:50:24 UTC: `/`, `/try`, `/auth`, `/si`, `/upload`,
+`/upgrade`, `/dashboard` all 200; `/upgrade` has 149.99; `/logo-224.webp`
+200 with `cache-control: public, max-age=604800,
+stale-while-revalidate=2592000`, nosniff and X-Frame-Options DENY, while
+`/logo.png` is still `max-age=0, must-revalidate`. The other ten items
+are server, signed-in or outage-only code with no signed-out marker a GET
+can read. `npm run indexnow` ran once, at 10:50 UTC: "IndexNow 200:
+submitted 23 URLs for stydra.xyz". /api/generate and /api/try were never
+called on production; no browser on production; no POST to production;
+the reminder cron was not triggered, no mail or push sent.
+
+**`/api/health/ai` still answers `{"ok":false}` with a 503, three
+times.** The Vercel log at 10:50 UTC has the same reason as Session 65:
+Anthropic answers 400 "Your credit balance is too low" to both probe
+models. The integrator made no Anthropic call. **Every AI route on
+production is still down until the owner adds credit**; what w56 changes
+about that is what a student is told: /upgrade now carries the outage
+line and a failed Generate says the try was not counted (local harness
+only, below; not looked at on production, which is curl-only).
+
+**Every before/after read of w56 starts from about 10:50 UTC on 2026-10-12.**
+Evidence is under `scratchpad/w56/<item>/` and `scratchpad/w56/integrate/`
+(`<item>/merged.out`, `generic.mjs`, `authcount.mjs`, `ai-spend.out`,
+`indexnow.log`). Traffic is about 33 visitors a week with no paying
+customer: nothing below claims a funnel effect, only what the screen or
+the route now does.
+
+### (a) What shipped
+
+"Before" is the implementer's measurement on main (a dev build unless
+said); "after" is the integrator's on the merged production build (`next
+start` on 3797, fake Supabase on 3798, kill switch, headless Chrome, /api
+answered in the page), en 390x844 unless said. 0 non-local requests left
+the harness. `/` and `/try` in en and si: 0 hydration warnings, 0 console
+messages, no overflow at 390. A hard /dashboard and a hard /upload each
+made one `GET auth/v1/user` (plus its preflight). /upgrade signed out
+shows 19.99 and 39.99.
+
+**pack-exam-row.** Before: one countdown pill, 12,302 px down the pack
+page at 390x844 and 12,668 px at 320x568; no way to the plan. After: at
+both sizes, for an exam in 10 days, in 2, today and yesterday, the page
+has 2 pills, the first 213 px down (green, amber, amber, red), beside a
+44 px "Study plan" button at 204 px; a press scrolls to the plan (scrollY
+0 → 11,832 at 390, 12,340 at 320) with focus on its heading. No exam: 0
+pills and the ask to set a date; edit mode: 0 pills. At 320 px in en, ko
+and si nothing overflows (widest right edge 298). The row sits in the
+header above the Study buttons, not after the ask row as briefed: there
+it was 667 px down on a 568 px screen.
+
+**share-removed-card.** Before: /share of a pack with a removed middle
+card said "3 flashcards" in the title, og:title and count line, drew 3
+tiles, one empty, and Save copied the blank. After: `<title>Cell Biology
+— 2 flashcards · Stydra</title>`, og 2, 2 tiles, "2 flashcards" signed
+out and in; Save's POST carried 2 cards and no blank, and landed on the
+new pack.
+
+**removed-card-counts.** Before: the dashboard row read "3 flashcards",
+Readiness 67%, "Total cards 3" for a pack the pack page called 2; Export
+wrote 3 rows, one of them ",". After: "2 flashcards", Readiness 100%,
+"Total cards 2"; the pack page 2; the export 2 data rows and no
+comma-only line. XP and /profile still count the slot, by decision.
+
+**logo-cache.** Before: every hard load revalidated the nav logo
+(`max-age=0`). After, local and then production (above): the five
+`/logo*-224.webp` files answer a week's max-age with 30 days
+stale-while-revalidate and the security headers; `/logo.png` and the
+pages are unchanged.
+
+**ai-day-budget.** Before: nothing bounded a day's AI spend; a fresh free
+account with 100 generate rows already written that day went ahead, and
+`AI_PAUSED=1` did nothing. After, by curl to the local /api/quiz with the
+provider unreachable and a fake key: a free account on such a day gets
+503 `ai_busy` and the log says `[ai] ALERT ai_day_budget 100%: today's
+estimated AI spend is $19.00 of the $15.00 day budget`; a Pro account the
+same day passes the budget; with `AI_PAUSED=1` the answer is 502
+`ai_unavailable`, the fake saw one auth read and 0 writes. The refund of
+the refused try was not seen as a DELETE (the fake does not hand back the
+inserted row); the suite covers it.
+
+**ai-spend-report.** Before: no script read api_usage. After, local:
+without a service key it prints `no service credentials:
+SUPABASE_SERVICE_ROLE_KEY is not set` and the remedy, exit 1; with a fake
+key against the fake it prints the report from two GETs (api_usage,
+anon_try_usage) and 0 writes, exit 0. It has never read the real table.
+
+**explain-context-bound.** Server-only, no browser. Before, by the
+implementer with the provider stubbed: quiz-explain could send 51,937
+characters of user content, study-plan 36,538, grade 12,085. After: its
+12 tests pass in the merged suite (4 fail on main), and the two
+first-load tests that could have moved with its new import did not.
+
+**ai-down-notice.** Before: with health answering 503, /upgrade showed
+the plans and no word of an outage; a failed Generate said only "Couldn't
+reach the AI just now." After: /upgrade draws one `role=status` line
+above the plans (68 px at 390, 91 at 320 in en and ko; 91 and 114 in si),
+no link in it, both checkout links still there, one health GET; signed
+out the same; health ok, unreachable or 500: no line. /upload after a 502
+`ai_unavailable`: the alert unchanged plus a note with a /review link,
+the textarea 557 → 557 characters, 0 health GETs before the press and 1
+after. One tab /upgrade → /upload → /upgrade: one health GET each.
+
+**scanned-pdf-outage.** Before, stubbed: a provider 400 "credit balance",
+529, 500, refused connection and hang-up each answered `pdf_unreadable`.
+After, a blank scanned PDF by curl to the local route with the provider
+unreachable: 502 `{"error":"We couldn't read that PDF just now. Try again
+in a moment.","code":"ai_unavailable"}` and the usage row voided.
+
+**review-finish-next-steps.** Before: the finish of a 14-card review with
+5 left on Forgot offered only "Back to dashboard". After: "Take a quiz" →
+/quiz/4240 (117x44), "Weak spots" → /weak-spots (120x44) and "Back to
+dashboard" (185x44, still the glow button); a tap on Take a quiz landed
+on the quiz after 645 ms with the 5 hard rows in the fake. All Easy at
+320x568: no Weak spots, no overflow.
+
+**home-after-review.** Before: after a finished review the home's hero
+was "+ New pack" and "Browse packs"; with cards due at 320x568 the plan
+banner sat above the panel and "Start review" ended at 662 px (en), 610
+(ko), 728 (si). After: with an exam ahead the glow button is "Take a
+quiz" on that pack and the ghost "+ New pack"; with none they swap. Cards
+due at 320x568: Start review ends at 554 (en), 466 (ko), **584 (si, 16 px
+under the fold)**, the banner below the panel; streak at risk 500 (en),
+512 (si). On a quiet day the banner is back above; at 1280 it is hidden
+as before.
+
+### (b) Unverified
+
+- **Nothing but the logo header was exercised on production**, and with
+  the credit out nothing that calls the model can be. The outage line on
+  /upgrade is presumably on production's screen now; nobody looked.
+- **The day budget has never counted a real table.** Its count filters
+  api_usage by route and created_at with no index behind it, gives up
+  after 1.5 s and then lets everything through for 30 s.
+- **`npm run ai-spend` has only met the fake**, and its "typical" prices
+  are the implementer's judgement, not measurements. OWNER-DO-THIS 9b's
+  console steps were written from memory.
+- The budget's refund of a refused try, the explain bounds and the
+  scanned PDF's 4xx cases are proven by the suite, not by a request.
+- "Before" numbers are the implementers', mostly on dev builds; the home
+  page's are fallback-font numbers.
+- /upgrade's 149.99 is absent on this Mac (no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`); production's curl has it.
+- Session 64's two stand: `pg_policies` for card_progress is unread, and
+  the events fallback has only met the stub.
+- Single runs, headless Chrome only; no Safari, no Firefox, no device.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided), and ahead of all of them: **add
+Anthropic credit.**
+
+Carried owner calls from Sessions 46–65, unchanged, except that w56
+closes: Session 65's removed card still counted on the dashboard and
+written as an empty row by Export (`packs.card_count`, and so a shared
+pack's row, still counts it), and its nav logo revalidating on every hard
+load. Still the owner's, restated: Got it's 14/21-day ladder with no row
+migrated; `LS_VARIANT_PRO_YEARLY` unset; the funnel_events alter block
+and a unique index on `event_id`; `pg_policies` for card_progress; the
+Lemon Squeezy webhook and Supabase Site URL naming the apex; the next
+16.3.8 bump.
+
+New owner calls from w56:
+- **The free plan's AI now turns off for the rest of a UTC day once the
+  day's estimated spend passes the budget** ($15 unless
+  `AI_DAY_BUDGET_USD` says otherwise). The estimate counts paid accounts'
+  rows too and prices every extract at $0.19, so about 79 generate,
+  extract or podcast rows from anyone do it, and one free account inside
+  its own caps can. A new signup that day is told the AI is at capacity,
+  with no upgrade prompt. The log says `[ai] ALERT ai_day_budget` at 80%
+  and 100%. Raise the number if traffic grows.
+- **`AI_PAUSED=1` in Vercel's env refuses every AI route before a row is
+  written.** It is the switch for an incident; nothing sets it.
+- **An index on `api_usage(created_at)`** (owner DDL) is what keeps the
+  budget's count answering once the table is large.
+- **`npm run ai-spend` needs the service key**, which this Mac's
+  `.env.local` does not hold; OWNER-DO-THIS 9b has the steps. Run it
+  after adding credit to see where the last balance went.
+- **A redrawn logo under the same file name takes up to a week** to
+  reach a returning browser; rename the file to ship it at once.
+- **A scanned PDF the provider refuses for the file's own sake** (too
+  many pages, too large) is now told "try again in a moment", which a
+  retry cannot satisfy; the paste-the-text advice is gone for that case.
+  Each try is refunded.
+- **Grade reads the first 1,500 characters of a model answer**, so a
+  recall that covers only the tail of a very long card can be marked
+  partial.
+- **The /upgrade outage line pushes the plans down** 68–114 px when it
+  arrives, and a tab left open keeps it after the outage ends.
+- **/upgrade is 1.8 kB and /auth 2.2 kB under their first-load
+  budgets.**
+
+### (d) Next candidates
+
+1. **Credit, then the measure handoff** as Session 64 (d) 1 has it, now
+   w30–w56 (w56 10-19 from 10:50 UTC 10-12).
+2. **Session 64 (d) 2–4 and Session 65 (d) 3–4 stand,** minus what w56
+   closed: the exam row, the logo's Cache-Control and Export's removed
+   rows.
+3. **Dropped by the w56 planner:** tutor and solve voids never spending
+   the free allowance (needs lib/rate-limit.ts, which ai-day-budget
+   owned; the cost half rests on an unconfirmed billing behaviour); the
+   /auth claim subtitle reading 6 before the stash chunk lands; /try's
+   outage wording under Create a free account (may be deliberate; can
+   reuse the ai-down-notice hook); AiDownNote on /quiz, the tutor, /solve
+   and voice tutor, and hiding the dashboard and pack-page Pro nudges
+   during an outage (the component is reusable); XP and /profile counting
+   removed cards (decided: nothing earned is taken back); the pack page's
+   other loose ends (Edit's aria-busy wait, two buttons dealing one
+   session, the "Remove 2" aria-label); sign-out's 2.5 s wait, the
+   double-tap guard walk and the dashboard re-read that throws (no
+   reproduction, or two failures deep).
+4. **Left non-blocking by the w56 reviews:**
+   - home-after-review: Sinhala's Start review is 16 px under a 320x568
+     fold (the greeting wraps); an exam on a pack with no cards still
+     gets the glow "Take a quiz"; on a quiet day the banner is first on
+     screen but after the hero in tab order.
+   - pack-exam-row: the button and the heading it goes to are both
+     "Study plan"; study_sessions is POSTed twice 500 ms apart per pack
+     load (also on main); the Study buttons start about 56 px lower with
+     a date set.
+   - share-removed-card, removed-card-counts: a pack with every card
+     removed reads "0 flashcards" in its title, OG image and row, and
+     Save copies an empty deck; a stored slot that is not a card at all
+     is now treated as removed; a shared pack's row counts slots while
+     Total cards does not; the invite count includes one-sided cards its
+     sample skips.
+   - ai-day-budget: the day count's deadline path logs nothing; a
+     missing service key means the budget never applies.
+   - ai-spend-report: `complete: usage.complete` survives (fail the demo
+     table's page in a test); main()'s INCOMPLETE line and exit code are
+     pinned by regex only; the abrupt-stop heuristic flags most sessions
+     at this traffic.
+   - explain-context-bound: Chinese and Japanese prose with no spaces is
+     cut mid-sentence and Sinhala can be cut after a joiner (model-facing
+     only); a clipped field carries no mark.
+   - ai-down-notice: `down` is never reset on /upload, so a later
+     `ai_busy` shows the note until health answers; Vercel's edge may not
+     cache the 503, so each tab's check reaches the function; the
+     /upgrade line runs full width on desktop.
+   - scanned-pdf-outage: carry the HTTP status on `VisionError` so
+     400/413 keep a file-side sentence and 529 or a timeout answer
+     `ai_busy` or `ai_timeout`; the fork reads a message prefix.
+   - review-finish-next-steps: the mutant dropping `go()` from
+     `onward`'s replace branch survives; a card rescued on its second
+     look hides Weak spots here while /weak-spots still lists it.
+   - logo-cache: the test ties the list to app/globals.css, not
+     lib/themes.ts.
+   - The wave script's guard grep still matches by content, not by file
+     name (Session 65 (d) 4).
