@@ -120,6 +120,9 @@ const de: Dictionary = {
     expand: "Tutor ausklappen",
     failed: "Der Tutor war nicht erreichbar. Prüfe deine Verbindung und frag noch einmal.",
     repliesMeter: "Tutor-Antworten",
+    // w58 tutor-quiet-and-too-long: a question over the route's limit, said
+    // above the box that still holds it.
+    tooLong: "Diese Frage hat {size} Zeichen und der Tutor liest bis zu {limit}. Kürze sie und sende sie noch einmal.",
   },
   landing: {
     nav: {

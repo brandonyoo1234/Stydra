@@ -117,6 +117,9 @@ const hi: Dictionary = {
     expand: "ट्यूटर बड़ा करें",
     failed: "ट्यूटर तक पहुँचने में कुछ गड़बड़ हो गई। अपना कनेक्शन जाँचें और फिर से पूछें।",
     repliesMeter: "ट्यूटर उत्तर",
+    // w58 tutor-quiet-and-too-long: a question over the route's limit, said
+    // above the box that still holds it.
+    tooLong: "यह सवाल {size} अक्षरों का है और ट्यूटर {limit} अक्षर तक पढ़ता है। इसे छोटा करके फिर से भेजें।",
   },
   landing: {
     nav: {

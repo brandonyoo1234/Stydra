@@ -49,10 +49,37 @@ export function tutorAnchor(messages: readonly Pick<Turn, "role">[]): TutorAncho
  * the first press's sentence, and a button that cannot work beside an offer to
  * upgrade is a worse screen than the offer alone. The same goes for the fair
  * use month and for a feature the plan does not include.
+ *
+ * Nor is a refusal of the text itself: `text_too_long` and `text_missing` are
+ * about what was sent, and the same text sent again is refused again, each
+ * press counted by the burst limiter.
  */
 export function retryableFailure(code: string | undefined): boolean {
   if (!code) return true;
-  return !/^(?:quota_|rate_month(?:_|$))|_required$/.test(code);
+  return !/^(?:quota_|rate_month(?:_|$)|text_(?:too_long|missing)$)|_required$/.test(code);
+}
+
+/**
+ * The longest question the tutor is sent, in UTF-16 units, which is what the
+ * route counts: MAX_MESSAGE_CHARS in lib/input-limits.ts. Written again here
+ * because that module imports next/server for its responses and this one is
+ * read by the tutor on every signed-in screen; tests/tutor-too-long.test.ts
+ * fails when the two numbers part.
+ */
+export const TUTOR_QUESTION_MAX_CHARS = 4_000;
+
+/**
+ * The length of a question the route would refuse for its size, or null for
+ * one it would read.
+ *
+ * Asked before anything is sent. The route answers an over-long message with
+ * 413 `text_too_long`, by which time the box had been emptied, the sentence
+ * drawn was the one about splitting an upload into packs, and Try again sent
+ * the same text to the same refusal. A question stopped here is still in the
+ * box to be trimmed.
+ */
+export function questionTooLong(text: string, limit: number = TUTOR_QUESTION_MAX_CHARS): number | null {
+  return text.length > limit ? text.length : null;
 }
 
 /**

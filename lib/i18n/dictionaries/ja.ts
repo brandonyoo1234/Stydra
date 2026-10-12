@@ -114,6 +114,9 @@ const ja: Dictionary = {
     expand: "チューターを開く",
     failed: "チューターに接続できませんでした。通信状況を確認してもう一度質問してください。",
     repliesMeter: "チューターの返答",
+    // w58 tutor-quiet-and-too-long: a question over the route's limit, said
+    // above the box that still holds it.
+    tooLong: "この質問は {size} 文字で、チューターが読めるのは {limit} 文字までです。短くしてもう一度送ってください。",
   },
   landing: {
     nav: {

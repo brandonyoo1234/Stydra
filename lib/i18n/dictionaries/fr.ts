@@ -120,6 +120,9 @@ const fr: Dictionary = {
     expand: "Développer le tuteur",
     failed: "Impossible de joindre le tuteur. Vérifiez votre connexion et reposez la question.",
     repliesMeter: "Réponses du tuteur",
+    // w58 tutor-quiet-and-too-long: a question over the route's limit, said
+    // above the box that still holds it.
+    tooLong: "Cette question fait {size} caractères et le tuteur en lit jusqu’à {limit}. Raccourcissez-la et renvoyez-la.",
   },
   landing: {
     nav: {

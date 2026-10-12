@@ -120,6 +120,9 @@ const si: Dictionary = {
     expand: "ගුරුවරයා දිග හරින්න",
     failed: "ගුරුවරයා වෙත සම්බන්ධ වීමේදී දෝෂයක් ඇති විය. ඔබේ සම්බන්ධතාව පරීක්ෂා කර නැවත අසන්න.",
     repliesMeter: "ගුරුවරයාගේ පිළිතුරු",
+    // w58 tutor-quiet-and-too-long: a question over the route's limit, said
+    // above the box that still holds it.
+    tooLong: "මෙම ප්‍රශ්නය අකුරු {size}ක් වන අතර ගුරුවරයා කියවන්නේ අකුරු {limit}ක් දක්වා පමණි. කෙටි කර නැවත යවන්න.",
   },
   landing: {
     nav: {

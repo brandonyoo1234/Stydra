@@ -114,6 +114,9 @@ const zh: Dictionary = {
     expand: "展开导师",
     failed: "连接辅导助手时出错。请检查网络后重新提问。",
     repliesMeter: "导师回复",
+    // w58 tutor-quiet-and-too-long: a question over the route's limit, said
+    // above the box that still holds it.
+    tooLong: "这个问题有 {size} 个字符，导师最多读 {limit} 个。请缩短后重新发送。",
   },
   landing: {
     nav: {

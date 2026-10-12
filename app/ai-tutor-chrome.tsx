@@ -24,7 +24,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { scrollBehavior } from "@/lib/reduced-motion";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
-import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn } from "@/lib/tutor-turn";
+import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn, questionTooLong, TUTOR_QUESTION_MAX_CHARS } from "@/lib/tutor-turn";
 import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
 import { PartialAnswer } from "@/components/PartialAnswer";
@@ -308,7 +308,18 @@ function useAITutor() {
   // The greeting is rendered, not stored: dictionaries load asynchronously, so a
   // translated string captured in a useState initializer would freeze in English.
   const [messages, setMessages] = useState<SidebarMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInputText] = useState("");
+  // The length of a question that was stopped for its size, or null. Drawn
+  // above the box by TooLongNote and gone at the next change to the box, which
+  // is the student doing what it asked.
+  const [tooLong, setTooLong] = useState<number | null>(null);
+  const setInput = useCallback((value: string) => {
+    setTooLong(null);
+    setInputText(value);
+  }, []);
+  // Whether the phone sheet is open, kept by the sheet itself. Read when a
+  // reply lands, which can be seconds after the student closed it.
+  const sheetOpenRef = useRef(false);
   const [loading, setLoading] = useState(false);
   // The route's code for the turn that last failed, or null: a turn that
   // answered, one in flight, or a failure with no code (a dropped connection,
@@ -561,6 +572,12 @@ function useAITutor() {
     // A new turn, so whatever the last one failed with is no longer the
     // failure on screen.
     setFailCode(null);
+    // Longer than the route reads. Stopped here, before the box is emptied and
+    // before anything is sent: the route's answer is a 413 drawn as a sentence
+    // about splitting an upload, under a box that no longer holds the text.
+    const over = questionTooLong(text);
+    setTooLong(over);
+    if (over !== null) return;
     // Captured before the optimistic append below, so the turn being sent isn't
     // duplicated into its own history. A failed exchange is never in it, so a
     // retry sends the history its first attempt did.
@@ -645,7 +662,16 @@ function useAITutor() {
       ...(failed && { failed: true as const }),
       ...(failed && retryable && { retryable: true as const }),
     }]);
-    speak(reply);
+    // The tutor's own words and nothing else. A failed turn's bubble is a
+    // sentence this app wrote: a dropped connection, an outage, and for a free
+    // account the month's wall with its offer to upgrade, which a phone with
+    // the volume up read out to the room.
+    //
+    // And only to a tutor that is on the screen. Below the rail's width that
+    // is the open sheet: a question sent and the sheet closed during the wait
+    // is an answer that would start aloud with no "stop" anywhere to press.
+    const shown = sheetOpenRef.current || window.matchMedia(RAIL_MEDIA).matches;
+    if (!failed && shown) speak(reply);
   }
 
   /**
@@ -676,7 +702,7 @@ function useAITutor() {
 
   const retryPacks = useCallback(() => setPacksKey((k) => k + 1), []);
 
-  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, warmPacks, sendMessage, canRetry: retryText !== null, retryLast, aiDown, usage, userId, userEmail, t };
+  return { ...speech, messages, input, setInput, tooLong, sheetOpenRef, loading, packs, packsFailed, retryPacks, warmPacks, sendMessage, canRetry: retryText !== null, retryLast, aiDown, usage, userId, userEmail, t };
 }
 
 /** Everything the two tutor surfaces below read. One state, two renderings. */
@@ -854,6 +880,27 @@ function TutorOffer({ usage, userId, email, className, announced = false, ref }:
   ) : null;
 }
 
+/**
+ * "That question is 4,600 characters and the tutor reads up to 4,000", above
+ * the box that still holds it.
+ *
+ * The region is mounted whether or not it has anything in it, for the reason
+ * the packs line in the header is: a live region inserted with its text
+ * already inside is announced inconsistently. Empty, it has no box at all.
+ */
+function TooLongNote({ tutor }: { tutor: AITutor }) {
+  const { tooLong, t } = tutor;
+  return (
+    <div role="status" aria-atomic="true">
+      {tooLong !== null && (
+        <p data-tutor-too-long className="mb-2 px-1 text-xs leading-snug [overflow-wrap:anywhere]" style={{ color: S.text }}>
+          {t("tutor.tooLong", { size: tooLong, limit: TUTOR_QUESTION_MAX_CHARS })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // Exported for tests/tutor-mic-prefetch, which renders it to read the mic's
 // `prefetch` off the element it draws; AITutorChrome is its only caller.
 export function AISidebar({ tutor, collapsed, setCollapsed }: {
@@ -1025,6 +1072,7 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
                 <button onClick={stopSpeaking} className="relative tap ml-auto text-xs underline underline-offset-4" style={{ color: S.accent }}>■ {t("tutor.stopSpeaking")}</button>
               </div>
             )}
+            <TooLongNote tutor={tutor} />
             <div className="flex gap-2">
               {/* The name stays "Ask anything" even while the mic is open.
                   The placeholder swaps to "Listening…", and a name that changes
@@ -1130,7 +1178,7 @@ function MobileAISheet({ tutor, open, onClose }: {
 }) {
   const {
     messages, input, setInput, loading, packsFailed, retryPacks, sendMessage, canRetry, retryLast, aiDown, t,
-    canHear, listening, speaking, startListening, stopListening, stopSpeaking,
+    canHear, listening, speaking, startListening, stopListening, stopSpeaking, sheetOpenRef,
   } = tutor;
   // Closed, the sheet is still mounted and merely translated off-screen, so it
   // would otherwise chase a conversation nobody is looking at.
@@ -1151,6 +1199,27 @@ function MobileAISheet({ tutor, open, onClose }: {
   // This opening has been placed. `spent` is read below, so the effect runs
   // again when the tenth reply lands in an open sheet, and that is not an open.
   const placedRef = useRef(false);
+  // Whether the sheet was open at the last commit, so the effect below acts on
+  // the close and not on the mount, where `open` is false too.
+  const wasOpenRef = useRef(open);
+
+  /**
+   * Closing the sheet is how a student makes the phone stop. Escape, the
+   * backdrop and the X all only told the shell to slide it away, and the one
+   * "stop" link is inside it: a long answer went on being read with nothing on
+   * the screen to end it, through a tab change. The mic goes with it, so a
+   * closed sheet is not still listening. On the change of `open` rather than
+   * in the three handlers, so a fourth way to close cannot miss it.
+   */
+  useEffect(() => {
+    const closed = wasOpenRef.current && !open;
+    wasOpenRef.current = open;
+    // For the reply still on its way: see where `speak` is called.
+    sheetOpenRef.current = open;
+    if (!closed) return;
+    stopSpeaking();
+    stopListening();
+  }, [open, stopSpeaking, stopListening, sheetOpenRef]);
 
   useEffect(() => {
     if (open) {
@@ -1359,6 +1428,7 @@ function MobileAISheet({ tutor, open, onClose }: {
               <button onClick={stopSpeaking} className="relative tap ml-auto text-xs underline underline-offset-4" style={{ color: S.accent }}>■ {t("tutor.stopSpeaking")}</button>
             </div>
           )}
+          <TooLongNote tutor={tutor} />
           <div className="flex gap-2">
             {/* `min-w-0`, because an `<input>` is the one flex item that does not
                 shrink on its own. Its `min-width: auto` floors it at the

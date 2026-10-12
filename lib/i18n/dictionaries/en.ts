@@ -185,6 +185,9 @@ const en = {
     expand: "Expand tutor",
     failed: "Something went wrong reaching the tutor. Check your connection and ask again.",
     repliesMeter: "Tutor replies",
+    // w58 tutor-quiet-and-too-long: a question over the route's limit, said
+    // above the box that still holds it.
+    tooLong: "That question is {size} characters and the tutor reads up to {limit}. Trim it and send again.",
   },
   landing: {
     nav: {

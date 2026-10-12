@@ -120,6 +120,9 @@ const es: Dictionary = {
     expand: "Expandir el tutor",
     failed: "Algo falló al contactar con el tutor. Comprueba tu conexión y pregunta otra vez.",
     repliesMeter: "Respuestas del tutor",
+    // w58 tutor-quiet-and-too-long: a question over the route's limit, said
+    // above the box that still holds it.
+    tooLong: "Esa pregunta tiene {size} caracteres y el tutor lee hasta {limit}. Acórtala y envíala de nuevo.",
   },
   landing: {
     nav: {

@@ -124,6 +124,9 @@ const ko: Dictionary = {
     expand: "튜터 펼치기",
     failed: "튜터에 연결하는 중 문제가 발생했습니다. 연결 상태를 확인한 뒤 다시 물어보세요.",
     repliesMeter: "튜터 답변",
+    // w58 tutor-quiet-and-too-long: a question over the route's limit, said
+    // above the box that still holds it.
+    tooLong: "질문이 {size}자인데 튜터는 {limit}자까지 읽습니다. 줄여서 다시 보내세요.",
   },
   landing: {
     nav: {
