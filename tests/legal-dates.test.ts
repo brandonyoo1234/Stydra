@@ -151,7 +151,7 @@ const SEALED: readonly Sealed[] = [
     name: "/try",
     bump: row("/try"),
     stated: sitemapDate("/try"),
-    ...{ updated: "2026-10-02", sha: "0604dbacc6acc164" },
+    ...{ updated: "2026-10-12", sha: "d5d77f2977f46237" },
     words: tryWords,
   },
   {

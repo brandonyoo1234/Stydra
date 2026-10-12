@@ -83,7 +83,7 @@ export type PublicPage = {
 export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/", updated: "2026-10-04", changeFrequency: "weekly", priority: 1 },
   // The no-signup demo is the highest-intent entry point we have.
-  { path: "/try", updated: "2026-10-02", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/try", updated: "2026-10-12", changeFrequency: "weekly", priority: 0.9 },
   // The same proof without the demo's one condition — that you have notes on
   // you. Ranks for "what do the flashcards look like", which is the question
   // asked by someone deciding whether to bother.
