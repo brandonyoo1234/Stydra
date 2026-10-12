@@ -63,8 +63,13 @@ export function StartStudyingBar({ href, label, twin }: { href: string; label: s
 
   return (
     <>
+      {/* The button on the right from `md`, like the pack editor's bar
+          (components/PackEditBar.tsx): from that width the Themes pill is
+          fixed in the bottom left corner, on the row this bar rides, and it
+          covered the first 8px of the button in a 1280px window and the whole
+          of it at 768. */}
       <div ref={bar} data-stuck={look.stuck ? "" : undefined}
-        className="sticky z-20 -mx-4 sm:-mx-6 mt-12 px-4 sm:px-6 pt-3"
+        className="sticky z-20 -mx-4 sm:-mx-6 mt-12 px-4 sm:px-6 pt-3 md:text-right"
         style={{
           bottom: `${look.below}px`,
           // The tab bar pads itself for the home indicator; with nothing under

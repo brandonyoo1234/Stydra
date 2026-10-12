@@ -86,6 +86,7 @@ import { YearlyAlt } from "@/components/YearlyAlt";
 import { claimsCutCards } from "@/lib/upload-offer-truth";
 import { isStudyable } from "@/lib/review-queue";
 import { StartStudyingBar } from "@/components/StartStudyingBar";
+import { usePackReadyFocus } from "@/lib/pack-ready-focus";
 import { HOLD_ATTR, HOLD_CARD, HOLD_ROW } from "@/lib/hold-place";
 import { useHoldPlace } from "@/lib/use-hold-place";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
@@ -2547,6 +2548,12 @@ function UploadForm() {
   useHoldPlace({ showing: hasContent || streaming, streaming, saved });
   // The ready banner's own Start studying, which the bar at the foot steps aside for.
   const startStudying = useRef<HTMLAnchorElement>(null);
+  // The ready banner's heading takes the focus when the pack lands: the
+  // Generate button left with the form, so until this the focus sat on <body>
+  // from the press to the end and nothing said the pack was ready. Whether it
+  // scrolls there too is lib/pack-ready-focus.ts.
+  const packReady = Boolean(saved && packId && !streaming);
+  const readyHeading = usePackReadyFocus<HTMLHeadingElement>(packReady);
 
   /**
    * Both length rules, before the press instead of after it.
@@ -3249,6 +3256,12 @@ function UploadForm() {
         {/* ── Results (also renders live while streaming) ──────────── */}
         {(hasContent || streaming) && (
           <>
+            {/* One h1 in every state of this screen. The form's is not drawn
+                here, and the ready banner's heading is this branch's once the
+                pack is saved; until then (still arriving, or not saved) the
+                page keeps the name it opened with, for a heading list to
+                find. Not drawn: the pack's title is the big line below. */}
+            {!packReady && <h1 className="sr-only">{t("upload.heading")}</h1>}
             {/* Live streaming banner — cards appear underneath as the AI writes them */}
             {streaming && (
               <div className="mb-8 flex items-center gap-3 rounded-xl px-4 py-3.5"
@@ -3256,7 +3269,10 @@ function UploadForm() {
                 <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-t-transparent"
                   style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold" style={{ color: S.text }}>
+                  {/* `status` on the phase and not on the counts under it:
+                      said once when the run moves on to the next kind, where
+                      the counts would be read out again at every card. */}
+                  <p role="status" className="text-sm font-semibold" style={{ color: S.text }}>
                     {/* The latest kind to arrive, in the stream contract's
                         order (title, steps, cards, concepts), so the concepts
                         written after the cards are not called flashcards. */}
@@ -3285,9 +3301,14 @@ function UploadForm() {
             {saved && packId && !streaming && (
               <div className="mb-8 rounded-xl p-5"
                 style={{ background: "color-mix(in srgb, var(--primary) 14%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>
+                {/* Where the focus arrives (see `readyHeading` above), which
+                    is what `tabIndex` is for. `scroll-mt` so the scroll that
+                    brings a keyboard back to it shows the page from its top,
+                    nav included. */}
+                <h1 ref={readyHeading} tabIndex={-1}
+                  className="font-display scroll-mt-28 text-lg font-semibold" style={{ color: S.text }}>
                   {t("upload.readyTitle")}
-                </h2>
+                </h1>
                 <p className="tnum mt-1 mb-5 text-sm" style={{ color: S.prose }}>
                   <span style={{ color: S.primary }}>{t("upload.readyCards", { count: flashcards.length })}</span>
                   {" · "}
