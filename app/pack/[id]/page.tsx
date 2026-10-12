@@ -21,7 +21,8 @@ import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
 import { finishStreak, ratingRun } from "@/lib/study-fx";
 import { readFinishStreak, type FinishStreakRead } from "@/lib/finish-streak";
-import { builtCardCount, changedColumns, dropBlankAdded, EDIT_CARD_CAP, EDIT_READ_MS, markAdded, scrollForAddedCard, within } from "@/lib/pack-edit";
+import { builtCardCount, changedColumns, dropBlankAdded, EDIT_CARD_CAP, EDIT_READ_MS, isRemoved, markAdded, removeCard, removedSlots, scrollForAddedCard, within } from "@/lib/pack-edit";
+import { nextPressTaken, pressStamp } from "@/lib/next-press";
 import { Confetti } from "@/components/Confetti";
 import { finishCelebrates, NO_RUN, quietRun, runAfterPress, runEases, type PackRun } from "@/lib/study-finish";
 import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
@@ -670,7 +671,21 @@ function StudyMode({
   // and a correction is not another card known. See lib/study-finish.ts.
   const [run, setRun] = useState<PackRun>(NO_RUN);
 
+  // When the last rating was pressed, on the clock presses are timed by. The
+  // rating row and the Prev and Next row are the same strip of the screen:
+  // the moment a rating lands the next card is face down, and where Forgot was
+  // there is Prev and where Easy was there is Next. So the second tap of a
+  // double tap on Easy pressed Next and a card was never shown, and on Forgot
+  // it pressed Prev, back to the card just rated. Every click on the two rows
+  // is noted on its way down (`notePress`), a rating keeps the time of its
+  // own, and `holdSecondTap` asks lib/next-press.ts whether a click on the
+  // Prev and Next row is that second tap. The arrow keys and a swipe are not
+  // asked: nothing puts them under the finger that rated.
+  const press = useRef(pressStamp());
+  const ratedAt = useRef<number | null>(null);
+
   const handleRate = useCallback((ease: Ease) => {
+    ratedAt.current = press.current.take();
     // The first card rated is the first thing a paused summary has to say, so
     // it is where Back starts meaning Exit. Pushed here, in the click or key
     // press that rated it — Chrome's Back skips a page that pushed an entry
@@ -702,6 +717,19 @@ function StudyMode({
     setRun((r) => runAfterPress(r, { card: current, ease, secondLook: practice }));
     if (finishCelebrates({ wasOver: dealOver(deal, total), isOver: dealOver(next, total), rated: next.rated.size })) setConfetti(true);
   }, [current, total, onRate, deck.done, backGuard, deal, liveProgress]);
+
+  // The time the browser put on the click, which is when the finger came
+  // down: a main thread held up after a rating cannot make two quick taps
+  // look far apart.
+  const notePress = useCallback((e: React.MouseEvent) => {
+    press.current.note(e);
+  }, []);
+  // The Prev and Next buttons, and only the buttons: a click that comes too
+  // soon after a rating to be anything but its second tap stops here, before
+  // either button hears of it.
+  const holdSecondTap = useCallback((e: React.MouseEvent) => {
+    if (!nextPressTaken(ratedAt.current, press.current.take())) e.stopPropagation();
+  }, []);
 
   // Nothing left to rate and no second look owed, so the summary is what's on
   // screen — there is no card under it and no question the student has just
@@ -1181,6 +1209,9 @@ function StudyMode({
             </span>
             </div>
 
+            {/* `contents`: no box of its own, so both rows sit in the column
+                as they did. It is here to hear every click on them first. */}
+            <div className="contents" onClickCapture={notePress}>
             {flipped ? (
               // The numerals are the keyboard shortcut for each rating, and
               // they used to wear `opacity-50` to sit behind the word. Smaller
@@ -1214,7 +1245,7 @@ function StudyMode({
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")} <span className="key-hint text-xs" aria-hidden>3</span></button>
               </div>
             ) : (
-              <div className="flex items-center gap-6 w-full max-w-xl justify-between">
+              <div className="flex items-center gap-6 w-full max-w-xl justify-between" onClickCapture={holdSecondTap}>
                 <button onClick={goPrev} disabled={secondLook || current === 0}
                   className="relative tap btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.prev")}</button>
                 {lastRated && (
@@ -1226,6 +1257,7 @@ function StudyMode({
                   className="relative tap btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.nextArrow")}</button>
               </div>
             )}
+            </div>
 
             <p className="key-hint text-xs text-center" style={{ color: S.muted }}>
               {flipped ? t("pack.rateKeys") : t("pack.navKeys")}
@@ -1913,6 +1945,12 @@ function PackScreen({ id }: { id: string }) {
   const focusAdded = useRef(false);
   const lastQuestion = useRef<HTMLTextAreaElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  // The slots the editor does not draw: emptied before this visit to it, or
+  // by Remove during it. See `removeCardAt`.
+  const [goneSlots, setGoneSlots] = useState<number[]>([]);
+  // Remove was pressed: which Remove button, counted down the screen, takes
+  // the focus the pressed one had. Null when nothing is owed.
+  const focusRemoved = useRef<number | null>(null);
   const [duePairs, setDuePairs] = useState<{ card: Flashcard; idx: number }[]>([]);
   // The bare /share address. Every place it leaves this screen — the field,
   // the copy, the sheet — goes through `shareLinkFor`, which adds the owner's
@@ -2029,6 +2067,18 @@ function PackScreen({ id }: { id: string }) {
     });
     if (by !== 0) window.scrollBy({ top: by });
   }, [flashcards.length]);
+  // The card Remove was pressed on has left the screen and taken its button
+  // with it. The Remove of the card now in its place gets the focus, or the
+  // last one, or Add when no card is left. Without moving the page: the next
+  // card slid up to where the finger already is.
+  useEffect(() => {
+    const at = focusRemoved.current;
+    if (at === null) return;
+    focusRemoved.current = null;
+    const buttons = document.querySelectorAll<HTMLButtonElement>("[data-remove-card]");
+    const next = buttons[Math.min(at, buttons.length - 1)] ?? addButton.current;
+    next?.focus({ preventScroll: true });
+  }, [flashcards, goneSlots]);
   // Exam + study plan
   const [examDate, setExamDate] = useState<string | null>(null);
   const [settingExamHere, setSettingExamHere] = useState(false);
@@ -3002,9 +3052,31 @@ function PackScreen({ id }: { id: string }) {
       setEditOpening(false);
     }
     setBeforeEdits(shown);
+    // The slots a card was removed from before now are not drawn in the
+    // editor. Read once, here: a card emptied by typing stays on screen.
+    setGoneSlots(removedSlots(shown.flashcards));
     setConfirmCancel(false);
     setWriteError(null);
     setEditMode(true);
+  }
+
+  /**
+   * Take card `i` out of the pack.
+   *
+   * A card added in this visit to the editor is simply taken out. One that
+   * was in the pack when Edit opened is emptied where it stands and no longer
+   * drawn, here or on the pack: card_progress addresses cards by index, so
+   * every other card keeps its number and its ratings, and nothing is written
+   * to card_progress at all (`removeCard`, lib/pack-edit.ts). Cancel puts it
+   * back with everything else. Focus goes to the Remove of the card that takes
+   * its place on screen, so the keyboard is not dropped to the top of the page.
+   */
+  function removeCardAt(i: number) {
+    if (saving) return;
+    const added = beforeEdits !== null && i >= beforeEdits.flashcards.length;
+    focusRemoved.current = flashcards.filter((_, at) => at < i && !goneSlots.includes(at)).length;
+    setFlashcards(removeCard(beforeEdits?.flashcards ?? null, flashcards, i));
+    if (!added) setGoneSlots([...goneSlots, i]);
   }
 
   /**
@@ -3012,11 +3084,12 @@ function PackScreen({ id }: { id: string }) {
    *
    * At the end and nowhere else: card_progress addresses a card by its index,
    * so a card put in the middle would hand every later card the ratings of
-   * the one before it. For the same reason nothing here removes a card. An
-   * added card left empty is not saved and is not a change Cancel asks about
-   * (`dropBlankAdded`, lib/pack-edit.ts).
+   * the one before it. For the same reason a removed card leaves its slot
+   * behind (`removeCardAt`). An added card left empty is not saved and is not
+   * a change Cancel asks about (`dropBlankAdded`, lib/pack-edit.ts).
    */
   function addCard() {
+    if (saving) return;
     if (flashcards.length >= EDIT_CARD_CAP) return;
     focusAdded.current = true;
     setFlashcards([...flashcards, { question: "", answer: "" }]);
@@ -3796,7 +3869,24 @@ function PackScreen({ id }: { id: string }) {
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("pack.loadingPack")}</p>}
-        {!loading && !pack && !loadFailed && <p className="text-sm" style={{ color: S.muted }}>{t("pack.packNotFound")}</p>}
+        {/* A signed-in reader and no such pack of theirs. Most often a
+            classmate who was sent this address, read the signed-out screen,
+            made an account and came back: it used to be one grey line with
+            nothing to press. Said, with why, and two ways on. */}
+        {!loading && !pack && !loadFailed && (
+          <div className="mx-auto mt-12 max-w-md text-center" data-pack-not-found="">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-balance">{t("pack.packNotFound")}</h1>
+            <p className="mt-3 text-base" style={{ color: S.prose }}>{t("pack.notYoursBody")}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link href="/dashboard" prefetch={heldPrefetch} className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm" style={{ minHeight: 44 }}>
+                {t("pack.myPacks")}
+              </Link>
+              <Link href="/upload" className="btn-ghost inline-flex items-center justify-center px-5 py-2.5 text-sm" style={{ minHeight: 44 }}>
+                {t("pack.createNewPack")}
+              </Link>
+            </div>
+          </div>
+        )}
         {!loading && !pack && loadFailed && (
           <div className="mt-12">
             <p className="text-base" style={{ color: S.prose }}>{t("pack.loadFailed")}</p>
@@ -3834,7 +3924,7 @@ function PackScreen({ id }: { id: string }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   {editMode ? (
-                    <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("common.packTitle")}
+                    <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("common.packTitle")} readOnly={saving}
                       className="field-display w-full bg-transparent font-display text-3xl sm:text-4xl font-bold outline-none pb-1"
                       style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
                   ) : (
@@ -4502,11 +4592,11 @@ function PackScreen({ id }: { id: string }) {
                     <div key={i} className="py-4">
                       {editMode ? (
                         <div className="space-y-2">
-                          <input value={step.heading} aria-label={t("common.stepHeading")}
+                          <input value={step.heading} aria-label={t("common.stepHeading")} readOnly={saving}
                             onChange={(e) => { const u = [...studyGuide]; u[i] = { ...u[i], heading: e.target.value }; setStudyGuide(u); }}
                             className="w-full font-semibold bg-transparent outline-none pb-1"
                             style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
-                          <textarea value={step.content} aria-label={t("common.stepContent")}
+                          <textarea value={step.content} aria-label={t("common.stepContent")} readOnly={saving}
                             onChange={(e) => { const u = [...studyGuide]; u[i] = { ...u[i], content: e.target.value }; setStudyGuide(u); }}
                             className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
                             style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={3} />
@@ -4533,11 +4623,11 @@ function PackScreen({ id }: { id: string }) {
                     <div key={i} className="py-3">
                       {editMode ? (
                         <div className="space-y-2">
-                          <input value={concept.term} aria-label={t("common.conceptTerm")}
+                          <input value={concept.term} aria-label={t("common.conceptTerm")} readOnly={saving}
                             onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], term: e.target.value }; setKeyConcepts(u); }}
                             className="w-full font-semibold bg-transparent outline-none pb-1"
                             style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
-                          <textarea value={concept.definition} aria-label={t("common.conceptDefinition")}
+                          <textarea value={concept.definition} aria-label={t("common.conceptDefinition")} readOnly={saving}
                             onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], definition: e.target.value }; setKeyConcepts(u); }}
                             className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
                             style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
@@ -4599,23 +4689,41 @@ function PackScreen({ id }: { id: string }) {
                   )}
                 </div>
                 <div className="grid gap-6 sm:grid-cols-2">
-                  {flashcards.map((card, i) =>
-                    editMode ? (
+                  {/* A removed card's slot stays in the list and is not drawn
+                      (lib/pack-edit.ts). `i` is always the index in the whole
+                      list, which is the one card_progress knows the card by;
+                      `shownAs` is the number the student would count to. */}
+                  {flashcards.map((card, i) => {
+                    if (editMode ? goneSlots.includes(i) : isRemoved(card)) return null;
+                    const shownAs = flashcards.filter((other, at) => at < i && !(editMode ? goneSlots.includes(at) : isRemoved(other))).length + 1;
+                    return editMode ? (
                       <div key={i} className="panel p-4 space-y-2">
                         {/* The step and concept editors beside these got
                             names; the cards were missed. Same keys as the
-                            headings the read-only card shows. */}
-                        <textarea value={card.question} aria-label={t("pack.question")}
+                            headings the read-only card shows. Locked while
+                            Save is out: what is typed then is not in the save
+                            and was taken off the screen when it landed. */}
+                        <textarea value={card.question} aria-label={t("pack.question")} readOnly={saving}
                           ref={i === flashcards.length - 1 ? lastQuestion : undefined}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
                           placeholder={t("pack.question")}
                           className="w-full text-sm font-medium bg-transparent rounded-lg p-2 outline-none resize-none"
                           style={{ color: S.text, border: `1px solid ${S.border}` }} rows={2} />
-                        <textarea value={card.answer} aria-label={t("pack.answer")}
+                        <textarea value={card.answer} aria-label={t("pack.answer")} readOnly={saving}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], answer: e.target.value }; setFlashcards(u); }}
                           placeholder={t("pack.answer")}
                           className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
+                        {/* The card the generator got wrong, or made twice.
+                            Until this the only way to be rid of one was to
+                            blank it and leave an empty card in the pack. */}
+                        <div className="flex justify-end">
+                          <button type="button" data-remove-card="" onClick={() => removeCardAt(i)} disabled={saving}
+                            aria-label={`${t("pack.remove")} ${shownAs}`}
+                            className="btn-ghost px-4 py-2 text-xs disabled:opacity-40" style={{ minHeight: 44 }}>
+                            {t("pack.remove")}
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <FlashcardItem
@@ -4626,8 +4734,8 @@ function PackScreen({ id }: { id: string }) {
                         onRate={rateCard}
                         progress={progressForCard(cardProgress, i)}
                       />
-                    )
-                  )}
+                    );
+                  })}
                 </div>
                 {/* The fact the generator missed. Until this, an owner could
                     rewrite a card and could not add one: the only way to a
@@ -4636,8 +4744,8 @@ function PackScreen({ id }: { id: string }) {
                     Under the last card, because that is where the new one
                     goes (`addCard`). */}
                 {editMode && flashcards.length < EDIT_CARD_CAP && (
-                  <button type="button" data-add-card="" onClick={addCard} ref={addButton}
-                    className="btn-ghost mt-6 w-full px-4 py-2 text-sm" style={{ minHeight: 44 }}>
+                  <button type="button" data-add-card="" onClick={addCard} ref={addButton} disabled={saving}
+                    className="btn-ghost mt-6 w-full px-4 py-2 text-sm disabled:opacity-40" style={{ minHeight: 44 }}>
                     {t("pack.addCard")}
                   </button>
                 )}
@@ -4807,7 +4915,9 @@ function PackScreen({ id }: { id: string }) {
               </section>
             )}
 
-            {studyGuide.length === 0 && keyConcepts.length === 0 && flashcards.length === 0 && (
+            {/* Not in the editor: its "Create new pack" link stood under Add
+                a card, and a press left with the edit unsaved. */}
+            {!editMode && studyGuide.length === 0 && keyConcepts.length === 0 && flashcards.length === 0 && (
               <div className="mt-12">
                 <p className="text-base" style={{ color: S.prose }}>{t("pack.noStudyGuide")}</p>
                 <Link href="/upload" className="btn-glow px-5 py-2.5 mt-4 inline-flex text-sm">

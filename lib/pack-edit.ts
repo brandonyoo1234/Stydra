@@ -75,15 +75,17 @@ const blank = (card: { question: string; answer: string }) =>
   card.question.trim() === "" && card.answer.trim() === "";
 
 /**
- * The cards without the empty ones Add left at the end.
+ * The cards without the empty ones Add left behind.
  *
  * "Add a card" appends an empty card to type into. One that was added and
  * never typed in is not a card: it must not be saved, and it must not make
- * Cancel ask whether to throw the student's changes away. Only cards past
- * `before.length` are ever dropped, and only from the end. A card that was in
- * the pack when Edit opened stays where it is whatever it holds, because
- * card_progress addresses cards by index; and an added card with one side
- * typed is kept, since that side is work.
+ * Cancel ask whether to throw the student's changes away. Every such card is
+ * dropped, wherever it stands among the added ones: Add pressed twice and the
+ * second card typed in used to save the first, empty, for good, because only
+ * the end of the list was looked at. Only cards past `before.length` are ever
+ * dropped. A card that was in the pack when Edit opened stays where it is
+ * whatever it holds, because card_progress addresses cards by index; and an
+ * added card with one side typed is kept, since that side is work.
  *
  * `before` is null only when the editor was never opened through Edit, and
  * then nothing is known to have been added.
@@ -93,9 +95,58 @@ export function dropBlankAdded<Card extends { question: string; answer: string }
   after: Card[],
 ): Card[] {
   if (!before) return after;
-  let end = after.length;
-  while (end > before.length && blank(after[end - 1])) end--;
-  return end === after.length ? after : after.slice(0, end);
+  const kept = after.filter((card, i) => i < before.length || !blank(card));
+  return kept.length === after.length ? after : kept;
+}
+
+/**
+ * Whether a slot holds a card that was removed: nothing on either side.
+ *
+ * A removed card is not cut out of the list. card_progress addresses a card
+ * by its index, so cutting card 3 out of 12 would hand cards 4 to 12 the
+ * ratings of the card before each. Its slot is emptied instead and stays
+ * where it is. Nothing deals an empty slot (`isStudyable`,
+ * lib/review-queue.ts: review, due, weak spots, the quiz and the tutor's card
+ * context all pass over it) and the pack page does not draw it.
+ */
+export function isRemoved(card: { question: string; answer: string }): boolean {
+  return blank(card);
+}
+
+/**
+ * The cards with card `i` removed.
+ *
+ * A card added since Edit opened (`i >= before.length`) has no ratings and no
+ * row anywhere, so it is taken out and the added cards after it close up. A
+ * card that was in the pack when Edit opened becomes an empty slot at the same
+ * index, and every other card keeps its place: see `isRemoved`. Slots at the
+ * end are emptied like any other and never cut off, because the next card
+ * added would land on that index and inherit the removed card's ratings.
+ *
+ * `before` null is an editor never opened through Edit: every card is taken
+ * to have been there. An index outside the list changes nothing.
+ */
+export function removeCard<Card extends { question: string; answer: string }>(
+  before: readonly Card[] | null,
+  cards: Card[],
+  i: number,
+): Card[] {
+  if (!Number.isInteger(i) || i < 0 || i >= cards.length) return cards;
+  if (before && i >= before.length) return cards.filter((_, at) => at !== i);
+  return cards.map((card, at) => (at === i ? { ...card, question: "", answer: "" } : card));
+}
+
+/**
+ * The slots the editor does not draw: the ones already empty when it opened.
+ *
+ * Not "every empty slot": a student who selects a card's question and answer
+ * and deletes them is still typing in that card, and it must not leave the
+ * screen under the cursor. Remove adds its own slot to this list.
+ */
+export function removedSlots(cards: readonly { question: string; answer: string }[]): number[] {
+  const out: number[] = [];
+  cards.forEach((card, i) => { if (blank(card)) out.push(i); });
+  return out;
 }
 
 /** The air kept between the added card and the edges it must clear. */

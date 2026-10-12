@@ -11,8 +11,9 @@
  * What is held here:
  *
  *  - "Add a card" is in the editor, under the last card, and appends. Nothing
- *    in the editor inserts, removes or reorders: card_progress addresses a card
- *    by its index, so only the end is a safe place for a new one.
+ *    in the editor inserts, cuts out or reorders: card_progress addresses a
+ *    card by its index, so only the end is a safe place for a new one. (Remove
+ *    empties a slot where it stands; tests/pack-remove-card.test.ts.)
  *  - An added card nobody typed in is not saved, and is not a change: Save
  *    sends nothing for it and Cancel does not ask (`dropBlankAdded`). A card
  *    that was in the pack when Edit opened is never dropped, whatever it holds.
@@ -55,16 +56,17 @@ function body(name: string): string {
   return PAGE.slice(open, blockEnd(PAGE, open));
 }
 
-test("an added card left empty is dropped from the end, and only from the end", () => {
+test("an added card left empty is dropped, wherever it stands among the added ones", () => {
   const before = deck();
   assert.deepEqual(dropBlankAdded(before, [...deck(), EMPTY()]), deck());
   assert.deepEqual(dropBlankAdded(before, [...deck(), EMPTY(), EMPTY(), EMPTY()]), deck());
   // Spaces and a newline are what a thumb leaves behind, not a card.
   assert.deepEqual(dropBlankAdded(before, [...deck(), card("  ", "\n")]), deck());
-  // Typed in the second added card and not the first: the first keeps its
-  // place, because the second was saved at the index after it.
+  // Typed in the second added card and not the first: the first is not a card
+  // and is not saved. Neither has a card_progress row yet, so the second can
+  // take the index the first would have had.
   const gap = [...deck(), EMPTY(), card("Q5", "A5"), EMPTY()];
-  assert.deepEqual(dropBlankAdded(before, gap), gap.slice(0, 5));
+  assert.deepEqual(dropBlankAdded(before, gap), [...deck(), card("Q5", "A5")]);
 });
 
 test("an added card with either side typed is work, and is kept as typed", () => {

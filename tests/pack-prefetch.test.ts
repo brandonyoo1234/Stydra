@@ -318,8 +318,10 @@ test("the pack header's My packs waits for the pack's reads, the way the tabs do
   // Held, not switched off: `prefetch={false}` for good would leave the way
   // back to a student's packs cold.
   const mine = links(PAGE).filter((l) => /\bhref="\/dashboard"/.test(l));
-  assert.equal(mine.length, 1, `a new link to /dashboard is one to decide about:\n${mine.join("\n")}`);
-  assert.match(mine[0], /\bprefetch=\{heldPrefetch\}/, mine[0]);
+  // Two: the header's, and the way on from "Pack not found." (w55), which is
+  // drawn by the same reads ending and waits for the same release.
+  assert.equal(mine.length, 2, `a new link to /dashboard is one to decide about:\n${mine.join("\n")}`);
+  for (const link of mine) assert.match(link, /\bprefetch=\{heldPrefetch\}/, link);
   assert.match(PAGE, /const heldPrefetch = useNavPrefetch\(usePathname\(\)\);/);
 });
 
