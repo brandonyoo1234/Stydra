@@ -17,6 +17,7 @@ import { loadFailure, loadFailureView, routeJoinFailure } from "@/lib/invite-joi
 import { type Standing } from "@/lib/invite-standing";
 import { packName } from "@/lib/pack-name";
 import { Icon } from "@/components/Icon";
+import { ModelProse } from "@/components/ModelProse";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { useSingleFlight } from "@/lib/single-flight";
 import { addressCarriesSignIn, authHint, readerBeforeAsking, subscribeAuthHint } from "@/lib/auth-hint";
@@ -579,9 +580,19 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                   // are a fixed slice that arrives once and never reorders, so
                   // the index is the identity. Nothing here is editable and
                   // nothing is removed from the middle.
+                  //
+                  // Both faces go through ModelProse, as they do on the shared
+                  // pack and on the pack itself. These three cards are the only
+                  // thing on the page that is not our own claim, and on a maths
+                  // or chemistry pack they read "$\frac{a}{b}$" and
+                  // "**Define** `x`" right above the button. ModelProse draws
+                  // spans, so it is valid inside these paragraphs; a field of
+                  // several lines is a block per line under the label.
+                  // `wrap-anywhere` because a formula or an address has no
+                  // space to break at and the panel is 256 px on a small phone.
                   <div key={index} className="py-3">
-                    <p className="text-sm font-medium" style={{ color: S.text }}>{card.question}</p>
-                    <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.prose }}>
+                    <p className="text-sm font-medium wrap-anywhere" style={{ color: S.text }}><ModelProse text={card.question} /></p>
+                    <p className="mt-1.5 text-sm leading-relaxed wrap-anywhere" style={{ color: S.prose }}>
                       {/* Labelled, because a question and an answer set in the
                           same block are two sentences until something says
                           which is which — and on a pack in a language the
@@ -590,7 +601,7 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                           is not the study screen, and a card the reader has to
                           work for is not evidence. */}
                       <span className="label mr-2" {...fpText("pack.answer")}>{t("pack.answer")}</span>
-                      {card.answer}
+                      <ModelProse text={card.answer} />
                     </p>
                   </div>
                 ))}
