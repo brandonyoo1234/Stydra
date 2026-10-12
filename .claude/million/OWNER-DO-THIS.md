@@ -485,12 +485,24 @@ without guessing at it, which is not something I have been able to do before.
 
 The Anthropic balance ran out and nobody can say whether a student, a script or
 our own laptop experiments emptied it. If it was an account, it empties the next
-top-up too. So look before you pay. From the project folder:
+top-up too. So look before you pay.
+
+The command needs the Supabase service key, and this laptop does not have it:
+`.env.local` holds the address and the publishable key only. Keep it that way,
+because every agent that works in this folder reads that file. Copy the key from
+Supabase, Project Settings, API keys, `service_role`, and hand it to one
+terminal window. From the project folder:
 
 ```
+read -s SUPABASE_SERVICE_ROLE_KEY
+export SUPABASE_SERVICE_ROLE_KEY
 npm run ai-spend
 npm run ai-spend -- --days 7
 ```
+
+After the first line, paste the key and press Enter; nothing shows as you paste.
+It is in no file and not in the shell's history, and it is gone when you close
+the window. Run without it and the command prints these same steps and stops.
 
 It only reads. It prints calls and estimated dollars by day and by route, the
 ten accounts that cost the most (user ids, never emails), and any day whose paid

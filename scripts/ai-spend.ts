@@ -15,7 +15,11 @@
  * one.
  *
  * `.env.local` on the owner's machine points at production, so this is the
- * owner's command. It needs the same two Supabase settings the app does.
+ * owner's command. It needs the two Supabase settings the server has, and the
+ * laptop holds only one of them: `.env.local` has the address and not the
+ * service key, on purpose, because every agent that works in this folder reads
+ * that file. So the key is handed to the one run from the shell, and a run
+ * without it says exactly that. See NO_CREDENTIALS.
  */
 import { existsSync } from "node:fs";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -38,6 +42,36 @@ export function daysFrom(argv: readonly string[]): number {
   }
   return days;
 }
+
+/**
+ * What a run without its credentials prints, after `adminClient` has named the
+ * missing variable on the line above.
+ *
+ * The first version said "run this from the project folder, beside .env.local"
+ * to an owner who was already there: the file on this machine has never held
+ * the service key. So this says where the key is, how to hand it over without
+ * it landing in a file or in the shell's history, and that the SQL in
+ * OWNER-DO-THIS needs no key at all. `process.loadEnvFile` leaves a variable
+ * that is already set alone, so the shell's value is the one used.
+ */
+export const NO_CREDENTIALS = [
+  "This command needs two settings, and the line above names the one that is missing.",
+  "",
+  "SUPABASE_SERVICE_ROLE_KEY is not in .env.local, and should stay out of it. Copy it from",
+  "Supabase > Project Settings > API keys > service_role, then hand it to this terminal only:",
+  "",
+  "  read -s SUPABASE_SERVICE_ROLE_KEY   (paste, press Enter; nothing is shown)",
+  "  export SUPABASE_SERVICE_ROLE_KEY",
+  "  npm run ai-spend",
+  "",
+  "Close the terminal window afterwards and the key is gone with it.",
+  "",
+  "NEXT_PUBLIC_SUPABASE_URL is read from .env.local, so if that is the one missing,",
+  "run this from the project folder.",
+  "",
+  "Or skip the key: the SQL in .claude/million/OWNER-DO-THIS.md section 9b answers the",
+  "same question in the Supabase SQL editor, without the prices.",
+].join("\n");
 
 export type Ledger = { rows: UsageRow[]; anonRows: AnonRow[]; complete: boolean };
 
@@ -85,9 +119,7 @@ async function main(): Promise<void> {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
   const db = adminClient("ai-spend");
-  if (!db) {
-    throw new Error("No Supabase service credentials. Run this from the project folder, beside .env.local.");
-  }
+  if (!db) throw new Error(NO_CREDENTIALS);
 
   const now = new Date();
   const ledger = await readLedger(db, new Date(now.getTime() - days * DAY_MS).toISOString());

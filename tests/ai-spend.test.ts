@@ -14,6 +14,12 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -29,7 +35,7 @@ import {
 } from "../lib/ai-spend";
 import { LIMITS, voidRoute, type RouteName } from "../lib/rate-limit";
 import { PAGE_SIZE } from "../lib/paged";
-import { DEFAULT_DAYS, daysFrom, readLedger } from "../scripts/ai-spend";
+import { DEFAULT_DAYS, NO_CREDENTIALS, daysFrom, readLedger } from "../scripts/ai-spend";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -375,12 +381,104 @@ test("neither file can write to the database, and nothing prints a setting", () 
   assert.ok(!/email/i.test(script) && !/email/i.test(lib.replace(/no email/g, "")), "no email is read or printed");
 });
 
+/**
+ * The command itself, in a folder of its own, with exactly the environment
+ * given: nothing of this machine's or the suite's leaks in but PATH and HOME
+ * (and the NODE_ENV the types insist on).
+ * `dotEnv` is the `.env.local` it finds beside it, as the owner's run does.
+ */
+function runCommand(dotEnv: string, env: Record<string, string>) {
+  const root = join(import.meta.dirname, "..");
+  const cwd = mkdtempSync(join(tmpdir(), "ai-spend-"));
+  writeFileSync(join(cwd, ".env.local"), dotEnv);
+  return new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
+    execFile(
+      join(root, "node_modules/.bin/tsx"),
+      // tsx looks for the `@/` paths from the folder it is run in.
+      ["--tsconfig", join(root, "tsconfig.json"), join(root, "scripts/ai-spend.ts")],
+      { cwd, env: { NODE_ENV: "test", PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...env }, timeout: 60_000 },
+      (err, stdout, stderr) => {
+        rmSync(cwd, { recursive: true, force: true });
+        done({ code: err ? (typeof err.code === "number" ? err.code : -1) : 0, stdout, stderr });
+      },
+    );
+  });
+}
+
+test("on the owner's laptop, where .env.local has no service key, the command says how to hand it one", async () => {
+  // The owner's file as it is: an address and no service key. The address is
+  // one nothing listens on, and the run must not get as far as using it.
+  const run = await runCommand("NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9\n", {});
+  assert.equal(run.code, 1);
+  assert.equal(run.stdout, "", "no report is printed without the ledger");
+  assert.match(run.stderr, /\[ai-spend\] no service credentials: SUPABASE_SERVICE_ROLE_KEY is not set/);
+  assert.ok(run.stderr.includes(NO_CREDENTIALS), "the remedy is what the run prints");
+
+  // The remedy: which variable, where it is, how to pass it for this run, that
+  // it stays out of the file, and the way round that needs no key.
+  assert.match(NO_CREDENTIALS, /SUPABASE_SERVICE_ROLE_KEY is not in \.env\.local, and should stay out of it/);
+  assert.match(NO_CREDENTIALS, /Project Settings > API keys > service_role/);
+  assert.match(
+    NO_CREDENTIALS,
+    /read -s SUPABASE_SERVICE_ROLE_KEY[^\n]*\n\s*export SUPABASE_SERVICE_ROLE_KEY\n\s*npm run ai-spend/,
+  );
+  assert.match(NO_CREDENTIALS, /OWNER-DO-THIS\.md section 9b[\s\S]*SQL editor/);
+  // It is sent to the project folder only for the setting that lives there.
+  assert.match(NO_CREDENTIALS, /NEXT_PUBLIC_SUPABASE_URL is read from \.env\.local[\s\S]*project folder/);
+  assert.ok(!/No Supabase service credentials\. Run this from the project folder/.test(run.stderr));
+  // And it is advice, not a setting: no value of anything.
+  assert.ok(!run.stderr.includes("127.0.0.1"), "the address is not printed");
+});
+
+test("a key handed over from the shell is the one used, over whatever .env.local holds", async () => {
+  // A stand-in for the database: every read answers no rows, and keeps what it
+  // was asked and with which key.
+  const seen: { method: string; path: string; key: string }[] = [];
+  const server = createServer((req, res) => {
+    seen.push({
+      method: req.method ?? "",
+      path: (req.url ?? "").split("?")[0],
+      key: String(req.headers.apikey ?? ""),
+    });
+    res.writeHead(200, { "content-type": "application/json" }).end("[]");
+  });
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  try {
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const run = await runCommand(
+      `NEXT_PUBLIC_SUPABASE_URL=${url}\nSUPABASE_SERVICE_ROLE_KEY=stale-key-in-the-file\n`,
+      { SUPABASE_SERVICE_ROLE_KEY: "key-from-the-shell" },
+    );
+    assert.equal(run.code, 0, run.stderr);
+    assert.ok(run.stdout.length > 0, "the report is printed");
+    assert.ok(!run.stderr.includes(NO_CREDENTIALS));
+    assert.deepEqual([...new Set(seen.map((r) => r.path))].sort(), [
+      "/rest/v1/anon_try_usage",
+      "/rest/v1/api_usage",
+    ]);
+    assert.ok(seen.every((r) => r.method === "GET"), "it only reads");
+    assert.ok(seen.every((r) => r.key === "key-from-the-shell"), "the shell's key wins");
+    assert.ok(!(run.stdout + run.stderr).includes("key-from-the-shell"), "and is never printed");
+  } finally {
+    await new Promise((closed) => server.close(closed));
+  }
+});
+
 test("the command is in package.json and the owner's page says how to run it", () => {
   const pkg = JSON.parse(src("package.json")) as { scripts: Record<string, string> };
   assert.equal(pkg.scripts["ai-spend"], "tsx scripts/ai-spend.ts");
 
   const owner = src(".claude/million/OWNER-DO-THIS.md");
   assert.ok(owner.includes("npm run ai-spend"));
+  // This laptop has no service key, so the page has to say where one comes
+  // from and how to pass it, before the command it is needed by.
+  const section = owner.slice(owner.indexOf("## 9b."), owner.indexOf("## 10."));
+  assert.match(section, /Project Settings, API keys, `service_role`/);
+  assert.match(
+    section,
+    /read -s SUPABASE_SERVICE_ROLE_KEY\nexport SUPABASE_SERVICE_ROLE_KEY\nnpm run ai-spend\n/,
+  );
+  assert.match(section, /`\.env\.local` holds the address and the publishable key only\. Keep it that way/);
   assert.match(owner, /select date_trunc\('day', ?created_at\)[^;]*from api_usage[^;]*interval '30 days'[^;]*;/);
   for (const step of [/auto-reload/i, /low[- ]balance/i, /workspace/i, /spend limit/i, /Confirm email/i,
     /anonymous sign-ins/i, /rate limit/i, /CAPTCHA/i]) {
