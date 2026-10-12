@@ -601,6 +601,9 @@ export default function ReviewPage() {
           warnings={warnings}
           examDates={examDates}
           onRated={onRated}
+          // A quiz, and the weak spots after a Forgot, beside the way out on
+          // the finish: what the caught-up screen above already offers.
+          nextSteps
         />
       </main>
     </div>

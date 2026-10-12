@@ -31,6 +31,7 @@ import { useI18n } from "@/app/language-provider";
 import { reviewDayLabel } from "@/lib/next-review";
 import { finishNextReview, offersCalendar, waitingOnPause, type ScheduledElsewhere } from "@/lib/finish-next-review";
 import { isStreakMilestone } from "@/lib/finish-milestone";
+import { exitTo, leftOnForgot, quizPackFor } from "@/lib/review-next-steps";
 import { proseLinesOf } from "@/lib/model-prose";
 import { localDateKey } from "@/lib/dates";
 import { isShortcutBlocked, pressesAButton, ratingKey } from "@/lib/keyboard";
@@ -115,6 +116,7 @@ export function ReviewSession({
   warnings,
   examDates,
   onRated,
+  nextSteps = false,
 }: {
   userId: string | null;
   cards: SessionCard[];
@@ -219,9 +221,29 @@ export function ReviewSession({
    * as it always did. See lib/finish-next-review.ts.
    */
   scheduledElsewhere?: readonly ScheduledElsewhere[];
+  /**
+   * Offer a quiz, and the weak spots after a Forgot, beside "Back to
+   * dashboard" on the finish.
+   *
+   * The daily review ended on one button, the door, at the moment a student
+   * is most willing to do three more minutes; the caught-up screen of the
+   * same route already offered both. Only /review passes it. /weak-spots
+   * renders this component too and passes nothing: it is the weak spots, and
+   * its cards are not one pack's day. See lib/review-next-steps.ts.
+   */
+  nextSteps?: boolean;
 }) {
   const { t, locale } = useI18n();
   const [session, setSession] = useState(START);
+  /**
+   * Queue positions answered with anything but Forgot on their second look.
+   *
+   * The session keeps which cards were Forgot on the first pass (`again`) and
+   * does not read a second look's rating at all, which is right for the
+   * schedule and the tally. This is the one thing that does read it: whether
+   * a card was left on Forgot, for the finish's "Weak spots" (`leftOnForgot`).
+   */
+  const [rescued, setRescued] = useState<readonly number[]>([]);
   const [confetti, setConfetti] = useState(false);
   /**
    * The days this session actually put on the calendar.
@@ -344,6 +366,27 @@ export function ReviewSession({
     },
     [leaving, flushOutbox],
   );
+  /**
+   * `leave`, for a link that goes somewhere other than the dashboard.
+   *
+   * The finish's next steps wait on the same writes for the same reason, and
+   * `leave` ends its wait in the dashboard by name: borrowed as it stands, a
+   * tap on "Take a quiz" with the last rating still in flight would open the
+   * dashboard. This one goes to the address of the link that was pressed.
+   */
+  const onward = useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      const href = e.currentTarget.getAttribute("href");
+      if (!href) return;
+      const by = leaveBy(window.history.state);
+      trackSave(saves.current, flushOutbox());
+      const go = exitTo(href, by, window.location);
+      const exit = holdExit(e, saves.current, { leaving, go });
+      if (exit === "waiting") setLeaving(true);
+      else if (exit === "through" && by === "replace" && followsInTab(e)) { e.preventDefault(); go(); }
+    },
+    [leaving, flushOutbox],
+  );
 
   /**
    * A summary on the way out, before the last card.
@@ -461,7 +504,9 @@ export function ReviewSession({
       // rung, and writing its ease would turn the Forgot into a Got it — which
       // takes the card out of the mistake journal (`.eq("ease", "hard")`)
       // seconds after the miss that put it there. So no write, no `landed`
-      // row, nothing added to today's count.
+      // row, nothing added to today's count. Remembered here and nowhere
+      // else, for the finish (`rescued`).
+      if (secondLook && ease !== "hard") setRescued((seen) => [...seen, current]);
       if (secondLook) return;
 
       // Everything from here is persistence, and the dev-only `?mock` preview
@@ -800,6 +845,13 @@ export function ReviewSession({
   // said for a day that was not recorded or a streak that was not read.
   const milestoneDay = dayKnown && streakDays !== null && isStreakMilestone(streakDays) ? streakDays : null;
 
+  // The finish's next steps, on a session that ran to its end and only where
+  // the page asked for them (`nextSteps`). Not on a pause, whose panel is the
+  // same one: `ended` is the session's own end.
+  const stepsOffered = nextSteps && ended;
+  const quizPack = stepsOffered ? quizPackFor(cards, examDates, localDateKey()) : null;
+  const weakSpots = stepsOffered && leftOnForgot(session.again, rescued);
+
   if (finished) {
     return (
       <>
@@ -996,11 +1048,33 @@ export function ReviewSession({
               {t("pwa.getTheApp")} — {t("pwa.iosHint")}
             </p>
           )}
-          {/* Waits for the ratings still in flight before it goes — see
-              `leave`. A plain link otherwise, so a new tab still works. */}
-          <a href="/dashboard" onClick={leave} aria-busy={leaving || undefined} className="btn-glow mt-7 inline-flex items-center justify-center px-5 py-2.5 text-sm">
-            {t("review.backToDashboardArrow")}
-          </a>
+          {/* The ways on. A row that wraps: three buttons do not fit one line
+              of a 320 px screen in any language, and a centred wrap keeps
+              "Back to dashboard" where it stood when it is the only one. */}
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            {/* Two more things to do today, on the daily review's own finish
+                and never on a pause: there the cards still waiting are the
+                next thing, and Keep studying is the button for them. Plain
+                links, so a new tab still works, that wait for the ratings in
+                flight as the dashboard link does (`onward`). */}
+            {quizPack !== null && (
+              <a href={`/quiz/${quizPack}`} onClick={onward} aria-busy={leaving || undefined} data-next-step="quiz"
+                className="btn-ghost inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
+                {t("review.emptyQuiz")}
+              </a>
+            )}
+            {weakSpots && (
+              <a href="/weak-spots" onClick={onward} aria-busy={leaving || undefined} data-next-step="weak-spots"
+                className="btn-ghost inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
+                {t("review.emptyWeakSpots")}
+              </a>
+            )}
+            {/* Waits for the ratings still in flight before it goes — see
+                `leave`. A plain link otherwise, so a new tab still works. */}
+            <a href="/dashboard" onClick={leave} aria-busy={leaving || undefined} className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
+              {t("review.backToDashboardArrow")}
+            </a>
+          </div>
         </div>
       </>
     );
