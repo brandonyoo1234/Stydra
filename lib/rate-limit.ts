@@ -35,7 +35,15 @@ import {
 } from "@/lib/plan";
 import { countThisMonth, monthStartIso, neverGenerated } from "@/lib/usage-month";
 import { countedRows, unreadableCount, type ReadFailure } from "@/lib/supabase-errors";
-import { aiPaused, aiPausedResponse, dayBudgetRefusal, overDayBudget, spendsOnAi } from "@/lib/ai-budget";
+import {
+  aiPaused,
+  aiPausedResponse,
+  dayBudgetRefusal,
+  noteDayBudget,
+  overDayBudget,
+  spendsOnAi,
+  type DayRows,
+} from "@/lib/ai-budget";
 
 export type RouteName =
   | "generate"
@@ -616,30 +624,95 @@ async function recheckQuota(
   return used > held.quota ? held.refuse() : null;
 }
 
+/** The most rows one request for the day's usage asks for, and how many requests it makes. */
+const DAY_PAGE_ROWS = 1000;
+const DAY_PAGES = 5;
+
 /**
- * Rows on `routes` since `since`, across every account — the one count in this
- * file that is not the caller's own, so it is read with the service role (RLS
- * shows a caller only their rows). What it is for is lib/ai-budget.ts; it lives
- * here because this file is where `api_usage` is queried.
- *
- * Null for anything that is not a number, and never a throw: the caller reads
- * null as "couldn't tell" and lets the request through.
+ * The accounts on a paid plan, for leaving their rows out of the free plan's
+ * day. An empty set when that could not be read, which counts everybody, as
+ * the budget did before it knew the difference: the paying caller still
+ * passes (`overBudgetRefusal`), the day just fills sooner.
  */
-async function rowsToday(routes: string[], since: string): Promise<number | null> {
-  const admin = adminClient("ai-day-budget");
-  if (!admin) return null;
-  const { count, error } = await admin
-    .from("api_usage")
-    .select("id", { count: "exact", head: true })
-    .in("route", routes)
-    .gte("created_at", since);
-  if (error || !countedRows(count)) {
-    console.error(
-      `[rate-limit] couldn't count the day's usage: ${(error ?? unreadableCount("api_usage", count)).message}`,
-    );
+async function paidAccounts(admin: SupabaseClient): Promise<Set<string>> {
+  const paid = new Set<string>();
+  try {
+    const { data, error } = await admin.from("profiles").select("user_id,plan").neq("plan", "free");
+    if (error || !Array.isArray(data)) {
+      noteDayBudget("paid", `couldn't read the paying accounts: ${error?.message ?? "no rows came back"}`);
+      return paid;
+    }
+    for (const row of data) {
+      if (typeof row.user_id === "string" && planRank(row.plan) > planRank("free")) paid.add(row.user_id);
+    }
+  } catch (error) {
+    noteDayBudget("paid", `reading the paying accounts threw: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return paid;
+}
+
+/**
+ * Today's model rows by account and route, paying accounts left out: the one
+ * read in this file that is not the caller's own, so it is made with the
+ * service role (RLS shows a caller only their rows). What it is for is
+ * lib/ai-budget.ts; it lives here because this file is where `api_usage` is
+ * queried.
+ *
+ * Rows, not a count, since w57: a count cannot say whose the rows are, and the
+ * budget needs that twice, to leave a subscriber's packs out and to keep one
+ * account from being the whole day. Read a page at a time and at most
+ * `DAY_PAGES` of them; a day with more rows than that is estimated from the
+ * ones read, and so is one whose later page failed.
+ *
+ * Null when nothing could be read, and never a throw: the caller reads null
+ * as "couldn't tell" and lets the request through.
+ */
+async function rowsToday(since: string): Promise<DayRows | null> {
+  // Asked here and not left to `adminClient`, which says so on every call: a
+  // deployment without the key would write that line every 30 seconds for as
+  // long as nobody read it. This one is throttled and carries the alert's tag.
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    noteDayBudget("unread", "SUPABASE_SERVICE_ROLE_KEY or NEXT_PUBLIC_SUPABASE_URL is not set");
     return null;
   }
-  return count;
+  const admin = adminClient("ai-day-budget");
+  if (!admin) return null;
+
+  const routes = (Object.keys(LIMITS) as RouteName[]).filter(spendsOnAi).flatMap(spendRoutes);
+  const paying = paidAccounts(admin);
+  const tally = new Map<string, Map<RouteName, number>>();
+
+  for (let page = 0; page < DAY_PAGES; page++) {
+    const { data, error } = await admin
+      .from("api_usage")
+      .select("route,user_id")
+      .in("route", routes)
+      .gte("created_at", since)
+      .order("created_at")
+      .range(page * DAY_PAGE_ROWS, (page + 1) * DAY_PAGE_ROWS - 1);
+    if (error || !Array.isArray(data)) {
+      if (page > 0) break;
+      noteDayBudget("unread", `couldn't count the day's usage: ${error?.message ?? "no rows came back"}`);
+      return null;
+    }
+    for (const row of data) {
+      if (typeof row.route !== "string" || typeof row.user_id !== "string") continue;
+      const route = (row.route.endsWith(VOID_SUFFIX) ? row.route.slice(0, -VOID_SUFFIX.length) : row.route) as RouteName;
+      if (!LIMITS[route]) continue;
+      const mine = tally.get(row.user_id) ?? new Map<RouteName, number>();
+      mine.set(route, (mine.get(route) ?? 0) + 1);
+      tally.set(row.user_id, mine);
+    }
+    if (data.length < DAY_PAGE_ROWS) break;
+  }
+
+  const paid = await paying;
+  const rows: DayRows = [];
+  for (const [userId, mine] of tally) {
+    if (paid.has(userId)) continue;
+    for (const [route, n] of mine) rows.push({ userId, route, n });
+  }
+  return rows;
 }
 
 /**

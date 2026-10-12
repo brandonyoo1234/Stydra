@@ -144,17 +144,22 @@ test("the scan sees every count of the usage table, and no write", () => {
   // It is also what makes the index below the right shape rather than a guess.
   //
   // One read is across every account on purpose, and it is not anybody's
-  // allowance: the day's row count that lib/ai-budget.ts prices (w56). It is
-  // read with the service role, remembered for 30 seconds, given 1.5 s and then
+  // allowance: the day's rows that lib/ai-budget.ts prices (w56). It is read
+  // with the service role, remembered for 30 seconds, given 1.5 s and then
   // gone without, and the only people it can refuse are on the free plan on a
   // day the whole product has overspent. The index below does not lead with a
   // column it filters on, which is why it carries that deadline. A list of one,
   // like the all-time read further down: a second wide count has to argue for
   // itself here.
+  //
+  // Since w57 it reads the rows (route and account) a page at a time rather
+  // than counting them, so it can leave paying accounts out and hold any one
+  // account to a share. The pages are in `created_at` order, which is the
+  // second mention of that column and still no column the index lacks.
   const wide = found.filter((r) => !r.equals.includes("user_id"));
   assert.deepEqual(
     wide.map((r) => [r.file, r.equals, r.scans]),
-    [["lib/rate-limit.ts", ["route"], ["created_at"]]],
+    [["lib/rate-limit.ts", ["route"], ["created_at", "created_at"]]],
     "the counts that name no account are not exactly the day budget's one",
   );
   for (const r of found.filter((r) => !wide.includes(r))) {
