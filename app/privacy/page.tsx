@@ -6,6 +6,7 @@ import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/support";
 import { PrivacyChoices } from "@/components/PrivacyChoices";
 import { S } from "@/lib/theme-tokens";
 import { shareMeta } from "@/lib/public-pages";
+import { PRIVACY_UPDATED, longDate } from "@/lib/legal-dates";
 
 export const metadata = {
   // Bare title: the root layout appends " · Stydra" via its title template.
@@ -275,7 +276,7 @@ export default function PrivacyPage() {
 const PRIVACY_HTML_HEAD = `
 <div data-custom-class="body">
 <div><strong><span style="font-size: 26px;"><span data-custom-class="title"><h1>Privacy Policy</h1></span></span></strong></div>
-<div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated August 25, 2026</span></span></strong></span></div>
+<div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated ${longDate(PRIVACY_UPDATED)}</span></span></strong></span></div>
 <div style="line-height: 1.5;"><span data-custom-class="body_text">This Privacy Notice for Stydra (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;), describes how and why we might access, collect, store, use, and/or share (&ldquo;process&rdquo;) your personal information when you use our services (&ldquo;Services&rdquo;), including when you:</span></div>
 <ul>
 <li data-custom-class="body_text">Visit our website at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz">https://stydra.xyz<span class="sr-only"> (opens in a new tab)</span></a> or any website of ours that links to this Privacy Notice</li>

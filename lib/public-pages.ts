@@ -27,10 +27,20 @@
  * changes: a crawler that comes back for a restyled paragraph got nothing, and
  * doing that eight times a week is how the value stopped being believed in the
  * first place.
+ *
+ * "Hand-set" went stale the other way: /terms said July while its prices, its
+ * fair-use clause and its yearly plan were written in September and October,
+ * because those words live in lib/plan.ts and nobody opens this file to change
+ * a price. So the two legal documents take their date from lib/legal-dates.ts,
+ * which is also what each page prints as "Last updated", and
+ * tests/legal-dates.test.ts keeps a fingerprint of the words beside the date
+ * for those two rows and for /try, /free-flashcard-maker and /pdf-to-flashcards
+ * — it fails when the words move and the date does not.
  */
 
 import { LOCALES, bcp47, localeHomePath, type Locale } from "./i18n/config";
 import { LIBRARY_LISTED, LIBRARY_PATH } from "./public-library";
+import { PRIVACY_UPDATED, TERMS_UPDATED } from "./legal-dates";
 
 /**
  * Where this app lives, written down once.
@@ -73,19 +83,19 @@ export type PublicPage = {
 export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/", updated: "2026-10-04", changeFrequency: "weekly", priority: 1 },
   // The no-signup demo is the highest-intent entry point we have.
-  { path: "/try", updated: "2026-08-25", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/try", updated: "2026-10-02", changeFrequency: "weekly", priority: 0.9 },
   // The same proof without the demo's one condition — that you have notes on
   // you. Ranks for "what do the flashcards look like", which is the question
   // asked by someone deciding whether to bother.
   { path: "/example", updated: "2026-09-18", changeFrequency: "monthly", priority: 0.85 },
   // Non-branded search intent — someone with this problem who has never heard
   // of Stydra. See components/UseCasePage.tsx.
-  { path: "/free-flashcard-maker", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
-  { path: "/pdf-to-flashcards", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/free-flashcard-maker", updated: "2026-09-23", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/pdf-to-flashcards", updated: "2026-09-23", changeFrequency: "monthly", priority: 0.8 },
   { path: "/youtube-to-notes", updated: "2026-09-24", changeFrequency: "monthly", priority: 0.8 },
   { path: "/powerpoint-to-flashcards", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.8 },
   { path: "/handwritten-notes-to-flashcards", updated: "2026-09-24", changeFrequency: "monthly", priority: 0.8 },
-  { path: "/vs/turbolearn", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/vs/turbolearn", updated: "2026-10-12", changeFrequency: "monthly", priority: 0.7 },
   { path: "/vs/anki", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
   { path: "/vs/solvely", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
   { path: "/vs/quizlet", updated: "2026-09-24", changeFrequency: "monthly", priority: 0.7 },
@@ -107,8 +117,8 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   ...(LIBRARY_LISTED
     ? [{ path: LIBRARY_PATH, updated: "2026-09-18", changeFrequency: "monthly" as const, priority: 0.6 }]
     : []),
-  { path: "/privacy", updated: "2026-08-25", changeFrequency: "yearly", priority: 0.2 },
-  { path: "/terms", updated: "2026-07-28", changeFrequency: "yearly", priority: 0.2 },
+  { path: "/privacy", updated: PRIVACY_UPDATED, changeFrequency: "yearly", priority: 0.2 },
+  { path: "/terms", updated: TERMS_UPDATED, changeFrequency: "yearly", priority: 0.2 },
   /**
    * The translated landing pages.
    *

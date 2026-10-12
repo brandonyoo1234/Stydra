@@ -5,6 +5,7 @@ import { BILLING_TERMS, FAIR_USE_SCOPE, FIRST_PACK_TERMS, PLAN_CONTRACT, stateYe
 import { YEARLY_AVAILABLE } from "@/lib/checkout";
 import { S } from "@/lib/theme-tokens";
 import { shareMeta } from "@/lib/public-pages";
+import { TERMS_UPDATED, longDate } from "@/lib/legal-dates";
 
 /**
  * The yearly plan, stated only where it is sold: lib/checkout.ts decides
@@ -92,7 +93,7 @@ export default function TermsPage() {
             Terms of Service
           </h1>
           <p style={{ color: S.muted, fontSize: 14, fontWeight: 600 }}>
-            Last updated: July 28, 2026
+            Last updated: {longDate(TERMS_UPDATED)}
           </p>
         </div>
 
