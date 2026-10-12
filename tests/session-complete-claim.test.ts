@@ -142,8 +142,15 @@ test("nothing on the summary offers to fetch the queue again", () => {
   // And, since w42, the paused panel's Keep studying, which only puts the card
   // the pause was taken on back on screen — the same queue, no read. Since w45
   // it also stills the "3 in a row" badge, so coming back does not replay it.
+  //
+  // And, since w56, the daily review's two next steps, Take a quiz and Weak
+  // spots: links that leave for their own page by `onward`, which is `leave`
+  // with the link's address. They navigate away and fetch nothing
+  // (tests/review-finish-next-steps.test.ts).
   const summary = FINISHED
     .replace('<a href="/dashboard" onClick={leave}', '<a href="/dashboard"')
+    .replace('<a href={`/quiz/${quizPack}`} onClick={onward}', "<a href={`/quiz/${quizPack}`}")
+    .replace('<a href="/weak-spots" onClick={onward}', '<a href="/weak-spots"')
     .replace("data-resume onClick={() => { setPaused(false); setRun((r) => ({ ratings: r.ratings, live: false })); }}", "data-resume")
     .replace(gated, "");
   for (const control of ["onRetry", "onClick", "LoadFailed"]) {
