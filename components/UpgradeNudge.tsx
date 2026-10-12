@@ -13,7 +13,7 @@ import { YearlyAlt } from "@/components/YearlyAlt";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
-import { useOfferClear } from "@/lib/use-ai-health";
+import { useOfferVerdict } from "@/lib/use-ai-health";
 
 /**
  * Which offer these rows are about, on both halves of shown→checkout.
@@ -167,7 +167,7 @@ export default function UpgradeNudge({
   // every visit of the outage. It already arrives after the plan, the pack
   // count and the storage read above, so on an ordinary day this is the same
   // one arrival, a cached request later.
-  const clear = useOfferClear(shows);
+  const { clear, counted } = useOfferVerdict(shows);
 
   // The denominator for nudge→checkout. Fired on the render that shows the
   // card, which is not the mount: `dismissed` is null until a storage read has
@@ -182,9 +182,13 @@ export default function UpgradeNudge({
   // already counted this impression passes it, and the count stays one per
   // screen rather than one per component that happens to hold a price.
   //
-  // `clear`: the count and the drawing are one condition, so a card that is
-  // not on screen is never a row.
-  useFunnelOnce("upgrade_shown", shows && clear && !reported, { userId: userId ?? undefined, refusalCode: SURFACE });
+  // `counted` and not `clear`: `clear` draws the card, and it is also true on
+  // 2.5 s of silence from the health route and on an answer the tab heard
+  // hours ago, either of which a 503 can take back a moment later. A row
+  // written then stays, for a card that was withdrawn. `counted` is `clear`
+  // on an answer the route has given (lib/use-ai-health.ts), so a card that
+  // is not on screen is never a row, and neither is one drawn on a guess.
+  useFunnelOnce("upgrade_shown", shows && counted && !reported, { userId: userId ?? undefined, refusalCode: SURFACE });
 
   const first = firstPaymentOf("pro", t(PRICE_KEY.pro));
 

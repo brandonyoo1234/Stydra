@@ -275,7 +275,8 @@ test("the nudge counts the render that shows, not the mount that might", () => {
   // Nor is it drawn until the AI's health route has answered, or while that
   // answer is a down (tests/ai-down-notice.test.ts): `clear` is the second
   // half of what draws it, and so of what counts it.
-  assert.match(nudge, /useFunnelOnce\("upgrade_shown", shows && clear\b/);
+  // It is counted on `counted`: `clear`, on an answer the route has given.
+  assert.match(nudge, /useFunnelOnce\("upgrade_shown", shows && counted\b/);
   const hook = nudge.indexOf('useFunnelOnce("upgrade_shown"');
   const leaves = nudge.indexOf("if (!shows || !clear) return null");
   assert.ok(hook > 0 && leaves > 0 && hook < leaves, "hooks cannot be called after an early return");

@@ -24,6 +24,13 @@
  *  - the patience. An offer waits 2.5 s for a first answer and then reads the
  *    silence as "unknown", which draws. A "down" that comes later still takes
  *    the offer back. An outage is never said on silence.
+ *  - the count (w59). The offer was counted as shown on the same value that
+ *    drew it, so an offer drawn on the patience, or on an "ok" kept from ten
+ *    minutes ago, wrote `upgrade_shown` and was then taken back by a 503 that
+ *    could not take the row back. The watcher now says whether what it said
+ *    was settled (the route's own answer, or a kept one still inside its two
+ *    minutes), and only a settled, clear answer is counted. Nothing is drawn
+ *    later than it was.
  *  - the first frame. Until the screen has been drawn once, the hold reads
  *    nothing and scrolls nothing; after it, exactly as before.
  *  - the wiring, read from the source.
@@ -33,7 +40,7 @@ import assert from "node:assert/strict";
 
 import {
   AI_HEALTH_TTL_MS, LAST_KNOWN_MS, OFFER_PATIENCE_MS, aiHealth, forgetAiHealth, lastKnown, offerClear,
-  watchAiVerdict, type AiHealth,
+  offerVerdict, watchAiVerdict, type AiHealth, type OfferHeard,
 } from "../lib/use-ai-health";
 import { holdSteps } from "../lib/hold-still";
 import { src } from "./source-scan";
@@ -266,6 +273,166 @@ test("leaving the screen takes the patience with it", async () => {
   assert.deepEqual(heard, []);
 });
 
+// ── the count ────────────────────────────────────────────────────────────────
+
+/** Everything a screen is told, as the hook keeps it, and what the offer makes of each. */
+function offer(patienceMs: number | undefined = OFFER_PATIENCE_MS) {
+  const heard: OfferHeard[] = [];
+  const stop = watchAiVerdict((answer, settled) => heard.push({ answer, settled }), patienceMs);
+  const now = () => offerVerdict(heard.at(-1) ?? null);
+  /** Whether `upgrade_shown` would have been sent by now: the event latches. */
+  const everCounted = () => heard.some((h) => offerVerdict(h).counted);
+  return { heard, stop, now, everCounted };
+}
+
+test("an offer is counted only on a clear answer that is settled", () => {
+  const cases: [OfferHeard | null, boolean, boolean][] = [
+    [null, false, false],
+    [{ answer: "ok", settled: true }, true, true],
+    [{ answer: "unknown", settled: true }, true, true],
+    // Drawn, and not counted: nobody has said this yet.
+    [{ answer: "unknown", settled: false }, true, false],
+    [{ answer: "ok", settled: false }, true, false],
+    // A down is neither, however it was come by.
+    [{ answer: "down", settled: true }, false, false],
+    [{ answer: "down", settled: false }, false, false],
+  ];
+  for (const [heard, clear, counted] of cases) assert.deepEqual(offerVerdict(heard), { clear, counted }, JSON.stringify(heard));
+});
+
+test("an outage with a slow check: the offer drawn at the patience is taken back and was never counted", async () => {
+  const o = offer();
+  mock.timers.tick(OFFER_PATIENCE_MS - 1);
+  assert.deepEqual(o.heard, []);
+  assert.deepEqual(o.now(), { clear: false, counted: false });
+  mock.timers.tick(1);
+  // 2.5 s: drawn, as before. Not counted: this is silence, not an answer.
+  assert.deepEqual(o.heard, [{ answer: "unknown", settled: false }]);
+  assert.deepEqual(o.now(), { clear: true, counted: false });
+  // 3 s: the route says 503.
+  mock.timers.tick(500);
+  answerNow(503, { ok: false });
+  await landed();
+  assert.deepEqual(o.heard, [{ answer: "unknown", settled: false }, { answer: "down", settled: true }]);
+  assert.deepEqual(o.now(), { clear: false, counted: false });
+  assert.equal(o.everCounted(), false, "an offer that was withdrawn was counted as shown");
+  o.stop();
+});
+
+test("a healthy day with a slow check: drawn at the patience, counted when the route answers and not before", async () => {
+  const o = offer();
+  mock.timers.tick(OFFER_PATIENCE_MS);
+  assert.deepEqual(o.now(), { clear: true, counted: false });
+  mock.timers.tick(499);
+  await landed();
+  assert.equal(o.everCounted(), false);
+  mock.timers.tick(1);
+  answerNow(200, { ok: true });
+  await landed();
+  assert.deepEqual(o.heard, [{ answer: "unknown", settled: false }, { answer: "ok", settled: true }]);
+  assert.deepEqual(o.now(), { clear: true, counted: true });
+  o.stop();
+});
+
+test("a fast answer is drawn and counted together, with nothing said before it", async () => {
+  const o = offer();
+  mock.timers.tick(300);
+  answerNow(200, { ok: true });
+  await landed();
+  assert.deepEqual(o.heard, [{ answer: "ok", settled: true }]);
+  assert.deepEqual(o.now(), { clear: true, counted: true });
+  o.stop();
+});
+
+test("an ok kept ten minutes ago draws at once and is not counted until the route agrees", async () => {
+  store("ok", NOW - 10 * MIN);
+  const o = offer();
+  assert.deepEqual(o.heard, [{ answer: "ok", settled: false }]);
+  assert.deepEqual(o.now(), { clear: true, counted: false });
+  // The patience adds nothing, and does not turn the old answer into a new one.
+  mock.timers.tick(OFFER_PATIENCE_MS * 2);
+  await landed();
+  assert.deepEqual(o.heard, [{ answer: "ok", settled: false }]);
+  answerNow(503, { ok: false });
+  await landed();
+  assert.deepEqual(o.heard, [{ answer: "ok", settled: false }, { answer: "down", settled: true }]);
+  assert.equal(o.everCounted(), false, "an offer drawn on a stale answer and withdrawn was counted");
+  o.stop();
+
+  // The same start on a day the route says ok: counted then.
+  forgetAiHealth();
+  store("ok", Date.now() - 10 * MIN);
+  const again = offer();
+  assert.equal(again.everCounted(), false);
+  answerNow(200, { ok: true });
+  await landed();
+  assert.deepEqual(again.now(), { clear: true, counted: true });
+  again.stop();
+});
+
+test("an ok kept thirty seconds ago is the answer: counted at once, and no request is made", async () => {
+  store("ok", NOW - 30_000);
+  const o = offer();
+  assert.deepEqual(o.heard, [{ answer: "ok", settled: true }]);
+  assert.deepEqual(o.now(), { clear: true, counted: true });
+  await landed();
+  assert.equal(asked, 0);
+  assert.ok(o.heard.every((h) => h.answer === "ok" && h.settled));
+  o.stop();
+});
+
+test("the line between a kept answer that is settled and one that is not is the two-minute lifetime", () => {
+  for (const [age, settled] of [[AI_HEALTH_TTL_MS - 1, true], [AI_HEALTH_TTL_MS, false], [AI_HEALTH_TTL_MS + 1, false], [5 * HOUR, false]] as const) {
+    forgetAiHealth();
+    store("ok", NOW - age);
+    const o = offer();
+    assert.deepEqual(o.heard, [{ answer: "ok", settled }], `${age} ms old`);
+    o.stop();
+  }
+});
+
+test("a route that fails or cannot be read has given its answer: the offer it leaves drawn is counted", async () => {
+  for (const status of [500, 502]) {
+    forgetAiHealth();
+    const o = offer();
+    mock.timers.tick(200);
+    answerNow(status, {});
+    await landed();
+    assert.deepEqual(o.heard, [{ answer: "unknown", settled: true }], String(status));
+    assert.deepEqual(o.now(), { clear: true, counted: true });
+    o.stop();
+  }
+  // And after the patience has spoken for it: the same word, now the route's.
+  forgetAiHealth();
+  const o = offer();
+  mock.timers.tick(OFFER_PATIENCE_MS);
+  assert.deepEqual(o.now(), { clear: true, counted: false });
+  answerNow(500, {});
+  await landed();
+  assert.deepEqual(o.heard, [{ answer: "unknown", settled: false }, { answer: "unknown", settled: true }]);
+  assert.deepEqual(o.now(), { clear: true, counted: true });
+  o.stop();
+});
+
+test("a kept down is never counted, and a visitor who leaves before the answer is not counted either", async () => {
+  store("down", NOW - 10 * MIN);
+  const down = offer();
+  mock.timers.tick(OFFER_PATIENCE_MS * 2);
+  assert.deepEqual(down.now(), { clear: false, counted: false });
+  down.stop();
+
+  // The stated cost: drawn at 2.5 s, gone before the answer at 3 s.
+  forgetAiHealth();
+  const left = offer();
+  mock.timers.tick(OFFER_PATIENCE_MS);
+  assert.deepEqual(left.now(), { clear: true, counted: false });
+  left.stop();
+  answerNow(200, { ok: true });
+  await landed();
+  assert.equal(left.everCounted(), false);
+  assert.equal(left.heard.length, 1);
+});
+
 // ── the first frame ──────────────────────────────────────────────────────────
 
 /** A box whose place on the screen the test moves, and a page that records what it was scrolled by. */
@@ -341,14 +508,20 @@ test("the verdict starts null and is told in a layout effect, so the first rende
   // The last answer is read in the watcher, never while rendering.
   assert.equal(hook.split("lastKnown(").length - 1, 2);
   const watch = hook.slice(hook.indexOf("export function watchAiVerdict("), hook.indexOf("export function useAiVerdict("));
-  assert.match(watch, /const kept = lastKnown\(\);\s*if \(kept\) say\(kept\);/);
-  assert.match(watch, /const stop = watchAiHealth\(say\);/);
+  assert.match(watch, /const now = Date\.now\(\);\s*const kept = lastKnown\(now\);\s*if \(kept\) say\(kept, stored\(now\) === kept\);/);
+  assert.match(watch, /if \(!said\) say\("unknown", false\);/);
+  assert.match(watch, /const stop = watchAiHealth\(\(v\) => say\(v, true\)\);/);
   assert.match(watch, /clearTimeout\(patience\);\s*stop\(\);/);
 });
 
 test("only the offer is patient: the outage line waits for the route or the last answer", () => {
-  const offer = hook.slice(hook.indexOf("export function useOfferClear("), hook.indexOf("export function useAiDown("));
-  assert.match(offer, /return offerClear\(useAiVerdict\(when, OFFER_PATIENCE_MS\)\);/);
+  const offer = hook.slice(hook.indexOf("export function useOfferVerdict("), hook.indexOf("export function useAiDown("));
+  assert.match(offer, /return watchAiVerdict\(\(answer, settled\) => setHeard\(\{ answer, settled \}\), OFFER_PATIENCE_MS\);\s*\}, \[when\]\);/);
+  assert.match(offer, /return offerVerdict\(when \? heard : null\);/);
+  // The drawing half is the same hook, so the pack page's offer is patient too.
+  assert.match(offer, /export function useOfferClear\(when: boolean\): boolean \{\s*return useOfferVerdict\(when\)\.clear;\s*\}/);
+  const made = hook.slice(hook.indexOf("export function offerVerdict("), hook.indexOf("export function useOfferVerdict("));
+  assert.match(made, /const clear = offerClear\(heard\?\.answer \?\? null\);\s*return \{ clear, counted: clear && heard\?\.settled === true \};/);
   const down = hook.slice(hook.indexOf("export function useAiDown("));
   assert.match(down, /return useAiVerdict\(when\) === "down";/);
   assert.equal(hook.split("OFFER_PATIENCE_MS").length - 1, 2);

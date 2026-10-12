@@ -34,7 +34,7 @@ import { CopyEmail } from "@/components/CopyEmail";
 import { forgetCheckoutOrigin, peekCheckoutOrigin } from "@/lib/checkout-origin";
 import { forgetPaidArrival, paidArrivalStands, paidArrivalWaitedOut, recordPaidArrival, recordWaitedOut } from "@/lib/paid-arrival";
 import { useFunnelOnce } from "@/lib/use-funnel";
-import { useAiDown, useOfferClear } from "@/lib/use-ai-health";
+import { useAiDown, useOfferVerdict } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
 import { useNewDay } from "@/lib/use-new-day";
 import { homeHeroSub } from "@/lib/home-hero-sub";
@@ -882,11 +882,16 @@ export default function SignedInHome({
   // a check that could not be read ("unknown") still sells, as `offerClear`
   // has it. `aiDown` is the other half of the same answer: the one line that
   // says why the padlocked rows have no button under them.
-  const clear = useOfferClear(offersUpgrade);
+  const { clear, counted } = useOfferVerdict(offersUpgrade);
   const aiDown = useAiDown(offersUpgrade);
-  // Counted from the condition that draws the links, `clear` included, so an
-  // offer withheld for the outage is not a row in the denominator either.
-  useFunnelOnce("upgrade_shown", offersUpgrade && clear, { userId, email: userEmail ?? undefined, refusalCode: SURFACE });
+  // Drawn on `clear`, counted on `counted`, which is `clear` on an answer the
+  // route has given (lib/use-ai-health.ts). They were one value, and `clear`
+  // is also true on 2.5 s of silence and on an "ok" the tab heard hours ago:
+  // through an outage with a slow check the four links were drawn, this row
+  // was written, and the 503 that took the links back a moment later could
+  // not take the row back. An offer withheld for the outage is not a row in
+  // the denominator, and now neither is one drawn on a guess and withdrawn.
+  useFunnelOnce("upgrade_shown", offersUpgrade && counted, { userId, email: userEmail ?? undefined, refusalCode: SURFACE });
   // The two price surfaces above the fold — the header's Upgrade and the phone
   // banner — wait for a pack. Eight of September's thirteen sign-ups never
   // made one, and four of those were on /upgrade inside a minute of signing
@@ -1417,16 +1422,26 @@ export default function SignedInHome({
         {/* Quick actions */}
         <div>
         <p className="label mb-3 mt-1">{t("home.quickActions")}</p>
+        {/* Four tiles, two to a row on a phone. At 320 px a tile is 130 wide and
+            its label had 70 of that, which no German compound fits: the browser
+            cut "Wiederhol|ung", "Schwachs|tellen" and French "quotidien|ne"
+            wherever the line ran out, with no mark that the word went on. So a
+            phone's tile gives the label eight more pixels (out of the gap and
+            the side padding, so no tile is shorter under a thumb than it was),
+            and a word that still cannot fit breaks at a syllable with a hyphen:
+            `hyphens-auto` reads the language from <body lang>, which is the
+            reader's (app/language-provider.tsx). `break-words` stays for the
+            word no dictionary knows. */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {quickActions.map((q) => {
             return (
               <Link key={q.href} href={q.href}
-                className="flex items-center gap-3 rounded-xl p-3.5 transition-colors"
+                className="flex items-center gap-2 rounded-xl px-3 py-3.5 transition-colors sm:gap-3 sm:px-3.5"
                 style={{ background: S.surface, border: `1px solid ${S.border}` }}
                 onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
                 onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
                 <Icon name={q.icon} aria-hidden size={18} color="var(--primary)" className="shrink-0" />
-                <span className="min-w-0 break-words text-sm font-medium" style={{ color: S.text }}>{q.label}</span>
+                <span className="min-w-0 break-words hyphens-auto text-sm font-medium" style={{ color: S.text }}>{q.label}</span>
               </Link>
             );
           })}

@@ -231,21 +231,31 @@ export function watchAiHealth(heard: (v: AiHealth) => void): () => void {
  * answer. Without it a route that hangs holds that thing for DEADLINE_MS.
  * Nothing is said at the patience if anything has been said already, and a
  * real answer that comes later is passed on like any other, a "down" included.
+ *
+ * `settled` says which kind of saying it was. True for an answer the route
+ * gave this screen, its own "unknown" included (a request that failed, or hung
+ * to DEADLINE_MS, is the route's last word), and for a kept answer still
+ * inside AI_HEALTH_TTL_MS, which is the one `aiHealth()` would hand back
+ * without a request. False for the two things said in place of an answer: the
+ * patience's "unknown", and a kept answer older than that, which the request
+ * now out may contradict. A screen may draw on either; only a settled one is
+ * safe to write down, because nothing is coming that could take it back.
  */
-export function watchAiVerdict(heard: (v: AiHealth) => void, patienceMs?: number): () => void {
+export function watchAiVerdict(heard: (v: AiHealth, settled: boolean) => void, patienceMs?: number): () => void {
   let said = false;
-  const say = (v: AiHealth) => {
+  const say = (v: AiHealth, settled: boolean) => {
     said = true;
-    heard(v);
+    heard(v, settled);
   };
-  const kept = lastKnown();
-  if (kept) say(kept);
+  const now = Date.now();
+  const kept = lastKnown(now);
+  if (kept) say(kept, stored(now) === kept);
   const patience = patienceMs === undefined
     ? undefined
     : setTimeout(() => {
-        if (!said) say("unknown");
+        if (!said) say("unknown", false);
       }, patienceMs);
-  const stop = watchAiHealth(say);
+  const stop = watchAiHealth((v) => say(v, true));
   return () => {
     clearTimeout(patience);
     stop();
@@ -287,7 +297,8 @@ export function useAiVerdict(when: boolean, patienceMs?: number): AiHealth | nul
  * that has heard an answer in the last LAST_KNOWN_MS does not wait at all, it
  * starts from that answer (`watchAiVerdict`). What is left of the first
  * version's fault is one case: a tab's first visit, during an outage, with the
- * route slower than the patience. The card is then drawn and taken back once.
+ * route slower than the patience. The card is then drawn and taken back once,
+ * and is not counted as shown (`offerVerdict`).
  *
  * "unknown" draws. A check that could not be read is not news about the AI,
  * and a health route that is broken must not be what stops the app from being
@@ -297,13 +308,53 @@ export function offerClear(answer: AiHealth | null): boolean {
   return answer !== null && answer !== "down";
 }
 
+/** What an offer has been told so far, and whether the route was the one that said it. */
+export type OfferHeard = { answer: AiHealth; settled: boolean };
+
 /**
- * `offerClear` for an offer that is about to be drawn: pass the condition that
- * would draw it, so an offer that would not be drawn anyway asks nothing.
- * The same value gates the drawing and the `upgrade_shown` that counts it.
+ * The two questions an offer asks of one answer: may it be drawn (`clear`),
+ * and may the `upgrade_shown` that counts it be written (`counted`).
+ *
+ * They were one value, and the home and the dashboard's card sent the event
+ * on the same boolean that drew them. But `clear` is true on two things the
+ * route never said: the patience running out, and an "ok" the tab heard up to
+ * LAST_KNOWN_MS ago. During an outage with a slow check the offer was drawn
+ * at 2.5 s, the row was written, and the 503 that arrived at 3 s took the
+ * offer back; the row stayed, because an event cannot be unsent. That is an
+ * impression of an offer nobody could take, in the denominator the prices are
+ * judged by, on the first visit of every free account in a new tab.
+ *
+ * So the count waits for a settled answer (`watchAiVerdict`) and the drawing
+ * does not: nothing on the screen is later than it was. The cost is stated: a
+ * visitor who is drawn the offer at the patience and leaves before the route
+ * answers saw it and is not counted. On a healthy day that window is the
+ * part of one cached request that runs past 2.5 s.
+ */
+export function offerVerdict(heard: OfferHeard | null): { clear: boolean; counted: boolean } {
+  const clear = offerClear(heard?.answer ?? null);
+  return { clear, counted: clear && heard?.settled === true };
+}
+
+/**
+ * `offerVerdict` for an offer that is about to be drawn: pass the condition
+ * that would draw it, so an offer that would not be drawn anyway asks nothing.
+ * Draw on `clear`; hand `counted` to the `useFunnelOnce` that reports it.
+ */
+export function useOfferVerdict(when: boolean): { clear: boolean; counted: boolean } {
+  const [heard, setHeard] = useState<OfferHeard | null>(null);
+  useLayoutEffect(() => {
+    if (!when) return;
+    return watchAiVerdict((answer, settled) => setHeard({ answer, settled }), OFFER_PATIENCE_MS);
+  }, [when]);
+  return offerVerdict(when ? heard : null);
+}
+
+/**
+ * The drawing half alone, for an offer whose count is not a render's to make
+ * (the pack page reports its own when the offer scrolls into view).
  */
 export function useOfferClear(when: boolean): boolean {
-  return offerClear(useAiVerdict(when, OFFER_PATIENCE_MS));
+  return useOfferVerdict(when).clear;
 }
 
 /**

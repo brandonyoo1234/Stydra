@@ -69,8 +69,9 @@ test("home asks that question of the arrival and the plan it holds", () => {
 
 test("no offer is counted for a buyer", () => {
   assert.match(HOME, /const offersUpgrade = ready && plan === "free" && !pending;/);
-  // And the event is still sent from that one condition.
-  assert.match(HOME, /useFunnelOnce\("upgrade_shown", offersUpgrade && clear,/);
+  // And the event is still sent from that one condition, once the health
+  // route has answered for it (w59: `counted`, not the `clear` that draws).
+  assert.match(HOME, /useFunnelOnce\("upgrade_shown", offersUpgrade && counted,/);
 });
 
 test("the header's Upgrade and the phone banner stand down", () => {

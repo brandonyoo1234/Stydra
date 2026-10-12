@@ -354,7 +354,7 @@ test("the hook asks only while its argument holds, keeps watching a down, and on
   // Through `watchAiVerdict`, which is `watchAiHealth` with the tab's last
   // answer said first (tests/ai-health-last-known.test.ts).
   assert.match(verdict, /useLayoutEffect\(\(\) => \{\s*if \(!when\) return;\s*return watchAiVerdict\(setHeard, patienceMs\);\s*\}, \[when, patienceMs\]\);/);
-  assert.match(hook, /const stop = watchAiHealth\(say\);/);
+  assert.match(hook, /const stop = watchAiHealth\(\(v\) => say\(v, true\)\);/);
   assert.match(verdict, /return when \? heard : null;/);
   const body = hook.slice(hook.indexOf("export function useAiDown("));
   assert.match(body, /return useAiVerdict\(when\) === "down";/);
@@ -448,26 +448,32 @@ test("an offer to buy is clear only on an answer, and only on one that is not a 
   assert.equal(offerClear("ok"), true);
   // A health route that could not be read does not stop the app being paid for.
   assert.equal(offerClear("unknown"), true);
+  // The hook is the drawing half of `useOfferVerdict`, whose `clear` is this
+  // function of the answer (tests/ai-health-last-known.test.ts has the other half).
   const use = hook.slice(hook.indexOf("export function useOfferClear("), hook.indexOf("export function useAiDown("));
-  assert.match(use, /return offerClear\(useAiVerdict\(when, OFFER_PATIENCE_MS\)\);/);
+  assert.match(use, /return useOfferVerdict\(when\)\.clear;/);
+  const both = hook.slice(hook.indexOf("export function offerVerdict("), hook.indexOf("export function useOfferVerdict("));
+  assert.match(both, /const clear = offerClear\(heard\?\.answer \?\? null\);/);
 });
 
 test("the dashboard's nudge is not drawn or counted until the route has answered, nor while the AI is down", () => {
-  assert.match(nudge, /import \{ useOfferClear \} from "@\/lib\/use-ai-health";/);
+  assert.match(nudge, /import \{ useOfferVerdict \} from "@\/lib\/use-ai-health";/);
   // Asked only when the card would be drawn anyway.
-  assert.match(nudge, /const clear = useOfferClear\(shows\);/);
-  assert.equal(nudge.split("useOfferClear(").length - 1, 1);
+  assert.match(nudge, /const \{ clear, counted \} = useOfferVerdict\(shows\);/);
+  assert.equal(nudge.split("useOfferVerdict(").length - 1, 1);
+  assert.doesNotMatch(nudge, /useOfferClear/);
   // One early return for both, and it is the only way to the card: drawn
   // while the question was out, the card was on the dashboard and then gone,
   // the pack list jumping up under it, on every visit of an outage.
   assert.match(nudge, /if \(!shows \|\| !clear\) return null;\s*return \(/);
   assert.equal(nudge.split("return null;").length - 1, 1);
   assert.doesNotMatch(nudge, /useAiVerdict|useAiDown|=== "down"/);
-  // Counted on the same value it is drawn on.
-  assert.match(nudge, /useFunnelOnce\("upgrade_shown", shows && clear && !reported, \{/);
+  // Counted on `counted`, which is `clear` once the route itself has said so:
+  // a card drawn on the patience and taken back by a 503 is not a row.
+  assert.match(nudge, /useFunnelOnce\("upgrade_shown", shows && counted && !reported, \{/);
   assert.equal(nudge.split('useFunnelOnce("upgrade_shown"').length - 1, 1);
   // Hooks before the early return, the price after it.
-  assert.ok(nudge.indexOf("useOfferClear(shows)") < nudge.indexOf("if (!shows || !clear) return null;"));
+  assert.ok(nudge.indexOf("useOfferVerdict(shows)") < nudge.indexOf("if (!shows || !clear) return null;"));
   assert.ok(nudge.indexOf("if (!shows || !clear) return null;") < nudge.indexOf("<CheckoutLink"));
 });
 
@@ -581,7 +587,7 @@ test("no other screen fetches the health route", () => {
     "app/podcast/page.tsx",
   ]);
   const users = sources()
-    .filter(([, source]) => /\b(?:useAiDown|useAiVerdict|useOfferClear|watchAiHealth)\(/.test(withoutComments(source)))
+    .filter(([, source]) => /\b(?:useAiDown|useAiVerdict|useOfferClear|useOfferVerdict|watchAiHealth)\(/.test(withoutComments(source)))
     .map(([rel]) => rel)
     .sort();
   assert.deepEqual(users.filter((rel) => !allowed.has(rel)), []);
