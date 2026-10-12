@@ -21,7 +21,7 @@ import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
 import { finishStreak, ratingRun } from "@/lib/study-fx";
 import { readFinishStreak, type FinishStreakRead } from "@/lib/finish-streak";
-import { builtCardCount, changedColumns, dropBlankAdded, EDIT_CARD_CAP, EDIT_READ_MS, isRemoved, markAdded, removeCard, removedSlots, scrollForAddedCard, within } from "@/lib/pack-edit";
+import { builtCardCount, cardsLeft, changedColumns, dropBlankAdded, EDIT_CARD_CAP, EDIT_READ_MS, isRemoved, markAdded, removeCard, removedSlots, scrollForAddedCard, within } from "@/lib/pack-edit";
 import { nextPressTaken, pressStamp } from "@/lib/next-press";
 import { Confetti } from "@/components/Confetti";
 import { finishCelebrates, NO_RUN, quietRun, runAfterPress, runEases, type PackRun } from "@/lib/study-finish";
@@ -2190,7 +2190,11 @@ function PackScreen({ id }: { id: string }) {
   // less than it whenever a rated card was edited blank.
   const mediumCount = ratedCards(packRow, cardProgress, "medium").length;
   const easyCount = ratedCards(packRow, cardProgress, "easy").length;
-  const unseenCount = flashcards.length - (hardCardPairs.length + mediumCount + easyCount);
+  // A removed card's slot is still in the list (lib/pack-edit.ts) and is not
+  // a card: counted, the line under the title said twelve over eleven drawn
+  // and Unseen held one that can never be rated.
+  const cardCount = cardsLeft(flashcards);
+  const unseenCount = cardCount - (hardCardPairs.length + mediumCount + easyCount);
 
   // Cards whose next_review is today or overdue. Through the same function the
   // dashboard's badge goes through: this used to be `.find` over the progress
@@ -2945,7 +2949,7 @@ function PackScreen({ id }: { id: string }) {
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({
-          packTitle: title, examDate, daysLeft, totalCards: flashcards.length,
+          packTitle: title, examDate, daysLeft, totalCards: cardCount,
           // The same four the student is looking at, and cards rather than
           // progress rows: `unstudied` used to be able to come out negative.
           hardCount: hardCardPairs.length, mediumCount, easyCount, unstudied: unseenCount,
@@ -3932,7 +3936,7 @@ function PackScreen({ id }: { id: string }) {
                   )}
                   <p className="text-sm mt-2" style={{ color: S.muted }}>
                     {t("pack.statsLine", {
-                      cards: flashcards.length,
+                      cards: cardCount,
                       easy: easyCount,
                       medium: mediumCount,
                     })}
@@ -4717,11 +4721,14 @@ function PackScreen({ id }: { id: string }) {
                         {/* The card the generator got wrong, or made twice.
                             Until this the only way to be rid of one was to
                             blank it and leave an empty card in the pack. */}
+                        {/* `friends.remove`, not `pack.remove`: that one is the
+                            word for putting a member out of the pack, and in
+                            Korean it is the word on an Export button. */}
                         <div className="flex justify-end">
                           <button type="button" data-remove-card="" onClick={() => removeCardAt(i)} disabled={saving}
-                            aria-label={`${t("pack.remove")} ${shownAs}`}
+                            aria-label={`${t("friends.remove")} ${shownAs}`}
                             className="btn-ghost px-4 py-2 text-xs disabled:opacity-40" style={{ minHeight: 44 }}>
-                            {t("pack.remove")}
+                            {t("friends.remove")}
                           </button>
                         </div>
                       </div>

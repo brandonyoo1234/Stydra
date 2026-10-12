@@ -114,6 +114,16 @@ export function isRemoved(card: { question: string; answer: string }): boolean {
 }
 
 /**
+ * How many cards the pack holds: its slots less the removed ones.
+ *
+ * What the pack page prints as the size of the deck and takes Unseen from. A
+ * card with one side typed is still a card here, as it is still drawn.
+ */
+export function cardsLeft(cards: readonly { question: string; answer: string }[]): number {
+  return cards.reduce((n, card) => (blank(card) ? n : n + 1), 0);
+}
+
+/**
  * The cards with card `i` removed.
  *
  * A card added since Edit opened (`i >= before.length`) has no ratings and no

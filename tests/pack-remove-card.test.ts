@@ -26,8 +26,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blockEnd, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
-import { changedColumns, dropBlankAdded, isRemoved, removeCard, removedSlots } from "../lib/pack-edit";
-import { isStudyable } from "../lib/review-queue";
+import { cardsLeft, changedColumns, dropBlankAdded, isRemoved, removeCard, removedSlots } from "../lib/pack-edit";
+import { isStudyable, ratedCards } from "../lib/review-queue";
+import { LOCALES } from "../lib/i18n";
+import en from "../lib/i18n/dictionaries/en";
+import si from "../lib/i18n/dictionaries/si";
+import es from "../lib/i18n/dictionaries/es";
+import fr from "../lib/i18n/dictionaries/fr";
+import pt from "../lib/i18n/dictionaries/pt";
+import de from "../lib/i18n/dictionaries/de";
+import hi from "../lib/i18n/dictionaries/hi";
+import zh from "../lib/i18n/dictionaries/zh";
+import ja from "../lib/i18n/dictionaries/ja";
+import ko from "../lib/i18n/dictionaries/ko";
 
 const PAGE = withoutComments(src("app/pack/[id]/page.tsx"));
 
@@ -97,17 +108,63 @@ test("Add, Add, type in the second: one card is saved, not an empty one before i
 });
 
 test("the editor has a Remove on every card, a thumb high, named with the card's number", () => {
-  const button = /<button type="button" data-remove-card="" onClick=\{\(\) => removeCardAt\(i\)\}([^>]*)>\s*\{t\("pack\.remove"\)\}\s*<\/button>/.exec(PAGE);
+  const button = /<button type="button" data-remove-card="" onClick=\{\(\) => removeCardAt\(i\)\}([^>]*)>\s*\{t\("friends\.remove"\)\}\s*<\/button>/.exec(PAGE);
   assert.ok(button, "no Remove button on the editor's cards");
   assert.match(button[1], /minHeight: 44/, "Remove is under a thumb's 44 px");
-  assert.match(button[1], /aria-label=\{`\$\{t\("pack\.remove"\)\} \$\{\w+\}`\}/, "eleven buttons all called Remove");
+  assert.match(button[1], /aria-label=\{`\$\{t\("friends\.remove"\)\} \$\{\w+\}`\}/, "eleven buttons all called Remove");
   assert.match(button[1], /disabled=\{saving\}/, "a card can be removed while the row is being written");
 
   const remove = body("removeCardAt");
   assert.match(remove, /setFlashcards\(removeCard\(beforeEdits\?\.flashcards \?\? null, flashcards, i\)\)/);
+  // And the emptied slot leaves the screen: without this line Remove clears
+  // two textareas and leaves an empty panel with its Remove still on it.
+  assert.match(remove, /const added = beforeEdits !== null && i >= beforeEdits\.flashcards\.length;/);
+  assert.match(remove, /if \(!added\) setGoneSlots\(\[\.\.\.goneSlots, i\]\);/, "a removed card stays on the editor's screen as an empty panel");
   // Nothing on this page cuts a card out by any other road.
   assert.doesNotMatch(PAGE, /\bflashcards\.(splice|toSpliced)\(/);
   assert.doesNotMatch(PAGE, /setFlashcards\(\s*flashcards\.(filter|slice)\(/);
+});
+
+test("the word on Remove is not the word on Export, in any language", () => {
+  // `pack.remove` puts a member out of the pack, and in Korean that is
+  // "내보내기": the word on every Export button, on a button that deletes.
+  const dicts = { en, si, es, fr, pt, de, hi, zh, ja, ko };
+  assert.deepEqual(Object.keys(dicts).sort(), [...LOCALES].sort(), "every locale, not a list that drifted");
+  // The key the button is drawn with, read off the page, so the two cannot part.
+  const drawn = /data-remove-card=""[\s\S]*?>\s*\{t\("(\w+)\.(\w+)"\)\}\s*<\/button>/.exec(PAGE);
+  assert.ok(drawn, "no Remove button on the editor's cards");
+  for (const [locale, dict] of Object.entries(dicts)) {
+    const label = (dict as unknown as Record<string, Record<string, string>>)[drawn[1]]?.[drawn[2]];
+    assert.ok(label, `${locale} has no word for Remove`);
+    assert.ok(!dict.pack.exportCards.includes(label), `${locale}: Remove reads "${label}", and Export cards reads "${dict.pack.exportCards}"`);
+  }
+  assert.ok(ko.pack.exportCards.includes(ko.pack.remove), "the Korean this test is here for has changed: read it again");
+});
+
+test("a removed card is not counted: the deck's size, Unseen and the study plan's totals", () => {
+  const before = twelve();
+  const after = removeCard(before, twelve(), 3);
+  assert.equal(cardsLeft(before), 12);
+  assert.equal(cardsLeft(after), 11, "the line under the title says 12 cards over 11 drawn");
+  // One side typed is still a card, and still drawn.
+  assert.equal(cardsLeft([card("Q", ""), card("", "A"), card(" ", "\n")]), 2);
+  // The four numbers add up to the eleven: a rating left on the removed slot
+  // is nobody's, and Unseen does not hold a card that cannot be rated.
+  const row = { id: 1, title: "T", flashcards: after };
+  const progress = [
+    { pack_id: 1, card_index: 3, ease: "easy" as const },
+    { pack_id: 1, card_index: 5, ease: "easy" as const },
+    { pack_id: 1, card_index: 6, ease: "hard" as const },
+  ];
+  const rated = (["hard", "medium", "easy"] as const).reduce((n, ease) => n + ratedCards(row, progress, ease).length, 0);
+  assert.equal(rated, 2);
+  assert.equal(cardsLeft(after) - rated, 9);
+
+  assert.match(PAGE, /const cardCount = cardsLeft\(flashcards\);/);
+  assert.match(PAGE, /unseenCount = cardCount - \(hardCardPairs\.length \+ mediumCount \+ easyCount\)/);
+  assert.match(PAGE, /t\("pack\.statsLine", \{\s*cards: cardCount,/);
+  assert.match(PAGE, /totalCards: cardCount,/);
+  assert.match(PAGE, /unstudied: unseenCount,/);
 });
 
 test("an emptied slot is not drawn, in the editor or out of it, and the cards keep their indexes", () => {

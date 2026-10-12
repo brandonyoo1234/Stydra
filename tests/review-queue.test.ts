@@ -582,7 +582,9 @@ test("the four numbers the pack screen prints add up to the deck", () => {
   for (const ease of ["hard", "medium", "easy"]) {
     assert.match(PACK, new RegExp(`ratedCards\\(packRow, cardProgress, "${ease}"\\)`));
   }
-  assert.match(PACK, /unseenCount = flashcards\.length - \(hardCardPairs\.length \+ mediumCount \+ easyCount\)/);
+  // Against the cards the pack holds, not its slots: a removed card keeps its
+  // slot and is none of the four (tests/pack-remove-card.test.ts).
+  assert.match(PACK, /unseenCount = cardCount - \(hardCardPairs\.length \+ mediumCount \+ easyCount\)/);
   assert.doesNotMatch(PACK, /cardProgress\.filter\(\(p\) => p\.ease/);
 });
 
