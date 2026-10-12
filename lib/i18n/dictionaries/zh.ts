@@ -1269,6 +1269,9 @@ const zh: Dictionary = {
     hiw3: "结束时查看你的分数 —— 这一天也计入你的连续打卡",
     hiw4: "复习你答错的题目",
     startQuiz: "开始测验 →",
+    // quiz-picker-state: what a row of the Quiz tab says in place of the line above.
+    resumeAt: "继续 · 第 {n} 题，共 {total} 题",
+    lastScore: "上次得分 {score}/{total}",
     generating: "正在生成你的题目…",
     questionOf: "第 {current} 题，共 {total} 题",
     answered: "已回答 {count} 道",

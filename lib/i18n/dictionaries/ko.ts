@@ -1395,6 +1395,9 @@ const ko: Dictionary = {
     hiw3: "끝나면 점수를 확인하고, 그날은 연속 기록에도 반영됩니다",
     hiw4: "틀린 문제를 되짚어 보세요",
     startQuiz: "퀴즈 시작 →",
+    // quiz-picker-state: what a row of the Quiz tab says in place of the line above.
+    resumeAt: "이어서 풀기 · {total}문제 중 {n}번",
+    lastScore: "지난 점수 {score}/{total}",
     generating: "퀴즈 문제를 만드는 중…",
     questionOf: "{total}문제 중 {current}번",
     answered: "{count}문제 답함",

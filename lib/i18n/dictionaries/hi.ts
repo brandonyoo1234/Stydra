@@ -1299,6 +1299,9 @@ const hi: Dictionary = {
     hiw3: "अंत में अपना स्कोर देखें — और वह दिन आपकी स्ट्रीक में गिना जाता है",
     hiw4: "समीक्षा करें कि आपने कौन-से प्रश्न गलत किए",
     startQuiz: "क्विज़ शुरू करें →",
+    // quiz-picker-state: what a row of the Quiz tab says in place of the line above.
+    resumeAt: "जारी रखें · प्रश्न {total} में से {n}",
+    lastScore: "पिछला स्कोर {score}/{total}",
     generating: "आपके प्रश्न जनरेट हो रहे हैं…",
     questionOf: "प्रश्न {total} में से {current}",
     answered: "{count} उत्तर दिए",

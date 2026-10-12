@@ -1311,6 +1311,9 @@ const si: Dictionary = {
     hiw3: "අවසානයේ ඔබේ ලකුණු බලන්න — එදින ඔබේ අඛණ්ඩතාවට ගණන් ගැනේ",
     hiw4: "ඔබ වැරදුණු ප්‍රශ්න පුනරීක්ෂණය කරන්න",
     startQuiz: "ප්‍රශ්නාවලිය පටන් ගන්න →",
+    // quiz-picker-state: what a row of the Quiz tab says in place of the line above.
+    resumeAt: "දිගටම කරන්න · ප්‍රශ්නය {total}න් {n}",
+    lastScore: "පසුගිය ලකුණු {score}/{total}",
     generating: "ඔබේ ප්‍රශ්නාවලි ප්‍රශ්න උත්පාදනය කරමින්…",
     questionOf: "ප්‍රශ්නය {total}න් {current}",
     answered: "{count}ක් පිළිතුරු දුන්නා",

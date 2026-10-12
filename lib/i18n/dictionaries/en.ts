@@ -1688,6 +1688,9 @@ const en = {
     hiw3: "See your score at the end — and the day counts towards your streak",
     hiw4: "Review which questions you got wrong",
     startQuiz: "Start quiz →",
+    // quiz-picker-state: what a row of the Quiz tab says in place of the line above.
+    resumeAt: "Resume · question {n} of {total}",
+    lastScore: "Last score {score}/{total}",
     generating: "Generating your quiz questions…",
     questionOf: "Question {current} of {total}",
     answered: "{count} answered",

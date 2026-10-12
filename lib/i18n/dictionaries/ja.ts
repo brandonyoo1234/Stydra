@@ -1271,6 +1271,9 @@ const ja: Dictionary = {
     hiw3: "最後にスコアを確認 — その日は連続記録にカウントされます",
     hiw4: "間違えた問題を復習する",
     startQuiz: "クイズを始める →",
+    // quiz-picker-state: what a row of the Quiz tab says in place of the line above.
+    resumeAt: "続きから · 問題 {n} / {total}",
+    lastScore: "前回のスコア {score}/{total}",
     generating: "問題を生成中…",
     questionOf: "問題 {current} / {total}",
     answered: "{count}問回答済み",

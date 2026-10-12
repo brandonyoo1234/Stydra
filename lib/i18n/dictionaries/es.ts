@@ -1306,6 +1306,9 @@ const es: Dictionary = {
     hiw3: "Consulta tu puntuación al final: el día cuenta para tu racha",
     hiw4: "Repasa qué preguntas fallaste",
     startQuiz: "Empezar cuestionario →",
+    // quiz-picker-state: what a row of the Quiz tab says in place of the line above.
+    resumeAt: "Continuar · pregunta {n} de {total}",
+    lastScore: "Última puntuación: {score}/{total}",
     generating: "Generando tus preguntas…",
     questionOf: "Pregunta {current} de {total}",
     answered: "{count} respondidas",

@@ -12,6 +12,7 @@ import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { readOwnedAndShared } from "@/lib/study-packs";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { Icon } from "@/components/Icon";
+import { readQuizPickerLabel, type QuizPickerLabel } from "@/lib/quiz-picker-label";
 
 const LINE = `1px solid ${S.border}`;
 
@@ -35,12 +36,21 @@ const LINE = `1px solid ${S.border}`;
  * every card into one prompt, so an empty pack sends an empty prompt to
  * /api/quiz: a request that spends the student's quota and can only come back
  * with nothing to answer.
+ *
+ * A row says what pressing it does. A pack with a quiz left part-way says
+ * "Resume" and the question it opens on, a pack whose quiz was finished says
+ * the score to beat, and only a pack with neither says "Start quiz". See
+ * lib/quiz-picker-label.ts.
  */
 type Pack = { id: number; title: string; created_at: string } & CountedPack;
 
 export default function QuizPickerPage() {
   const { t } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
+  // What each row says in place of "Start quiz", by pack id. Empty on the
+  // server and on the first paint; filled by the load below, from this
+  // account's own keys in this browser.
+  const [labels, setLabels] = useState<Record<number, QuizPickerLabel>>({});
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -90,6 +100,14 @@ export default function QuizPickerPage() {
       if (error || !complete) console.error("[quiz] couldn't load the packs:", error ?? "incomplete");
       setLoadFailed(!!error || !complete);
       setPacks(rows);
+      // Read here, inside the effect and in the same batch as the rows, so a
+      // row is never drawn as "Start quiz" and then corrected. Browser storage
+      // only: no request is made for it, and it is keyed by this account, so
+      // the next student on a shared computer reads none of it. A pack with no
+      // cards is not a link and has nothing to say.
+      const read: Record<number, QuizPickerLabel> = {};
+      for (const pack of rows) if (cardCount(pack) > 0) read[pack.id] = readQuizPickerLabel(userId, pack.id);
+      setLabels(read);
       setLoading(false);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
@@ -156,6 +174,7 @@ export default function QuizPickerPage() {
           <ul className="rows mt-8" style={{ borderTop: LINE, borderBottom: LINE }}>
             {packs.map((pack) => {
               const count = cardCount(pack);
+              const label = labels[pack.id];
               const card = (
                 <div className="min-w-0">
                   <h2 className="truncate text-base font-medium" style={{ color: S.text }}>{pack.title}</h2>
@@ -175,9 +194,23 @@ export default function QuizPickerPage() {
                 <li key={pack.id}>
                   <Link href={`/quiz/${pack.id}`} className="group flex items-center justify-between gap-4 py-4 no-underline">
                     {card}
-                    <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium underline-offset-4 group-hover:underline" style={{ color: S.primary }}>
-                      {t("quiz.startQuiz")}
-                      <Icon name="arrowRight" aria-hidden size={14} weight={2.25} />
+                    {/* Capped as well as `shrink-0`: "Resume · question 4 of 10"
+                        is twice the width of "Start quiz", and uncapped on a
+                        320 px phone it leaves the title a few letters a line.
+                        The words wrap inside the cap and the title keeps the
+                        rest of the row. */}
+                    <span className="inline-flex max-w-[55%] shrink-0 items-center gap-1.5 text-end text-sm font-medium underline-offset-4 group-hover:underline" style={{ color: S.primary }}>
+                      <span className="tnum min-w-0">
+                        {label?.kind === "resume"
+                          ? t("quiz.resumeAt", { n: label.n, total: label.total })
+                          : label?.kind === "score"
+                            ? t("quiz.lastScore", { score: label.score, total: label.total })
+                            : t("quiz.startQuiz")}
+                      </span>
+                      {/* "Start quiz →" carries its own arrow in all ten
+                          languages (it is the Start button's label too), and
+                          the row used to draw a second one after it. */}
+                      {label && label.kind !== "start" && <Icon name="arrowRight" aria-hidden size={14} weight={2.25} className="shrink-0" />}
                     </span>
                   </Link>
                 </li>
