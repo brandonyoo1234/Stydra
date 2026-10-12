@@ -22,6 +22,7 @@
  * for. See lib/anon-quota.ts.
  */
 import { clientIp, claimDemoRead, hashIp, refundDemo } from "@/lib/anon-quota";
+import { aiPaused, aiPausedResponse } from "@/lib/ai-budget";
 import { MAX_IMAGE_BYTES, transcribeImage, visionBilled } from "@/lib/vision-extract";
 import { normalizeImageMime } from "@/lib/image-mime";
 import { megabytes } from "@/lib/upload-limits";
@@ -104,6 +105,9 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  // The owner's switch (lib/ai-budget.ts), before a read is claimed.
+  if (aiPaused()) return aiPausedResponse("api/try/photo");
 
   // One photo per request, so there is no partial-success case to account for:
   // either this read happened or it didn't.

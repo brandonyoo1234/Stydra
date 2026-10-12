@@ -35,6 +35,7 @@ import {
 } from "@/lib/plan";
 import { countThisMonth, monthStartIso, neverGenerated } from "@/lib/usage-month";
 import { countedRows, unreadableCount, type ReadFailure } from "@/lib/supabase-errors";
+import { aiPaused, aiPausedResponse, dayBudgetRefusal, overDayBudget, spendsOnAi } from "@/lib/ai-budget";
 
 export type RouteName =
   | "generate"
@@ -616,6 +617,48 @@ async function recheckQuota(
 }
 
 /**
+ * Rows on `routes` since `since`, across every account — the one count in this
+ * file that is not the caller's own, so it is read with the service role (RLS
+ * shows a caller only their rows). What it is for is lib/ai-budget.ts; it lives
+ * here because this file is where `api_usage` is queried.
+ *
+ * Null for anything that is not a number, and never a throw: the caller reads
+ * null as "couldn't tell" and lets the request through.
+ */
+async function rowsToday(routes: string[], since: string): Promise<number | null> {
+  const admin = adminClient("ai-day-budget");
+  if (!admin) return null;
+  const { count, error } = await admin
+    .from("api_usage")
+    .select("id", { count: "exact", head: true })
+    .in("route", routes)
+    .gte("created_at", since);
+  if (error || !countedRows(count)) {
+    console.error(
+      `[rate-limit] couldn't count the day's usage: ${(error ?? unreadableCount("api_usage", count)).message}`,
+    );
+    return null;
+  }
+  return count;
+}
+
+/**
+ * The day budget's verdict on a request whose own caps have all passed: a
+ * refusal for a free caller once the day's estimated spend is over the budget,
+ * null for everyone else. See lib/ai-budget.ts.
+ *
+ * Paid plans always pass, and the plan is only read once the day is over, so
+ * on an ordinary day this costs nobody a profiles read. A plan that couldn't be
+ * read there is answered the way the fair-use ceiling answers it.
+ */
+async function overBudgetRefusal(plan: () => Promise<string | null>): Promise<Response | null> {
+  if (!(await overDayBudget(rowsToday))) return null;
+  const tier = await plan();
+  if (tier === null) return usageUnavailable();
+  return planRank(tier) > planRank("free") ? null : dayBudgetRefusal();
+}
+
+/**
  * `knownPlan` is the plan when the route has already read it — same contract as
  * `enforcePlanQuota`: `undefined` means nobody has looked, `null` means somebody
  * looked and the read failed, and looking again won't help.
@@ -627,6 +670,11 @@ export async function enforceRateLimit(
   knownPlan?: string | null
 ): Promise<Response | null> {
   if (!LIMITS[route]) return null;
+
+  // The owner's switch, before anything is written: a paused request has no
+  // row to give back and reaches no model. Only routes that spend on one, so
+  // a sign-in handoff or a captions read is not taken down with the AI.
+  if (spendsOnAi(route) && aiPaused()) return aiPausedResponse(route);
 
   const token = bearer(req);
   if (!token) return null; // auth already enforced upstream
@@ -652,6 +700,18 @@ export async function enforceRateLimit(
     } catch (error) {
       console.error(`[rate-limit] recounting ${route} quota for ${userId} threw`, error);
       refused = usageUnavailable();
+    }
+    // Last, and only for a request everything above let through: the day's
+    // spend across every account. Anything it throws is "couldn't tell", which
+    // here means go ahead — the caps above are the ones that fail closed.
+    if (!refused && spendsOnAi(route)) {
+      try {
+        refused = await overBudgetRefusal(() =>
+          knownPlan === undefined ? planOf(token, userId) : Promise.resolve(knownPlan)
+        );
+      } catch (error) {
+        console.error(`[rate-limit] checking the day budget for ${route} threw`, error);
+      }
     }
     if (refused) await refundRateLimit(userId, route);
     return refused;

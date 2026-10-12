@@ -56,6 +56,7 @@
  */
 import { anthropicFetch, AI_DEADLINE_MS, AI_GENERATE_MODEL } from "@/lib/ai-error";
 import { mayHaveBilled } from "@/lib/ai-billed";
+import { aiPaused, aiPausedResponse } from "@/lib/ai-budget";
 import { coerceLocale, languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { claimDemo, clientIp, hashIp, refundDemo, releaseDemo } from "@/lib/anon-quota";
 import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
@@ -502,6 +503,11 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  // The owner's switch (lib/ai-budget.ts), after everything that costs nothing
+  // has been answered and before the visitor's one demo is claimed: a paused
+  // demo spends no attempt and asks no model.
+  if (aiPaused()) return aiPausedResponse("api/try");
 
   // The cap's identity, minted here if the visitor arrived without one. With
   // ANON_COOKIE_SECRET unset this is `{ id: null, setCookie: null }`, nothing
