@@ -777,6 +777,9 @@ const es: Dictionary = {
       "Ese archivo se descomprime en muchos más datos de los que puede usar un pack de estudio. Si es un documento real y no está dañado, divídelo en archivos más pequeños.",
     deleteFailed:
       "No se pudo eliminar tu cuenta en este momento. Inténtalo de nuevo en un momento; no se eliminó nada.",
+    // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
+    // /upload, and only when /api/health/ai itself has answered "down".
+    aiDownNote: "Esto es cosa nuestra, no de tu conexión. Este intento no se ha descontado de tu plan, lo que escribiste sigue aquí y tus tarjetas guardadas siguen funcionando.",
   },
   settings: {
     title: "Ajustes",
@@ -1098,6 +1101,9 @@ const es: Dictionary = {
       failed: "No se pudo copiar — selecciona el enlace de abajo y cópialo",
       note: "Otra persona puede pagar desde su propio móvil: el enlace abre el pago de este plan y está vinculado a tu cuenta, así que el plan llega aquí.",
     },
+    // w56 ai-down-notice: one line above the plan cards while /api/health/ai
+    // answers "down". The checkout stays as it is; this says it first.
+    aiDownNote: "Ahora mismo la creación de packs, cuestionarios y respuestas del tutor está en pausa por un problema nuestro. Las tarjetas guardadas siguen funcionando. Puedes suscribirte ahora o esperar a que vuelva.",
   },
   friends: {
     leaderboard: "🏆 Clasificación",

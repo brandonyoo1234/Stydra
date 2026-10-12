@@ -264,6 +264,11 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // the purchase lands and ignored after the mark's hour. It holds a time and
   // a plan name, and nothing that says whose.
   "stydra-upgrade-from": "DEVICE",
+  // Whether /api/health/ai last said the AI is answering, and when it was
+  // asked (lib/use-ai-health.ts). Tab-scoped sessionStorage, ignored after
+  // two minutes. It is a fact about the service and the same for every
+  // account: "ok" or "down" and a time, nothing that says who asked.
+  "stydra-ai-health": "DEVICE",
   // The funnel log's visitor id. The browser's by definition: it exists to
   // join a page view to the sign-up that may follow it, so scoping it to an
   // account would key it to the thing it was invented to observe the creation

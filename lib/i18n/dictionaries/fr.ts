@@ -777,6 +777,9 @@ const fr: Dictionary = {
       "Ce fichier se décompresse en bien plus de données qu’un pack de révision ne peut utiliser. S’il s’agit d’un vrai document et non d’un fichier corrompu, découpez-le en fichiers plus petits.",
     deleteFailed:
       "Votre compte n’a pas pu être supprimé. Réessayez dans un instant — rien n’a été supprimé.",
+    // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
+    // /upload, and only when /api/health/ai itself has answered "down".
+    aiDownNote: "Le problème vient de chez nous, pas de votre connexion. Cet essai n’a pas été décompté de votre plan, ce que vous avez saisi est toujours là et vos cartes enregistrées fonctionnent toujours.",
   },
   settings: {
     title: "Paramètres",
@@ -1098,6 +1101,9 @@ const fr: Dictionary = {
       failed: "Échec de la copie — sélectionnez le lien ci-dessous et copiez-le",
       note: "Quelqu’un d’autre peut payer depuis son propre téléphone : le lien ouvre le paiement de cette formule et il est rattaché à votre compte, donc la formule arrive ici.",
     },
+    // w56 ai-down-notice: one line above the plan cards while /api/health/ai
+    // answers "down". The checkout stays as it is; this says it first.
+    aiDownNote: "La création de packs, de quiz et de réponses du tuteur est en pause de notre côté pour le moment. Les cartes enregistrées fonctionnent toujours. Vous pouvez vous abonner maintenant ou attendre le retour à la normale.",
   },
   friends: {
     leaderboard: "🏆 Classement",

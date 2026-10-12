@@ -770,6 +770,9 @@ const hi: Dictionary = {
       "यह फ़ाइल खुलने पर इतना डेटा बनाती है जितना एक स्टडी पैक इस्तेमाल नहीं कर सकता। अगर यह सचमुच का दस्तावेज़ है, खराब फ़ाइल नहीं, तो इसे छोटी फ़ाइलों में बाँट दें।",
     deleteFailed:
       "अभी आपका खाता नहीं हटाया जा सका। थोड़ी देर में फिर कोशिश करें — कुछ भी नहीं हटाया गया।",
+    // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
+    // /upload, and only when /api/health/ai itself has answered "down".
+    aiDownNote: "यह समस्या हमारी तरफ़ है, आपके कनेक्शन की नहीं। यह कोशिश आपके प्लान में नहीं गिनी गई, आपने जो लिखा वह यहीं है, और आपके सेव किए कार्ड अब भी काम करते हैं।",
   },
   settings: {
     title: "सेटिंग्स",
@@ -1091,6 +1094,9 @@ const hi: Dictionary = {
       failed: "कॉपी नहीं हुआ — नीचे दिया लिंक चुनकर कॉपी करें",
       note: "कोई और अपने फ़ोन से भुगतान कर सकता है: यह लिंक इसी प्लान का भुगतान पेज खोलता है और आपके खाते से जुड़ा है, इसलिए प्लान यहीं आता है।",
     },
+    // w56 ai-down-notice: one line above the plan cards while /api/health/ai
+    // answers "down". The checkout stays as it is; this says it first.
+    aiDownNote: "नए पैक, क्विज़ और ट्यूटर के उत्तर बनाना अभी हमारी तरफ़ से रुका हुआ है। सेव किए कार्ड अब भी काम करते हैं। आप अभी सब्सक्राइब कर सकते हैं या इसके ठीक होने तक रुक सकते हैं।",
   },
   friends: {
     leaderboard: "🏆 लीडरबोर्ड",

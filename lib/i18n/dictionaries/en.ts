@@ -1087,6 +1087,9 @@ const en = {
       "That file unpacks to far more data than a study pack can use. If it’s a real document rather than a corrupt one, split it into smaller files.",
     deleteFailed:
       "Your account couldn’t be deleted just then. Try again in a moment — nothing was removed.",
+    // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
+    // /upload, and only when /api/health/ai itself has answered "down".
+    aiDownNote: "This is on our side, not your connection. This try was not counted against your plan, what you entered is still here, and your saved cards still work.",
   },
   settings: {
     title: "Settings",
@@ -1452,6 +1455,9 @@ const en = {
       failed: "Copy failed — select the link below and copy it",
       note: "Someone else can pay from their own phone: the link opens this plan’s checkout and is tied to your account, so the plan lands here.",
     },
+    // w56 ai-down-notice: one line above the plan cards while /api/health/ai
+    // answers "down". The checkout stays as it is; this says it first.
+    aiDownNote: "Making new packs, quizzes and tutor answers is paused on our side right now. Saved cards still work. You can subscribe now or wait until it is back.",
   },
   friends: {
     leaderboard: "🏆 Leaderboard",

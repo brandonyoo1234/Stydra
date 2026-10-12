@@ -856,6 +856,9 @@ const ko: Dictionary = {
       "그 파일은 압축을 풀면 학습 팩이 다룰 수 있는 양을 크게 넘어섭니다. 손상된 파일이 아니라 실제 문서라면 더 작은 파일로 나눠 주세요.",
     deleteFailed:
       "방금 계정을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요 — 삭제된 것은 없습니다.",
+    // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
+    // /upload, and only when /api/health/ai itself has answered "down".
+    aiDownNote: "지금은 저희 쪽 문제이며, 인터넷 연결 문제가 아닙니다. 이번 시도는 플랜 사용량에 포함되지 않았고, 입력한 내용은 그대로 있으며, 저장한 카드는 계속 공부할 수 있습니다.",
   },
   settings: {
     title: "설정",
@@ -1187,6 +1190,9 @@ const ko: Dictionary = {
       failed: "복사하지 못했습니다 — 아래 링크를 선택해 복사하세요",
       note: "다른 사람이 자기 휴대폰에서 결제할 수 있습니다. 링크는 이 플랜의 결제 페이지를 열고 회원님 계정에 연결되어 있어, 플랜은 이 계정에 적용됩니다.",
     },
+    // w56 ai-down-notice: one line above the plan cards while /api/health/ai
+    // answers "down". The checkout stays as it is; this says it first.
+    aiDownNote: "지금은 저희 쪽 문제로 새 팩, 퀴즈, 튜터 답변 만들기가 잠시 멈춰 있습니다. 저장한 카드는 계속 공부할 수 있습니다. 지금 구독해도 되고, 복구된 뒤에 해도 됩니다.",
   },
   friends: {
     leaderboard: "🏆 리더보드",

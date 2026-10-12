@@ -743,6 +743,9 @@ const zh: Dictionary = {
       "这个文件解压后的数据量远超学习包能处理的范围。如果它是正常文档而非损坏文件，请拆分成更小的文件。",
     deleteFailed:
       "刚才无法删除你的账号。请稍后再试——没有任何内容被删除。",
+    // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
+    // /upload, and only when /api/health/ai itself has answered "down".
+    aiDownNote: "这是我们这边的问题，不是你的网络。这次尝试没有计入你的方案用量，你输入的内容还在，已保存的卡片也照常可用。",
   },
   settings: {
     title: "设置",
@@ -1064,6 +1067,9 @@ const zh: Dictionary = {
       failed: "复制失败——请选中下面的链接并复制",
       note: "别人可以用自己的手机付款：这个链接打开的是这个方案的付款页面，并且绑定你的账号，所以方案会落在这里。",
     },
+    // w56 ai-down-notice: one line above the plan cards while /api/health/ai
+    // answers "down". The checkout stays as it is; this says it first.
+    aiDownNote: "目前我们这边出了问题，暂时无法生成新的学习包、测验和导师回复。已保存的卡片照常可用。你可以现在订阅，也可以等恢复后再订阅。",
   },
   friends: {
     leaderboard: "🏆 排行榜",

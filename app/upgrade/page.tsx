@@ -34,6 +34,8 @@ import { useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
 import { Icon } from "@/components/Icon";
 import { CHECKOUT_FAQ } from "@/lib/faq";
+import { useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 
 /**
  * Which offer these rows are about, on both halves of shown→checkout.
@@ -240,6 +242,11 @@ export default function UpgradePage() {
   // took — same rule as components/UpgradeWall. A signed-out reader counts,
   // because since live#5 they are shown the same offer as a free account.
   useFunnelOnce("upgrade_shown", plan === "free" || signedOut, { userId: userId ?? undefined, refusalCode: SURFACE });
+
+  // Asked once, on arrival, of a route the CDN answers from its cache: whether
+  // the AI every plan on this page sells is answering. Only a "down" from the
+  // route itself draws anything — see lib/use-ai-health.ts.
+  const aiDown = useAiDown(true);
 
   // Guard shapes only — `plan === "pro" && …` — never a ternary on the name:
   // a ternary's else branch decides something about a tier this build has
@@ -796,6 +803,15 @@ export default function UpgradePage() {
         {planFailed && (
           <LoadFailed onRetry={() => { setPlanFailed(false); setReloadKey((k) => k + 1); }} />
         )}
+
+        {/* Said before the buttons and not instead of them. While the AI is
+            down a plan bought here fails on its first Generate, and the first
+            thing a new payer would write is a refund request; told first, it
+            is their call, and the checkout below is untouched. No room is
+            held for it: it is drawn on the rare day /api/health/ai answers
+            "down", and a reserved line would cost every other visitor the
+            rows tests/upgrade-buy-above-fold.test.ts counts. */}
+        {aiDown && <AiDownNote className="mt-5" text={t("upgrade.aiDownNote")} />}
 
         {/* `mt-6` on a phone, where the heading is all that stands above the
             cards now: at 320x568 in Sinhala the last 8px of it were what still

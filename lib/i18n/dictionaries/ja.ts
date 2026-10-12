@@ -745,6 +745,9 @@ const ja: Dictionary = {
       "このファイルは展開すると、学習パックで扱える量をはるかに超えるデータになります。壊れたファイルではなく本物の文書なら、小さく分割してください。",
     deleteFailed:
       "アカウントを削除できませんでした。少し時間をおいてお試しください。何も削除されていません。",
+    // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
+    // /upload, and only when /api/health/ai itself has answered "down".
+    aiDownNote: "これはこちら側の問題で、お使いの接続のせいではありません。今回の試行はプランの利用回数に数えられていません。入力した内容はそのまま残っていて、保存済みのカードも引き続き使えます。",
   },
   settings: {
     title: "設定",
@@ -1066,6 +1069,9 @@ const ja: Dictionary = {
       failed: "コピーできませんでした——下のリンクを選択してコピーしてください",
       note: "ほかの人が自分のスマホから支払えます。リンクはこのプランの支払いページを開き、あなたのアカウントに紐づいているので、プランはこのアカウントに反映されます。",
     },
+    // w56 ai-down-notice: one line above the plan cards while /api/health/ai
+    // answers "down". The checkout stays as it is; this says it first.
+    aiDownNote: "現在、こちら側の問題で、新しいパック、クイズ、チューターの返答の作成を一時停止しています。保存済みのカードは引き続き使えます。今すぐ登録することも、復旧を待つこともできます。",
   },
   friends: {
     leaderboard: "🏆 ランキング",

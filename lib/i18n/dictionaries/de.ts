@@ -773,6 +773,9 @@ const de: Dictionary = {
       "Diese Datei entpackt sich zu weit mehr Daten, als ein Lernpaket verwenden kann. Wenn es ein echtes Dokument und keine beschädigte Datei ist, teile sie in kleinere Dateien auf.",
     deleteFailed:
       "Dein Konto konnte gerade nicht gelöscht werden. Versuch es gleich noch einmal — es wurde nichts entfernt.",
+    // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
+    // /upload, and only when /api/health/ai itself has answered "down".
+    aiDownNote: "Das liegt an uns, nicht an deiner Verbindung. Dieser Versuch wurde nicht auf deinen Plan angerechnet, deine Eingabe ist noch da und deine gespeicherten Karten funktionieren weiter.",
   },
   settings: {
     title: "Einstellungen",
@@ -1097,6 +1100,9 @@ const de: Dictionary = {
       failed: "Kopieren fehlgeschlagen — markiere den Link unten und kopiere ihn",
       note: "Jemand anderes kann von seinem eigenen Handy bezahlen: Der Link öffnet die Kasse für diesen Tarif und ist mit deinem Konto verknüpft, der Tarif landet also hier.",
     },
+    // w56 ai-down-notice: one line above the plan cards while /api/health/ai
+    // answers "down". The checkout stays as it is; this says it first.
+    aiDownNote: "Das Erstellen neuer Pakete, Quiz und Tutor-Antworten ist bei uns gerade pausiert. Gespeicherte Karten funktionieren weiter. Du kannst jetzt abonnieren oder warten, bis es wieder läuft.",
   },
   friends: {
     leaderboard: "🏆 Rangliste",

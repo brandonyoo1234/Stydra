@@ -72,6 +72,8 @@ import {
 } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 import { nothingArrivedKey, pressedOffline } from "@/lib/upload-press";
 import { useSingleFlight } from "@/lib/single-flight";
 import { track } from "@/lib/pixel-boot";
@@ -758,6 +760,23 @@ function UploadForm() {
   // Only "free": Pro and Max have no finite pack quota, so the server can never
   // refuse a paid plan here — see PLAN_PACK_QUOTA in lib/plan.ts.
   const [quota, setQuota] = useState<"free" | null>(null);
+  /**
+   * The sentence of the last failure whose code said the model did not answer
+   * (`ai_unavailable`, `ai_busy`), kept beside `error` and not inside it.
+   *
+   * "Couldn't reach the AI just now. Try again in a moment." is right for a
+   * blip and wrong for an outage that lasts hours: it reads as the student's
+   * connection, and three presses get the same line three times. So while that
+   * sentence is the one on screen, and only then, /api/health/ai is asked
+   * (lib/use-ai-health.ts), and if it says the AI is down a second line under
+   * the alert says whose side this is on.
+   *
+   * Compared by sentence so nothing has to be cleared: `setError` keeps its
+   * two arguments and its nineteen callers, and any other failure, or no
+   * failure, is a different string and takes the line away by itself.
+   */
+  const [aiFailure, setAiFailure] = useState<string | null>(null);
+  const aiDown = useAiDown(error !== null && !quota && error === aiFailure);
   /**
    * Where the free wall stands: under the meter when the mount raised it, under
    * the button when a press did.
@@ -1718,7 +1737,11 @@ function UploadForm() {
         }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });
         r = await readApi<{ text: string; truncated?: boolean }>(res);
       }
-      if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "uploads.failed"));
+      if (!r.ok) {
+        const message = apiErrorMessage(r, t, "uploads.failed");
+        if (isAiOutageCode(r.code)) setAiFailure(message);
+        throw new UserFacingError(message);
+      }
       // Before the write, because this is the write it is the undo for. Empty
       // is null rather than "": an undo that puts an empty box back is a button
       // that throws the extraction away, which is what Clear is for.
@@ -1775,7 +1798,11 @@ function UploadForm() {
         body: JSON.stringify({ url: youtubeUrl, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ text: string }>(res);
-      if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "upload.errTranscript"));
+      if (!r.ok) {
+        const message = apiErrorMessage(r, t, "upload.errTranscript");
+        if (isAiOutageCode(r.code)) setAiFailure(message);
+        throw new UserFacingError(message);
+      }
       setReplacedNotes(notesRef.current.trim() ? notesRef.current : null);
       setNotes(r.data.text);
       setThinExtract(tooLittleMaterial(r.data.text));
@@ -2089,6 +2116,7 @@ function UploadForm() {
           setStreaming(false);
           return;
         }
+        if (!r.ok && isAiOutageCode(r.code)) setAiFailure(message);
         throw new UserFacingError(message);
       }
       // Read before the body, because the body is a stream this function
@@ -3184,6 +3212,18 @@ function UploadForm() {
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
               </div>
+            )}
+            {/* Under the alert and outside its red box: the failure has been
+                said, and this is the part that is not one. Drawn only when
+                the health route itself answered "down" — a check that could
+                not be read leaves the screen as it was. */}
+            {aiDown && (
+              <AiDownNote className="mt-3" text={t("errors.aiDownNote")}>
+                <Link href="/review" className="inline-block py-1 font-medium underline underline-offset-2"
+                  style={{ color: S.primary }}>
+                  {t("review.dailyReview")}
+                </Link>
+              </AiDownNote>
             )}
 
             {/* The one line on this screen that says what is being read, and
