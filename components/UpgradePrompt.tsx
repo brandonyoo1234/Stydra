@@ -11,6 +11,8 @@ import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { useFunnelOnce } from "@/lib/use-funnel";
+import { useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 
 /**
  * Which offer these rows are about, on both halves of shown→checkout.
@@ -77,6 +79,12 @@ export function UpgradePrompt({
   // is not an interest signal an ad account should be optimising towards.
   useFunnelOnce("upgrade_shown", kind === "free", { userId: userId ?? undefined, refusalCode: SURFACE });
 
+  // The wall stays through an AI outage, because the allowance really is
+  // spent. What changes is that the button under it sells a plan whose first
+  // Generate would fail today, so the same sentence /upgrade carries is said
+  // here, above the button. Asked only on the branch that names a price.
+  const aiDown = useAiDown(kind === "free");
+
   // A paid subscriber switching tiers goes through the customer portal, which
   // prorates. Sending them to a second checkout would charge them twice.
   if (kind === "plan") {
@@ -115,6 +123,7 @@ export function UpgradePrompt({
           region takes the lower 8px of that and this keeps the upper 8,
           which leaves it 46 where a 12px gap left it 40. Side by side the
           gap is still 12. */}
+      {aiDown && <AiDownNote className="mt-3" text={t("upgrade.aiDownNote")} />}
       <div className="mt-3 flex items-center gap-x-3 gap-y-4 flex-wrap">
         <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE} className="btn-glow relative tap tap-tall px-3 py-1.5 text-xs">
           {/* The first payment, not the recurring one — the discount is on the

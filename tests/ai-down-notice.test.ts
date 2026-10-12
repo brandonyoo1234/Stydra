@@ -17,14 +17,22 @@
  *  - the cost. One GET per tab per two minutes, across both screens and
  *    across a reload, and none at all on /upload until an AI failure is on
  *    screen.
+ *  - the end of it. A "down" is asked again when its two minutes are up and
+ *    when the tab comes back to the front, so a tab left open stops saying
+ *    "paused" once the route says otherwise; nothing else is ever re-asked.
+ *  - the screens that sell. /upgrade's line is pinned out of the flow, so its
+ *    late arrival moves no Buy button; the dashboard's nudge and the pack
+ *    page's Pro offer are not drawn or counted while the AI is down; the
+ *    quota wall stays and says the same sentence above its button.
  *  - the wiring, read from the source: who asks, when, and what is drawn.
  *  - the two sentences, in all ten languages.
  */
-import { test, beforeEach, afterEach } from "node:test";
+import { test, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 
 import {
   AI_HEALTH_PATH, AI_HEALTH_TTL_MS, aiHealth, forgetAiHealth, isAiOutageCode, readAiHealth,
+  watchAiHealth, type AiHealth,
 } from "../lib/use-ai-health";
 import { LOCALES } from "../lib/i18n/config";
 import { sources, src } from "./source-scan";
@@ -124,6 +132,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  mock.timers.reset();
+  if (hadDocument) Object.defineProperty(globalThis, "document", hadDocument);
+  else delete (globalThis as { document?: unknown }).document;
   globalThis.fetch = realFetch;
   forgetAiHealth();
   if (hadStorage) Object.defineProperty(globalThis, "sessionStorage", hadStorage);
@@ -184,30 +195,234 @@ test("storage that throws, or holds something else, costs one request and no err
   }
 });
 
+// ── the end of the outage ────────────────────────────────────────────────────
+
+const hadDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+
+/** The part of a tab the watcher touches: whether it is in front, and who is listening. */
+function tab() {
+  const listeners = new Set<() => void>();
+  const doc = {
+    visibilityState: "visible" as "visible" | "hidden",
+    addEventListener: (type: string, fn: () => void) => { if (type === "visibilitychange") listeners.add(fn); },
+    removeEventListener: (type: string, fn: () => void) => { if (type === "visibilitychange") listeners.delete(fn); },
+  };
+  Object.defineProperty(globalThis, "document", { configurable: true, value: doc });
+  return {
+    listeners,
+    show(state: "visible" | "hidden") {
+      doc.visibilityState = state;
+      for (const fn of [...listeners]) fn();
+    },
+  };
+}
+
+/** Let a fetch that has been answered reach the watcher. Not a timer, so the clock stays put. */
+const landed = async () => { for (let i = 0; i < 5; i++) await new Promise<void>((r) => setImmediate(r)); };
+
+/** A clock the test moves, for the timer and for the answer's two-minute lifetime alike. */
+function clock() {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_700_000_000_000 });
+}
+
+test("a down is asked again when its two minutes are up, and the line goes when the answer changes", async () => {
+  clock();
+  tab();
+  const heard: AiHealth[] = [];
+  const stop = watchAiHealth((v) => heard.push(v));
+  await landed();
+  assert.deepEqual(heard, ["down"]);
+  assert.equal(asked, 1);
+
+  // Not before: one GET per two minutes is the whole budget.
+  mock.timers.tick(AI_HEALTH_TTL_MS - 1);
+  await landed();
+  assert.equal(asked, 1);
+
+  // Still down the second time, so it is asked a third.
+  mock.timers.tick(1_000);
+  await landed();
+  assert.equal(asked, 2);
+  assert.deepEqual(heard, ["down", "down"]);
+
+  answer = json(200, { ok: true });
+  mock.timers.tick(AI_HEALTH_TTL_MS + 1_000);
+  await landed();
+  assert.equal(asked, 3);
+  assert.deepEqual(heard, ["down", "down", "ok"]);
+
+  // And an "ok" is the end of the asking: there is no line left to take back.
+  mock.timers.tick(10 * AI_HEALTH_TTL_MS);
+  await landed();
+  assert.equal(asked, 3);
+  stop();
+});
+
+test("an ok and an unreadable check are asked once and never again", async () => {
+  for (const once of [json(200, { ok: true }), text(502, "Bad Gateway")]) {
+    clock();
+    const t = tab();
+    forgetAiHealth();
+    asked = 0;
+    answer = once;
+    const heard: AiHealth[] = [];
+    const stop = watchAiHealth((v) => heard.push(v));
+    await landed();
+    mock.timers.tick(10 * AI_HEALTH_TTL_MS);
+    await landed();
+    t.show("hidden");
+    t.show("visible");
+    await landed();
+    assert.equal(asked, 1);
+    assert.equal(heard.length, 1);
+    assert.notEqual(heard[0], "down");
+    stop();
+    mock.timers.reset();
+  }
+});
+
+test("a hidden tab does not ask, and coming back to the front asks at once", async () => {
+  clock();
+  const t = tab();
+  const heard: AiHealth[] = [];
+  const stop = watchAiHealth((v) => heard.push(v));
+  await landed();
+  assert.equal(asked, 1);
+
+  // Back and forth inside the two minutes: the answer is fresh, nothing is asked.
+  t.show("hidden");
+  t.show("visible");
+  await landed();
+  assert.equal(asked, 1);
+
+  t.show("hidden");
+  mock.timers.tick(5 * AI_HEALTH_TTL_MS);
+  await landed();
+  assert.equal(asked, 1, "no request from a tab nobody is looking at");
+
+  answer = json(200, { ok: true });
+  t.show("visible");
+  await landed();
+  assert.equal(asked, 2);
+  assert.deepEqual(heard, ["down", "ok"]);
+  stop();
+});
+
+test("leaving the screen takes the timer and the listener with it", async () => {
+  clock();
+  const t = tab();
+  const heard: AiHealth[] = [];
+  const stop = watchAiHealth((v) => heard.push(v));
+  assert.equal(t.listeners.size, 1);
+  await landed();
+  stop();
+  assert.equal(t.listeners.size, 0);
+  mock.timers.tick(5 * AI_HEALTH_TTL_MS);
+  await landed();
+  assert.equal(asked, 1);
+  assert.deepEqual(heard, ["down"]);
+
+  // Left while the first answer was still on its way: it is not delivered.
+  forgetAiHealth();
+  const late: AiHealth[] = [];
+  watchAiHealth((v) => late.push(v))();
+  await landed();
+  mock.timers.tick(5 * AI_HEALTH_TTL_MS);
+  await landed();
+  assert.deepEqual(late, []);
+  assert.equal(asked, 2);
+  assert.equal(t.listeners.size, 0);
+});
+
 // ── the wiring ───────────────────────────────────────────────────────────────
 
 const hook = withoutComments(src("lib/use-ai-health.ts"));
 const upgrade = withoutComments(src("app/upgrade/page.tsx"));
 const upload = withoutComments(src("app/upload/page.tsx"));
 const note = withoutComments(src("components/AiDownNote.tsx"));
+const nudge = withoutComments(src("components/UpgradeNudge.tsx"));
+const prompt = withoutComments(src("components/UpgradePrompt.tsx"));
+const packPage = withoutComments(src("app/pack/[id]/page.tsx"));
 
-test("the hook asks only while its argument holds, and only a down draws", () => {
+test("the hook asks only while its argument holds, keeps watching a down, and only a down draws", () => {
+  const verdict = hook.slice(hook.indexOf("export function useAiVerdict("), hook.indexOf("export function useAiDown("));
+  assert.match(verdict, /useEffect\(\(\) => \{\s*if \(!when\) return;\s*return watchAiHealth\(setHeard\);\s*\}, \[when\]\);/);
+  assert.match(verdict, /return when \? heard : null;/);
   const body = hook.slice(hook.indexOf("export function useAiDown("));
-  assert.match(body, /useEffect\(\(\) => \{\s*if \(!when\) return;/);
-  assert.match(body, /setDown\(v === "down"\)/);
-  assert.match(body, /return when && down;/);
-  assert.match(body, /\}, \[when\]\);/);
+  assert.match(body, /return useAiVerdict\(when\) === "down";/);
+  // The watcher asks through the shared memo, never the route itself, and the
+  // only thing it sets a timer for is a down.
+  const watch = hook.slice(hook.indexOf("export function watchAiHealth("), hook.indexOf("export function useAiVerdict("));
+  assert.match(watch, /void aiHealth\(\)\.then\(/);
+  assert.doesNotMatch(watch, /readAiHealth|fetch\(|setInterval/);
+  assert.match(watch, /timer = down \? setTimeout\(due, AGAIN_MS\) : undefined;/);
+  assert.match(hook, /const AGAIN_MS = AI_HEALTH_TTL_MS \+ \d+;/);
 });
 
-test("/upgrade asks once on arrival and draws the line above the plan cards, checkout untouched", () => {
+test("/upgrade asks once on arrival and pins the line out of the flow, before the plan cards, checkout untouched", () => {
   assert.match(upgrade, /import \{ useAiDown \} from "@\/lib\/use-ai-health";/);
   assert.equal(upgrade.split("useAiDown(").length - 1, 1);
   assert.match(upgrade, /const aiDown = useAiDown\(true\);/);
-  const line = upgrade.indexOf('{aiDown && <AiDownNote className="mt-5" text={t("upgrade.aiDownNote")} />}');
+  // A `fixed` box takes no room, so the cards under it stand where they stood
+  // before the answer came. The paragraph is its only child.
+  const drawn = upgrade.match(/\{aiDown && \(\s*<div className="([^"]*)" style=\{\{ background: S\.bg, borderBottom: LINE \}\}>\s*<AiDownNote className="[^"]*" text=\{t\("upgrade\.aiDownNote"\)\} \/>\s*<\/div>\s*\)\}/);
+  assert.ok(drawn, "the line, alone inside its strip");
+  const classes = drawn[1].split(" ");
+  for (const c of ["fixed", "inset-x-0", "top-0", "safe-top"]) assert.ok(classes.includes(c), c);
+  assert.ok(!classes.some((c) => /^(sticky|relative|static|absolute)$/.test(c)));
   const grid = upgrade.indexOf("{cards.map((p) => (");
-  assert.ok(line > 0 && grid > 0 && line < grid, "the line is drawn, and before the cards");
+  assert.ok(drawn.index! > 0 && grid > 0 && drawn.index! < grid, "before the cards");
+  // In the flow it is drawn nowhere: this is the only AiDownNote on the page.
+  assert.equal(upgrade.split("<AiDownNote").length - 1, 1);
   // The line is the only thing `aiDown` decides: no button, link or price reads it.
   assert.equal((upgrade.match(/\baiDown\b/g) ?? []).length, 2);
+});
+
+test("the dashboard's nudge is not drawn while the AI is down, and is not counted until that is known", () => {
+  assert.match(nudge, /import \{ useAiVerdict \} from "@\/lib\/use-ai-health";/);
+  // Asked only when the card would be drawn anyway.
+  assert.match(nudge, /const ai = useAiVerdict\(shows\);/);
+  assert.equal(nudge.split("useAiVerdict(").length - 1, 1);
+  assert.match(nudge, /if \(!shows\) return null;\s*if \(ai === "down"\) return null;/);
+  assert.match(nudge, /useFunnelOnce\("upgrade_shown", shows && ai !== null && ai !== "down" && !reported, \{/);
+  assert.equal(nudge.split('useFunnelOnce("upgrade_shown"').length - 1, 1);
+  // Hooks before the early returns, the price after them.
+  assert.ok(nudge.indexOf("useAiVerdict(shows)") < nudge.indexOf("if (!shows) return null;"));
+  assert.ok(nudge.indexOf('if (ai === "down") return null;') < nudge.indexOf("<CheckoutLink"));
+});
+
+test("the pack page's Pro offer is not drawn while the AI is down, in any of its shapes, and is not counted", () => {
+  assert.match(packPage, /import \{ useAiVerdict \} from "@\/lib\/use-ai-health";/);
+  assert.equal(packPage.split("useAiVerdict(").length - 1, 1);
+  // Inside the panel, so both of its mounts and all three of its shapes obey.
+  const at = packPage.indexOf("\nfunction ProOffer(");
+  const offer = packPage.slice(at, packPage.indexOf("\nfunction ", at + 1));
+  assert.ok(at > 0 && offer.length > 500);
+  assert.match(offer, /const ai = useAiVerdict\(true\);\s*const counts = ai !== null && ai !== "down";/);
+  // Before the first thing it draws: nothing of the panel is above this line.
+  const gone = offer.indexOf('if (ai === "down") return null;');
+  assert.ok(gone > 0, "drawn through an outage");
+  assert.ok(gone < offer.search(/return \(\s*</), "a shape of the panel is drawn before the outage is asked about");
+  assert.ok(gone < offer.indexOf("<CheckoutLink"));
+  // The impression waits for the answer, and is taken up when it comes.
+  assert.match(offer, /if \(!el \|\| !onSeen \|\| !counts\) return;/);
+  assert.match(offer, /\}, \[onSeen, counts\]\);/);
+  assert.ok(offer.indexOf("[onSeen, counts]") < gone, "hooks cannot be called after an early return");
+  assert.equal(offer.split("onSeen()").length - 1, 2);
+});
+
+test("the quota wall stays through an outage and says so above its button", () => {
+  assert.match(prompt, /import \{ useAiDown \} from "@\/lib\/use-ai-health";/);
+  assert.match(prompt, /import \{ AiDownNote \} from "@\/components\/AiDownNote";/);
+  // Asked only on the branch that names a price.
+  assert.match(prompt, /const aiDown = useAiDown\(kind === "free"\);/);
+  const line = prompt.indexOf('{aiDown && <AiDownNote className="mt-3" text={t("upgrade.aiDownNote")} />}');
+  const buy = prompt.indexOf("<CheckoutLink");
+  assert.ok(line > 0 && buy > 0 && line < buy, "the line, before the button");
+  assert.equal(prompt.slice(line, buy).replace(/\s/g, "").indexOf("</div>"), -1, "and in the same block as it");
+  // Nothing but the line reads the verdict: the wall, its count and its button are as they were.
+  assert.equal((prompt.match(/\baiDown\b/g) ?? []).length, 2);
+  assert.match(prompt, /useFunnelOnce\("upgrade_shown", kind === "free", \{/);
 });
 
 test("/upload never asks on arrival: the hook's argument is an AI failure on screen", () => {
@@ -259,11 +474,30 @@ test("no other screen fetches the health route", () => {
     .map(([rel]) => rel)
     .sort();
   assert.deepEqual(askers, ["lib/use-ai-health.ts"]);
+  // Who may draw by the answer. A list a screen has to be on, not a list every
+  // one of these has to be using: each of them shows an offer to buy or an AI
+  // failure, and a file that is neither has no business asking.
+  const allowed = new Set([
+    "lib/use-ai-health.ts",
+    "app/upgrade/page.tsx",
+    "app/upload/page.tsx",
+    "components/UpgradeNudge.tsx",
+    "components/UpgradePrompt.tsx",
+    "app/pack/[id]/page.tsx",
+    "app/quiz/[id]/page.tsx",
+    "app/ai-tutor-chrome.tsx",
+    "app/solve/page.tsx",
+    "app/voice-tutor/page.tsx",
+    "app/try/page.tsx",
+  ]);
   const users = sources()
-    .filter(([, source]) => /\buseAiDown\(/.test(withoutComments(source)))
+    .filter(([, source]) => /\b(?:useAiDown|useAiVerdict|watchAiHealth)\(/.test(withoutComments(source)))
     .map(([rel]) => rel)
     .sort();
-  assert.deepEqual(users, ["app/upgrade/page.tsx", "app/upload/page.tsx", "lib/use-ai-health.ts"]);
+  assert.deepEqual(users.filter((rel) => !allowed.has(rel)), []);
+  for (const mine of ["lib/use-ai-health.ts", "app/upgrade/page.tsx", "app/upload/page.tsx", "components/UpgradeNudge.tsx", "components/UpgradePrompt.tsx", "app/pack/[id]/page.tsx"]) {
+    assert.ok(users.includes(mine), mine);
+  }
 });
 
 // ── the sentences ────────────────────────────────────────────────────────────

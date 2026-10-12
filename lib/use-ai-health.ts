@@ -132,25 +132,86 @@ export function forgetAiHealth(keepStored = false) {
 }
 
 /**
+ * How long after a "down" the question is put again: the answer's lifetime and
+ * a little, so the timer's own question is never answered from memory.
+ */
+const AGAIN_MS = AI_HEALTH_TTL_MS + 250;
+
+/**
+ * Ask now, and keep asking for as long as the answer is "down".
+ *
+ * One answer per mount was the first version, and it left a tab that had been
+ * open through an outage saying "paused on our side" after the outage was
+ * over, for as long as the tab lived: the two-minute lifetime above only helps
+ * a caller who asks again, and nobody did. So a "down" is asked again when its
+ * lifetime is up, and nothing else is: "ok" and "unknown" draw nothing, and a
+ * screen with nothing on it has no line to take back.
+ *
+ * A hidden tab does not ask. Its timer runs out and is not set again, and the
+ * tab coming back to the front is what asks, at once. Coming back while the
+ * timer is still running asks nothing: the answer is under two minutes old.
+ * Either way it is `aiHealth()` that is called, so every screen in the tab
+ * shares the one GET per two minutes.
+ *
+ * Returns the stop: the timer and the listener both go with the screen.
+ */
+export function watchAiHealth(heard: (v: AiHealth) => void): () => void {
+  let alive = true;
+  let down = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const shown = () => document.visibilityState !== "hidden";
+  const ask = () => {
+    void aiHealth().then((v) => {
+      if (!alive) return;
+      down = v === "down";
+      heard(v);
+      clearTimeout(timer);
+      timer = down ? setTimeout(due, AGAIN_MS) : undefined;
+    });
+  };
+  const due = () => {
+    timer = undefined;
+    if (shown()) ask();
+  };
+  const back = () => {
+    if (alive && down && timer === undefined && shown()) ask();
+  };
+  document.addEventListener("visibilitychange", back);
+  ask();
+  return () => {
+    alive = false;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", back);
+  };
+}
+
+/**
+ * The answer while `when` holds, and null until there is one.
+ *
+ * For a screen that has to tell "not down" from "not asked yet". An offer to
+ * buy is drawn while the question is out, because holding it back would move
+ * the page under a thumb on every ordinary day; it is counted as shown only
+ * once the answer is in and is not "down", so an offer taken back a moment
+ * later is not a row in the funnel.
+ */
+export function useAiVerdict(when: boolean): AiHealth | null {
+  const [heard, setHeard] = useState<AiHealth | null>(null);
+  useEffect(() => {
+    if (!when) return;
+    return watchAiHealth(setHeard);
+  }, [when]);
+  return when ? heard : null;
+}
+
+/**
  * True once the route has said the AI is down, and only while `when` holds.
  *
  * `when` is the whole point of the argument. /upgrade passes `true`, because
  * the question there is "should this person be told before they pay". /upload
  * passes "an AI failure is on screen", so a student who never meets a failure
  * never causes a request, and the first paint of the busiest signed-in screen
- * is what it was.
+ * is what it was. The offers to buy pass "this offer is being drawn".
  */
 export function useAiDown(when: boolean): boolean {
-  const [down, setDown] = useState(false);
-  useEffect(() => {
-    if (!when) return;
-    let alive = true;
-    void aiHealth().then((v) => {
-      if (alive) setDown(v === "down");
-    });
-    return () => {
-      alive = false;
-    };
-  }, [when]);
-  return when && down;
+  return useAiVerdict(when) === "down";
 }

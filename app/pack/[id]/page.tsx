@@ -81,6 +81,7 @@ import { SharePromptCard } from "@/components/SharePromptCard";
 import { isSamplePackTitle, ownsPackBesides } from "@/lib/demo-packs/titles";
 import { nextReview } from "@/lib/next-review";
 import { useFunnelOnce } from "@/lib/use-funnel";
+import { useAiVerdict } from "@/lib/use-ai-health";
 import {
   coerceConcepts,
   coerceSteps,
@@ -170,6 +171,14 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * (lib/use-in-app-browser.ts), and a new tab is where this funnel dies.
  *
  * `onSeen` is how the impression is counted. See the note over `offersUpgrade`.
+ *
+ * Not drawn while the AI is down (lib/use-ai-health.ts), in any of its three
+ * shapes: each is a sentence about what Pro generates, and through an outage
+ * the first Generate a new payer presses fails. It asks here, where the panel
+ * is, so the page's own gate is untouched and a subscriber or a visitor to a
+ * shared pack, who mount none, cost no request. While the question is out the
+ * panel is drawn as on any other day, and `onSeen` waits for the answer: a
+ * panel taken back a moment later was never an offer.
  */
 function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false, onSeen, className }: {
   userId: string | null;
@@ -201,10 +210,12 @@ function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false
   // What a first payment actually settles at, or null with no code running.
   const first = firstPaymentOf("pro", price);
   const box = useRef<HTMLElement | null>(null);
+  const ai = useAiVerdict(true);
+  const counts = ai !== null && ai !== "down";
 
   useEffect(() => {
     const el = box.current;
-    if (!el || !onSeen) return;
+    if (!el || !onSeen || !counts) return;
     // No IntersectionObserver — an old browser, or a test renderer — counts on
     // mount instead of never: the fallback that over-counts is the one that
     // keeps the denominator a denominator.
@@ -225,7 +236,9 @@ function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false
     }, { rootMargin: "0px 0px -80px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [onSeen]);
+  }, [onSeen, counts]);
+
+  if (ai === "down") return null;
 
   // Bigger than Free builds, so it was built at Pro size — normally the
   // reverse trial's first pack. One line, muted, no panel: below "Start

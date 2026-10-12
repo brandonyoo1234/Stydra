@@ -13,6 +13,7 @@ import { YearlyAlt } from "@/components/YearlyAlt";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
+import { useAiVerdict } from "@/lib/use-ai-health";
 
 /**
  * Which offer these rows are about, on both halves of shown→checkout.
@@ -153,6 +154,14 @@ export default function UpgradeNudge({
 
   const shows = nudgeShows(plan, packsCount, threshold, dismissed);
 
+  // Not while the AI is down (lib/use-ai-health.ts). Every line of this card
+  // is about what Pro generates, and through an outage the first Generate a
+  // new payer presses fails; /upgrade says so beside its prices, and a card on
+  // the home screen has no room to. Asked only when the card would be drawn,
+  // so a paid plan, a small library and a dismissal still cost no request.
+  // While the question is out the card is drawn as on any other day.
+  const ai = useAiVerdict(shows);
+
   // The denominator for nudge→checkout. Fired on the render that shows the
   // card, which is not the mount: `dismissed` is null until a storage read has
   // answered, and this component draws nothing until it has.
@@ -165,11 +174,15 @@ export default function UpgradeNudge({
   // `&& !reported` is the de-duplication described on the prop: the screen that
   // already counted this impression passes it, and the count stays one per
   // screen rather than one per component that happens to hold a price.
-  useFunnelOnce("upgrade_shown", shows && !reported, { userId: userId ?? undefined, refusalCode: SURFACE });
+  //
+  // `ai !== null`: counted once the health answer is in, so a card taken back
+  // a moment after it was drawn (the answer was "down") was never an offer.
+  useFunnelOnce("upgrade_shown", shows && ai !== null && ai !== "down" && !reported, { userId: userId ?? undefined, refusalCode: SURFACE });
 
   const first = firstPaymentOf("pro", t(PRICE_KEY.pro));
 
   if (!shows) return null;
+  if (ai === "down") return null;
 
   return (
     <div className="relative rounded-xl p-5 sm:p-6 overflow-hidden"

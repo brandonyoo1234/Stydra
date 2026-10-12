@@ -807,11 +807,22 @@ export default function UpgradePage() {
         {/* Said before the buttons and not instead of them. While the AI is
             down a plan bought here fails on its first Generate, and the first
             thing a new payer would write is a refund request; told first, it
-            is their call, and the checkout below is untouched. No room is
-            held for it: it is drawn on the rare day /api/health/ai answers
-            "down", and a reserved line would cost every other visitor the
-            rows tests/upgrade-buy-above-fold.test.ts counts. */}
-        {aiDown && <AiDownNote className="mt-5" text={t("upgrade.aiDownNote")} />}
+            is their call, and the checkout below is untouched.
+
+            Pinned to the top of the screen, out of the page's flow. The answer
+            arrives after the first paint, and written as a paragraph above the
+            cards it pushed Get Pro down by its own height (88 to 134px on a
+            phone) at the moment a thumb was on its way there. A strip that is
+            `fixed` moves nothing, and no room is held for it on the days it is
+            not drawn, which tests/upgrade-buy-above-fold.test.ts counts in
+            rows. It lies over the top bar while the outage lasts and goes
+            when the route says the AI is back (lib/use-ai-health.ts asks
+            again). */}
+        {aiDown && (
+          <div className="fixed inset-x-0 top-0 z-40 safe-top" style={{ background: S.bg, borderBottom: LINE }}>
+            <AiDownNote className="mx-auto max-w-6xl px-4 py-2 sm:px-6" text={t("upgrade.aiDownNote")} />
+          </div>
+        )}
 
         {/* `mt-6` on a phone, where the heading is all that stands above the
             cards now: at 320x568 in Sinhala the last 8px of it were what still
