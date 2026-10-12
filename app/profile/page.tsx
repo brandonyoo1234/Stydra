@@ -433,11 +433,20 @@ export default function ProfilePage() {
             in German the row is full, the logo's box meets "Settings" with no
             gap, and the region's 8px to the right would take that button's
             first 8px. Positioned and later in the tree, they keep their own
-            taps. */}
-        <div className="relative flex items-center gap-3">
-          <Link href="/settings" className="px-4 py-2 btn-ghost text-sm"
+            taps.
+            A flex item is squeezed to its narrowest before the row gives
+            up, and the narrowest a label gets is a syllable: at 320 German
+            broke "Einstellungen" inside the word, three lines in a 68px
+            button, and Portuguese the same. `whitespace-nowrap` keeps each
+            label whole, and where the two whole labels and the logo are
+            wider than the phone (German at 320, Portuguese at 360),
+            `flex-wrap` puts the second under the first, against the right
+            edge, instead of crushing either. The tighter padding and gap
+            below `sm` are what keep French and English on one row at 320. */}
+        <div className="relative flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+          <Link href="/settings" className="px-3 sm:px-4 py-2 btn-ghost text-sm whitespace-nowrap"
             >{t("profile.settings")}</Link>
-          <Link href="/dashboard" className="px-4 py-2 btn-ghost text-sm"
+          <Link href="/dashboard" className="px-3 sm:px-4 py-2 btn-ghost text-sm whitespace-nowrap"
             >{t("profile.myPacks")}</Link>
         </div>
       </nav>

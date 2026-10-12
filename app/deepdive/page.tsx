@@ -519,8 +519,19 @@ export default function DeepDivePage() {
                   </button>
                   <section ref={articleRef} tabIndex={-1} aria-labelledby="deepdive-article-title"
                     className="panel p-8">
+                    {/* The pack's title is the student's own text. An inline-block
+                        is as wide as its longest unbroken run, so a pasted
+                        filename or a title without spaces set the width of
+                        the whole screen: 90 such characters put this pill's
+                        right edge at 665px on a 320px phone and the article
+                        slid sideways under the thumb. `max-w-full` holds it
+                        to the panel and `wrap-anywhere` lets the run break;
+                        `rounded-2xl` draws one line as the same pill and
+                        three lines as a box, where `rounded-full` would cut
+                        the corners of the first and last. /solve's subject
+                        chip is the same three classes. */}
                     {article.packTitle && (
-                      <div className="mb-4 inline-block rounded-full px-3 py-1 text-xs font-medium"
+                      <div className="mb-4 inline-block max-w-full wrap-anywhere rounded-2xl px-3 py-1 text-xs font-medium"
                         style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                         {article.packTitle}
                       </div>

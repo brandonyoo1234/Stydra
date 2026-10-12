@@ -16,11 +16,23 @@
  * With `flex-wrap` each label is laid out at its full width first and the link
  * moves under the button when the pair does not fit the row. There is no
  * browser in `npm test`, so this holds the class the measurement depended on.
+ *
+ * And the pill above the article's heading, which carries the pack's title.
+ * That is the student's own text, and the pill was an `inline-block` with
+ * nothing to hold it: such a box is never narrower than its longest unbroken
+ * run, so a pasted filename, an address or a title without spaces set the
+ * width of the screen. Measured the same way with a 90-character title of one
+ * word: the pill ran from 57 to 665px on a 320px phone, and on a 360px one,
+ * the document was 665px wide, and the whole article slid sideways. With
+ * `max-w-full wrap-anywhere` the pill ends on the panel's content edge (263
+ * of 320, 303 of 360), the document is as wide as the phone, and a title of
+ * ordinary length is the same 94 by 26px pill it was. The browser measurement
+ * is the proof; this holds the classes it depended on.
  */
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
-import { src, tag } from "./source-scan";
+import { src, tag, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const PAGE = withoutComments(src("app/deepdive/page.tsx"));
@@ -75,4 +87,41 @@ test("deep dive: Regenerate and Study flashcards may take a line each", () => {
       `${name} sets its own height (${own.join(" ")}), which opts it out of the 44px floor.`,
     );
   }
+});
+
+test("deep dive: the pack-title pill is held to its panel and may break a long word", () => {
+  const pill = ownerOf("{article.packTitle}");
+  assert.ok(pill.opening.startsWith("<div"), `the pill, not ${pill.opening.slice(0, 40)}`);
+  const cls = classes(pill.opening);
+
+  assert.ok(
+    cls.includes("max-w-full"),
+    "The pill is an inline-block, which is as wide as its longest unbroken run. Without " +
+      "`max-w-full` a 90-character title of one word put its right edge at 665px on a 320px " +
+      `phone and the whole deep dive scrolled sideways: ${cls.join(" ")}`,
+  );
+  assert.ok(
+    cls.includes("wrap-anywhere"),
+    "`max-w-full` alone caps the box and lets the text paint out of it: a run with no space " +
+      "has nowhere to break unless `wrap-anywhere` gives it one. (`truncate` would also hold " +
+      "it, but the pack's full title is drawn nowhere else on this screen.)",
+  );
+  assert.ok(
+    !cls.includes("whitespace-nowrap") && !cls.includes("truncate"),
+    `The pill keeps its title on one line (${cls.join(" ")}), which undoes the break above.`,
+  );
+  assert.ok(
+    !cls.includes("rounded-full"),
+    "`rounded-full` on a pill that can now be four lines tall rounds each end by half its " +
+      "height and cuts the corners of the first and last line. `rounded-2xl` draws one line " +
+      "as the same pill.",
+  );
+  assert.ok(cls.includes("rounded-2xl"), "one line of title is still drawn as a pill");
+
+  // Capped to the panel it sits in: its parent is the article's section, with
+  // nothing between them that could be wider than the panel.
+  const sectionAt = PAGE.lastIndexOf("<section", pill.at);
+  const between = PAGE.slice(tagEnd(PAGE, sectionAt), pill.at);
+  assert.ok(classes(tag(PAGE, sectionAt)).includes("panel"), "the pill sits in the article's panel");
+  assert.ok(!/<(div|span|p|section)\b/.test(between), "the pill is the panel's own child, so `max-w-full` is the panel's width");
 });
