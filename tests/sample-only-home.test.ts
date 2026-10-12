@@ -164,7 +164,7 @@ test("beside \"Start review\", a student who has built nothing is offered their 
 test("beside \"Study anyway\", the same rule, and the streak's own row has no second button", () => {
   // A sample-only student whose streak broke yesterday is handed "Study anyway"
   // on the sample; the button beside it is the same question as above.
-  const lapsed = buttonArm(") : lapsedPack ? (", ") : (");
+  const lapsed = buttonArm(") : lapsedPack ? (", ") : quizPackId !== null ? (");
   assert.match(lapsed, /btn-glow[\s\S]*\{t\("home\.keepStreakCta"\)\}/);
   assert.equal(ghostUploadLabel(lapsed), SECOND_BUTTON,
     "the second button beside \"Study anyway\" says \"+ New pack\" to a student whose only pack is the sample");
@@ -175,9 +175,18 @@ test("beside \"Study anyway\", the same rule, and the streak's own row has no se
   // Each "+ New pack" on the home has a "Create your first pack" in its place
   // for the student who has built nothing: the two arms above, and the
   // all-clear row's own pair.
+  //
+  // PREMISE CHANGED (w56): the quiz row says "+ New pack" twice more, once
+  // bright and once quiet, and asks nobody what they built — it is only drawn
+  // for `quizPackId`, which is null until the student owns a pack with cards
+  // (tests/home-after-review.test.ts runs that for the sample-only student).
   const count = (key: string) => S.split(`t("${key}")`).length - 1;
-  assert.equal(count("home.newPackPlus"), 3, "a \"+ New pack\" was added to or taken from the home");
-  assert.equal(count("home.createFirstPack"), count("home.newPackPlus"),
+  const quizRow = buttonArm(") : quizPackId !== null ? (", "{packsCount === 0 && !loadFailed ? (");
+  const inQuizRow = quizRow.split('t("home.newPackPlus")').length - 1;
+  assert.equal(inQuizRow, 2, "the quiz row's two orders no longer each have a \"+ New pack\"");
+  assert.doesNotMatch(quizRow, /home\.createFirstPack/, "the quiz row is drawn for a student who built nothing");
+  assert.equal(count("home.newPackPlus"), 3 + inQuizRow, "a \"+ New pack\" was added to or taken from the home");
+  assert.equal(count("home.createFirstPack"), count("home.newPackPlus") - inQuizRow,
     "a \"+ New pack\" on the home is said without asking what the student built");
 });
 

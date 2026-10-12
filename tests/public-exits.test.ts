@@ -109,7 +109,12 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     // more. A reader sees one of them, the walk sees all four, and every one of
     // them hangs off dueCount, streak and packsCount — all read from the
     // session's own library.
-    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upload", "/upload", "/upload", "/upload"],
+    //
+    // w56: and twice more in the same row, in the branch for a student whose
+    // review is done and who owns a pack (`quizPackId`) — "+ New pack" beside
+    // "Take a quiz", written once for each order of the two. Still one at a
+    // time, still behind the session's own library.
+    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upload", "/upload", "/upload", "/upload", "/upload", "/upload"],
     why: "the signed-in home, which app/landing-page.tsx renders only when there is a session",
   },
 };

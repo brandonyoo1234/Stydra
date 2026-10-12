@@ -693,6 +693,39 @@ export default function SignedInHome({
     !loadFailed && dueCount === 0 && !studiedToday && atRiskStreak === null && streak === 0
       ? newestPack
       : null;
+  /**
+   * The pack to quiz the student on once today's work is done, or null.
+   *
+   * The two rows above that hand a student their own pack both need
+   * `!studiedToday`, so the one who did study today fell through to the last
+   * row: "+ New pack" in the bright button and "Browse packs" beside it, under
+   * "All clear — you're ahead" and, with an exam set, right under the exam's
+   * countdown. One tap after the review's "Back to dashboard", the screen's
+   * answer to "what now" was to spend a pack slot. A quiz is the study left to
+   * do on cards that are all scheduled out: it rates nothing and moves no
+   * review day.
+   *
+   * On the pack the exam is for when there is one — the chip above the
+   * heading names it — and on the newest otherwise. `packsCount > 0` because
+   * `newestPack` can be the sample, and a sample-only student keeps the
+   * first-pack row; `cards > 0` because a quiz of an emptied pack has nothing
+   * to ask; `loadFailed` because none of this is known when it is set.
+   */
+  const quizPackId: number | null =
+    !loadFailed && packsCount !== null && packsCount > 0 && newestPack && newestPack.cards > 0
+      ? nextExam?.packId ?? newestPack.id
+      : null;
+  /**
+   * Whether the Today panel is asking for something: cards due, or a streak
+   * that ends tonight.
+   *
+   * It decides which side of that panel the phone's plan banner is drawn on.
+   * Above it, the banner is 120px at 320 wide, and on a 320x568 screen that
+   * put "Start review" at y654–698: a greeting, an upsell and a count, and a
+   * scroll to find the one press the screen is for. On a day with nothing to
+   * do there is no such press, and the banner keeps its place.
+   */
+  const todayHasWork = dueCount > 0 || atRiskStreak !== null;
   // The sentence under the heading. A student back after a streak ended is
   // told so; a day list that could not be read greets nobody. See
   // lib/home-hero-sub.ts.
@@ -986,24 +1019,6 @@ export default function SignedInHome({
           </p>
         )}
 
-        {/* The phone counterpart of the nav's Upgrade button: the plan banner
-            proper sits below the whole toolkit, which on a phone is a lot of
-            thumb before the first mention of paying. Same strict `=== "free"`
-            gate, same keys as the banner so there is one sentence to keep true,
-            and held back like the nav's button until there is a pack. */}
-        {sellsPlan && (
-          <Link href="/upgrade"
-            className="sm:hidden mb-6 rounded-xl p-4 flex items-center gap-3"
-            style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
-            <Icon name="crown" aria-hidden size={20} color="var(--primary)" className="shrink-0" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold" style={{ color: S.text }}>{t("home.planBannerTitle")}</span>
-              <span className="block text-xs mt-0.5" style={{ color: S.muted }}>{t("home.planBannerSub")}</span>
-            </span>
-            <Icon name="arrowRight" aria-hidden size={16} color="var(--primary)" className="shrink-0" />
-          </Link>
-        )}
-
         {/* A pack from the /try demo that never made it into the account */}
         <PendingPackBanner accountCreated={accountCreated} />
 
@@ -1177,6 +1192,37 @@ export default function SignedInHome({
                       {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")}
                     </Link>
                   </>
+                ) : quizPackId !== null ? (
+                  /* Today's work is done and the student owns a pack: see
+                     `quizPackId`. Two buttons, and the exam decides their
+                     order. With a date set, the quiz on that pack is the
+                     bright one — the countdown is three lines up — and
+                     "+ New pack" is the ghost; with none, making the next pack
+                     keeps the glow it had and the quiz stands beside it.
+
+                     "Browse packs" is not here: the library is one tap away
+                     in the nav and in the newest-pack row under this panel.
+                     The arrow goes with the glow that leads somewhere, never
+                     with the label that opens with a typed plus. */
+                  nextExam ? (
+                    <>
+                      <Link href={`/quiz/${quizPackId}`} className="btn-glow inline-flex items-center gap-2 px-5 py-2.5 text-sm">
+                        {t("upload.takeQuiz")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
+                      </Link>
+                      <Link href="/upload" className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm">
+                        {t("home.newPackPlus")}
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <Link href="/upload" className="btn-glow inline-flex items-center px-5 py-2.5 text-sm">
+                        {t("home.newPackPlus")}
+                      </Link>
+                      <Link href={`/quiz/${quizPackId}`} className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm">
+                        {t("upload.takeQuiz")}
+                      </Link>
+                    </>
+                  )
                 ) : (
                   <>
                     {/* The arrow belongs to "Create your first pack" and not
@@ -1267,6 +1313,31 @@ export default function SignedInHome({
             in a wrapper: in a real browser it renders nothing, and an empty
             box here would still take the column's gap. */}
         {hintSlot === "belowHero" && <BrowserHint variant="return" compact />}
+
+        {/* The phone counterpart of the nav's Upgrade button: the plan banner
+            proper sits below the whole toolkit, which on a phone is a lot of
+            thumb before the first mention of paying. Same strict `=== "free"`
+            gate, same keys as the banner so there is one sentence to keep true,
+            and held back like the nav's button until there is a pack.
+
+            Under the Today panel on a day with something to do, and above it
+            on a day with nothing — see `todayHasWork`. It is written once,
+            here, after the panel and the way-back strip, which is where a
+            busy day reads it; `-order-1` lifts it to the head of this column
+            on a quiet one, and `mb-1` on top of the column's gap is the 24px
+            it kept under itself when it stood outside the column. */}
+        {sellsPlan && (
+          <Link href="/upgrade"
+            className={`sm:hidden rounded-xl p-4 flex items-center gap-3${todayHasWork ? "" : " -order-1 mb-1"}`}
+            style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
+            <Icon name="crown" aria-hidden size={20} color="var(--primary)" className="shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold" style={{ color: S.text }}>{t("home.planBannerTitle")}</span>
+              <span className="block text-xs mt-0.5" style={{ color: S.muted }}>{t("home.planBannerSub")}</span>
+            </span>
+            <Icon name="arrowRight" aria-hidden size={16} color="var(--primary)" className="shrink-0" />
+          </Link>
+        )}
 
         {/* The newest pack in the library — see `newestPack` above for why the
             label names creation order rather than promising a resumed session. */}

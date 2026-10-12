@@ -120,7 +120,7 @@ test("the home sells the plan only to a free account that owns a pack", () => {
   assert.ok(decl![1].includes("packsCount > 0"), `sellsPlan no longer waits for a pack: ${decl![1]}`);
   for (const anchor of [
     'className="hidden sm:inline-flex btn-glow',
-    'className="sm:hidden mb-6 rounded-xl',
+    "className={`sm:hidden rounded-xl",
   ]) {
     assert.equal(gateBefore(s, anchor), "sellsPlan", `${anchor} is drawn before the account owns a pack`);
   }
