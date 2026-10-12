@@ -829,6 +829,12 @@ function QuizScreen({ id }: { id: string }) {
     );
   }
 
+  // The read finished cleanly and there is no such pack: deleted, or never
+  // this account's. The body below already says so and offers My packs; the
+  // header used to offer "Back to pack" all the same, which led to a second
+  // not-found. A read that failed is not this — the pack may well be there.
+  const packMissing = !loading && !pack && !loadFailed;
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
@@ -836,8 +842,8 @@ function QuizScreen({ id }: { id: string }) {
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold">Stydra</span>
         </Link>
-        <Link href={`/pack/${id}`} className="btn-ghost px-4 py-2 text-sm">
-          {t("quiz.backToPack")}
+        <Link href={packMissing ? "/dashboard" : `/pack/${id}`} className="btn-ghost px-4 py-2 text-sm">
+          {packMissing ? t("quiz.myPacks") : t("quiz.backToPack")}
         </Link>
       </nav>
 

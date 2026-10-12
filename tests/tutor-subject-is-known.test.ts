@@ -20,17 +20,23 @@
  * failed to load. The screen already refuses a turn when a chosen pack's cards
  * can't be fetched; this is the same refusal one step earlier.
  *
- * The rule, as four iffs over the pack that was asked for and the read that was
+ * The rule, as five iffs over the pack that was asked for and the read that was
  * meant to resolve it:
  *
  *   general     ⟺ no pack was named
  *   chosen      ⟺ a pack was named and the rows in hand contain it
  *   pending     ⟺ named, not in hand, and the read has neither landed nor failed
- *   unavailable ⟺ named, not in hand, and the read landed or failed
+ *   unavailable ⟺ named, not in hand, and the read failed
+ *   missing     ⟺ named, not in hand, and the read landed without failing
  *
  * plus the one that decides what leaves the device: a turn may be sent without
- * a pack only from `general`, and with a pack only from `chosen` — so the three
- * states that are not a choice can never be spent as the one that is.
+ * a pack only from `general` or `missing`, and with a pack only from `chosen` —
+ * so a pack that may still be there is never answered as if it were not.
+ *
+ * `missing` used to be folded into `unavailable`, and the screen printed "check
+ * your connection" for the whole visit to a student who followed an old link to
+ * a pack they had deleted, over a read that had just succeeded. A clean read
+ * without the pack is an answer: the pack is gone, and the tutor is on General.
  *
  * Rows in hand beat a failed read on purpose, and the corpus insists on cases
  * where both are true: `subjectMenu` keeps whatever a partial read returned so
@@ -94,6 +100,8 @@ function corpus(): Case[] {
 const CASES = corpus();
 const of = (c: Case): TutorSubject<Pack> => tutorSubject(c.packs, c.loaded, c.failed, c.packId);
 const inHand = (c: Case) => c.packId !== null && c.packs.some((p) => p.id === c.packId);
+/** Named, and a clean finished read came back without it: the pack is gone. */
+const gone = (c: Case) => c.packId !== null && !inHand(c) && c.loaded && !c.failed;
 const shown = (c: Case) =>
   `asked=${c.packId} packs=[${c.packs.map((p) => p.id).join(",")}] loaded=${c.loaded} failed=${c.failed}`;
 
@@ -135,14 +143,32 @@ test("waiting is claimed only while a read that could still resolve it is out", 
   }
 });
 
-test("a pack that cannot be answered from is reported, not quietly dropped", () => {
+test("a pack whose read failed is reported, not quietly dropped", () => {
   for (const c of CASES) {
     assert.equal(
       of(c).state === "unavailable",
-      c.packId !== null && !inHand(c) && (c.loaded || c.failed),
+      c.packId !== null && !inHand(c) && c.failed,
       `a named pack the read cannot supply was mishandled at ${shown(c)}`,
     );
   }
+});
+
+test("a pack a clean read came back without is missing, which is not a broken connection", () => {
+  for (const c of CASES) {
+    const s = of(c);
+    assert.equal(s.state === "missing", gone(c), `the missing state is wrong at ${shown(c)}`);
+    if (s.state === "missing") assert.equal(s.packId, c.packId, `the wrong id was kept at ${shown(c)}`);
+  }
+  // The corners by hand, so the rule does not rest on the generator.
+  assert.equal(tutorSubject([], true, false, 999999).state, "missing",
+    "a deleted pack after a healthy read is still being blamed on the connection");
+  assert.equal(tutorSubject([{ id: 1 }], true, false, 999999).state, "missing");
+  assert.equal(tutorSubject([], true, true, 9).state, "unavailable",
+    "a failed read was taken as proof the pack is gone");
+  assert.equal(tutorSubject([], false, true, 9).state, "unavailable",
+    "a failure that beat the loaded flag was taken as something else");
+  assert.equal(tutorSubject([], false, false, 9).state, "pending",
+    "a read that has not landed was taken as an answer");
 });
 
 test("a turn is only sent when the subject is something the student chose", () => {
@@ -152,22 +178,28 @@ test("a turn is only sent when the subject is something the student chose", () =
     // upload nothing when the student is on General, and refuse otherwise.
     const cardless = mayAnswerGenerally(s);
     const withPack = s.state === "chosen";
-    assert.equal(cardless, c.packId === null, `a cardless turn was allowed at ${shown(c)}`);
+    // Cardless is honest in two places: the student chose General, or the
+    // pack they named is known to be gone and the picker says General. Never
+    // while the pack might still be there — pending, or behind a failed read.
+    assert.equal(cardless, c.packId === null || gone(c), `a cardless turn was allowed at ${shown(c)}`);
     assert.equal(
-      cardless || withPack, c.packId === null || inHand(c),
+      cardless || withPack, c.packId === null || inHand(c) || gone(c),
       `a turn was sent about a pack this screen had not resolved at ${shown(c)}`,
     );
+    // And the pack that is gone is not what the turn is about: there is no
+    // pack on a missing subject to upload, only the id the link named.
+    if (s.state === "missing") assert.equal("pack" in s, false, `a missing subject carries a pack at ${shown(c)}`);
     assert.equal(cardless && withPack, false, `both branches at once at ${shown(c)}`);
   }
 });
 
-test("the corpus reaches all four states, and the shapes that tell them apart", () => {
+test("the corpus reaches all five states, and the shapes that tell them apart", () => {
   const seen = new Map<string, number>();
   for (const c of CASES) {
     const k = of(c).state;
     seen.set(k, (seen.get(k) ?? 0) + 1);
   }
-  for (const state of ["general", "chosen", "pending", "unavailable"]) {
+  for (const state of ["general", "chosen", "pending", "unavailable", "missing"]) {
     assert.ok((seen.get(state) ?? 0) >= 12, `only ${seen.get(state) ?? 0} generated cases reach ${state}`);
   }
   // A pack in hand from a read that failed — the case that separates "the rows
@@ -218,6 +250,56 @@ test("the voice tutor takes its subject from tutorSubject", () => {
   const general = code.indexOf('t("voiceTutor.generalPack")', label);
   assert.ok(general > 0 && general - label < 400,
     '"General — no specific pack" is not chosen by the state of the subject');
+});
+
+/** The `subjectLabel` expression, from its `const` to the semicolon that ends it. */
+function labelExpression(code: string): string {
+  const from = code.indexOf("const subjectLabel");
+  assert.ok(from > 0, "the picker's label is no longer decided in one place");
+  return code.slice(from, code.indexOf(";", from) + 1);
+}
+
+test("a pack that is gone reads as General, never as a failed load", () => {
+  const label = labelExpression(screen());
+  // Each run of `state === "…"` tests in the chain, with the arm it selects:
+  // the text from its `?` to the `:` that starts the next arm.
+  const arms = [...label.matchAll(/((?:subject\.state === "\w+"(?: \|\| )?)+) \? ([^:]+)/g)]
+    .map((m) => ({ states: [...m[1].matchAll(/"(\w+)"/g)].map((x) => x[1]), shows: m[2].trim() }));
+  const armFor = (state: string) => arms.find((a) => a.states.includes(state));
+  assert.equal(armFor("missing")?.shows, 't("voiceTutor.generalPack")',
+    "a deleted pack's label is not General — a missing pack falls through to the connection sentence");
+  assert.equal(armFor("general")?.shows, 't("voiceTutor.generalPack")');
+  assert.equal(armFor("pending")?.shows, 't("common.loading")');
+  // What is left for the last arm is `unavailable` alone, and it still says so.
+  assert.match(label, /: t\("common\.loadFailed"\);$/,
+    "a failed packs read no longer says the load failed");
+  assert.equal(armFor("unavailable"), undefined,
+    "the chain changed shape — check that a failed read still ends on common.loadFailed");
+});
+
+test("the General row is the one marked selected when the tutor is answering generally", () => {
+  const code = screen();
+  assert.match(code, /const onGeneral = mayAnswerGenerally\(subject\)/,
+    "whether the tutor is on General is no longer asked of the subject");
+  const row = code.indexOf('t("voiceTutor.generalNoPack")');
+  assert.ok(row > 0, "the General row was renamed — this test is about it");
+  const option = code.lastIndexOf('role="option"', row);
+  assert.match(code.slice(option, row), /aria-selected=\{onGeneral\}/,
+    "with a deleted pack named in the link, no option in the subject list is marked selected");
+});
+
+test("no turn carries the id of a pack that is not in hand", () => {
+  const code = screen();
+  const send = code.indexOf("const sendToAI");
+  const end = code.indexOf("packs: chosen ?", send);
+  assert.ok(send > 0 && end > send, "sendToAI no longer uploads the chosen pack — check this test");
+  // The request, and a few lines past the deck: the id it is metered under.
+  const body = code.slice(send, end + 600);
+  assert.match(body, /const chosen = onSubject\.state === "chosen" \? onSubject\.pack : null/,
+    "the pack a turn uploads is no longer the chosen subject's own");
+  assert.match(body, /packId: chosen\?\.id/, "the turn's pack id no longer comes from the chosen pack");
+  assert.doesNotMatch(body, /selectedPackId|urlPackId|onSubject\.packId/,
+    "a turn is naming a pack by the link's id rather than by the row in hand");
 });
 
 test("a turn about an unresolved pack is refused rather than answered generally", () => {

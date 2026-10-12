@@ -29,14 +29,20 @@
  * *cards* can't be fetched; this is the same refusal, one step earlier, for a
  * pack that has not been resolved at all.
  *
- * Hence four states, and only one of them means "answer generally":
+ * Hence five states, and only the first two may be answered generally:
  *
  * - `general`     — no pack was ever named. The student picked General, or came
  *   in without a `?pack=`. This is the one state a cardless turn is honest in.
  * - `pending`     — a pack was named and no read has landed. Claim nothing, and
  *   don't send a turn that would be answered as if it were General.
- * - `unavailable` — a pack was named and cannot be answered from: the read
- *   failed, or a clean read came back without it (deleted, or never shared).
+ * - `missing`     — a pack was named and a clean, finished read came back
+ *   without it: deleted, or never shared with this account. Nothing is wrong
+ *   with the connection and no reload will bring the pack back, so the screen
+ *   falls back to General and says General. This used to be `unavailable`, and
+ *   a student following an old link to a deleted pack was told to check their
+ *   connection, with no way to make the sentence go away.
+ * - `unavailable` — a pack was named and the read that would say whether it
+ *   exists failed. It may well be there; this is the one a retry can fix.
  * - `chosen`      — a pack was named and the rows in hand contain it.
  *
  * Rows in hand win over a failed read on purpose. `subjectMenu` keeps whatever
@@ -47,6 +53,7 @@
 export type TutorSubject<P> =
   | { state: "general" }
   | { state: "pending"; packId: number }
+  | { state: "missing"; packId: number }
   | { state: "unavailable"; packId: number }
   | { state: "chosen"; pack: P };
 
@@ -74,16 +81,26 @@ export function tutorSubject<P extends { id: number }>(
   // leaves the picker waiting on a read that has already stopped.
   if (failed) return { state: "unavailable", packId };
   if (!loaded) return { state: "pending", packId };
-  return { state: "unavailable", packId };
+  // A read that finished cleanly and does not hold the pack is an answer, not
+  // a failure: the pack is gone. Kept apart from `unavailable` so the screen
+  // does not blame a connection that worked.
+  return { state: "missing", packId };
 }
 
 /**
  * Whether a turn may be sent to the model with no pack attached.
  *
  * The predicate rather than a `!== "chosen"` test at the call site, because the
- * mistake this file exists to stop is exactly the one that reads three of these
- * four states as the fourth.
+ * mistake this file exists to stop is exactly the one that reads every state
+ * without a pack as General. Two of them are: `general`, which the student
+ * chose, and `missing`, where the pack they named is known not to exist and the
+ * screen says General in its place. `pending` and `unavailable` are not — the
+ * pack may be there, and a turn sent without it would be answered from nothing
+ * while the student believes the tutor is reading their notes.
+ *
+ * The absent pack's id is never part of such a turn: only a `chosen` subject
+ * carries a pack to upload.
  */
 export function mayAnswerGenerally(subject: TutorSubject<unknown>): boolean {
-  return subject.state === "general";
+  return subject.state === "general" || subject.state === "missing";
 }

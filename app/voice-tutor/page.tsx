@@ -462,13 +462,18 @@ function VoiceTutorInner() {
   // lib/tutor-subject.ts.
   const subject = tutorSubject(packs, packsLoaded, packsFailed, selectedPackId);
   const selectedPack = subject.state === "chosen" ? subject.pack : null;
+  // Whether the tutor is answering as General: the student chose it, or the
+  // pack `?pack=` named is known to be gone (a clean read came back without
+  // it). The second used to print "check your connection" for the whole visit
+  // over a connection that had just worked, on a link to a deleted pack.
+  const onGeneral = mayAnswerGenerally(subject);
   // What the trigger is allowed to print. "General — no specific pack" is a
-  // statement about what the tutor will answer from, so it belongs to the one
-  // state that means it; the other two say what is actually true of the read,
+  // statement about what the tutor will answer from, so it belongs to the
+  // states that mean it; the other two say what is actually true of the read,
   // matching the sentence the menu below shows for the same read.
   const subjectLabel =
     subject.state === "chosen" ? subject.pack.title
-      : subject.state === "general" ? t("voiceTutor.generalPack")
+      : subject.state === "general" || subject.state === "missing" ? t("voiceTutor.generalPack")
       : subject.state === "pending" ? t("common.loading")
       : t("common.loadFailed");
   // `subject` is derived, so it gets a fresh identity on every render. Listing
@@ -696,9 +701,10 @@ function VoiceTutorInner() {
     const chosen = onSubject.state === "chosen" ? onSubject.pack : null;
     setMessages((prev) => [...prev, { role: "user", content: userText, ...(hidden && { hidden }) }]);
     try {
-      // An empty deck is only honest for a student who is actually on General.
-      // `pending` is a pack whose read hasn't landed and `unavailable` is one
-      // that failed or isn't theirs — both used to arrive here as `chosen ===
+      // An empty deck is only honest for a student who is actually on General
+      // (by choice, or because the pack they named is gone and the picker says
+      // General). `pending` is a pack whose read hasn't landed and
+      // `unavailable` is one whose read failed — both used to arrive here as `chosen ===
       // null`, and the turn went to the model with no cards and came back
       // fluent. Refused the same way a chosen pack with unreadable cards is,
       // just below: the sentence is spoken, so the student hears why.
@@ -1303,12 +1309,12 @@ Cover these, in order: ${topics.join(", ")}`;
                 }}>
                 <button
                   role="option"
-                  aria-selected={selectedPackId === null}
+                  aria-selected={onGeneral}
                   onClick={() => { setSelectedPackId(null); closePackMenu(); }}
                   className="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center gap-2"
                   style={{
-                    background: selectedPackId === null ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
-                    color: selectedPackId === null ? S.primary : S.text,
+                    background: onGeneral ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
+                    color: onGeneral ? S.primary : S.text,
                   }}>
                   <Icon name="chat" size={16} /> {t("voiceTutor.generalNoPack")}
                 </button>
