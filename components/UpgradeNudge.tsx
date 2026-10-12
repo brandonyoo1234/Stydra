@@ -13,7 +13,7 @@ import { YearlyAlt } from "@/components/YearlyAlt";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
-import { useAiVerdict } from "@/lib/use-ai-health";
+import { useOfferClear } from "@/lib/use-ai-health";
 
 /**
  * Which offer these rows are about, on both halves of shown→checkout.
@@ -154,13 +154,20 @@ export default function UpgradeNudge({
 
   const shows = nudgeShows(plan, packsCount, threshold, dismissed);
 
-  // Not while the AI is down (lib/use-ai-health.ts). Every line of this card
-  // is about what Pro generates, and through an outage the first Generate a
-  // new payer presses fails; /upgrade says so beside its prices, and a card on
-  // the home screen has no room to. Asked only when the card would be drawn,
-  // so a paid plan, a small library and a dismissal still cost no request.
-  // While the question is out the card is drawn as on any other day.
-  const ai = useAiVerdict(shows);
+  // Not while the AI is down (lib/use-ai-health.ts), and not until the route
+  // has said whether it is. Every line of this card is about what Pro
+  // generates, and through an outage the first Generate a new payer presses
+  // fails; /upgrade says so beside its prices, and a card on the home screen
+  // has no room to. Asked only when the card would be drawn, so a paid plan, a
+  // small library and a dismissal still cost no request.
+  //
+  // The card waits for the answer. Drawn first and taken back on a "down", it
+  // was on the dashboard for as long as the route took, with its checkout
+  // link, and then the list of packs under it jumped up by its height: on
+  // every visit of the outage. It already arrives after the plan, the pack
+  // count and the storage read above, so on an ordinary day this is the same
+  // one arrival, a cached request later.
+  const clear = useOfferClear(shows);
 
   // The denominator for nudge→checkout. Fired on the render that shows the
   // card, which is not the mount: `dismissed` is null until a storage read has
@@ -175,14 +182,13 @@ export default function UpgradeNudge({
   // already counted this impression passes it, and the count stays one per
   // screen rather than one per component that happens to hold a price.
   //
-  // `ai !== null`: counted once the health answer is in, so a card taken back
-  // a moment after it was drawn (the answer was "down") was never an offer.
-  useFunnelOnce("upgrade_shown", shows && ai !== null && ai !== "down" && !reported, { userId: userId ?? undefined, refusalCode: SURFACE });
+  // `clear`: the count and the drawing are one condition, so a card that is
+  // not on screen is never a row.
+  useFunnelOnce("upgrade_shown", shows && clear && !reported, { userId: userId ?? undefined, refusalCode: SURFACE });
 
   const first = firstPaymentOf("pro", t(PRICE_KEY.pro));
 
-  if (!shows) return null;
-  if (ai === "down") return null;
+  if (!shows || !clear) return null;
 
   return (
     <div className="relative rounded-xl p-5 sm:p-6 overflow-hidden"

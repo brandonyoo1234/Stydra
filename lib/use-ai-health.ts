@@ -188,11 +188,7 @@ export function watchAiHealth(heard: (v: AiHealth) => void): () => void {
 /**
  * The answer while `when` holds, and null until there is one.
  *
- * For a screen that has to tell "not down" from "not asked yet". An offer to
- * buy is drawn while the question is out, because holding it back would move
- * the page under a thumb on every ordinary day; it is counted as shown only
- * once the answer is in and is not "down", so an offer taken back a moment
- * later is not a row in the funnel.
+ * For a screen that has to tell "not down" from "not asked yet".
  */
 export function useAiVerdict(when: boolean): AiHealth | null {
   const [heard, setHeard] = useState<AiHealth | null>(null);
@@ -204,13 +200,43 @@ export function useAiVerdict(when: boolean): AiHealth | null {
 }
 
 /**
+ * Whether an offer to buy may be drawn on this answer: only once there is
+ * one, and only when it is not "down".
+ *
+ * Not before the answer. The first version drew the offer while the question
+ * was out and took it back on a "down", so through an outage the dashboard's
+ * card was painted and pulled on every visit, the list of packs under it
+ * jumping up by its height each time, and for as long as the route took (up
+ * to DEADLINE_MS) the card this hook exists to withhold was one tap from the
+ * checkout. Waiting costs an ordinary day nothing it was not already paying:
+ * these offers arrive late as it is, after the plan, the pack count and a
+ * storage read, and the route is answered from the CDN's cache.
+ *
+ * "unknown" draws. A check that could not be read is not news about the AI,
+ * and a health route that is broken must not be what stops the app from being
+ * paid for.
+ */
+export function offerClear(answer: AiHealth | null): boolean {
+  return answer !== null && answer !== "down";
+}
+
+/**
+ * `offerClear` for an offer that is about to be drawn: pass the condition that
+ * would draw it, so an offer that would not be drawn anyway asks nothing.
+ * The same value gates the drawing and the `upgrade_shown` that counts it.
+ */
+export function useOfferClear(when: boolean): boolean {
+  return offerClear(useAiVerdict(when));
+}
+
+/**
  * True once the route has said the AI is down, and only while `when` holds.
  *
  * `when` is the whole point of the argument. /upgrade passes `true`, because
  * the question there is "should this person be told before they pay". /upload
  * passes "an AI failure is on screen", so a student who never meets a failure
  * never causes a request, and the first paint of the busiest signed-in screen
- * is what it was. The offers to buy pass "this offer is being drawn".
+ * is what it was. The quota wall passes "this wall names a price".
  */
 export function useAiDown(when: boolean): boolean {
   return useAiVerdict(when) === "down";

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { sharedGetUser } from "@/lib/shared-user";
 import { S } from "@/lib/theme-tokens";
@@ -35,6 +35,7 @@ import { track } from "@/lib/pixel-boot";
 import { Icon } from "@/components/Icon";
 import { CHECKOUT_FAQ } from "@/lib/faq";
 import { useAiDown } from "@/lib/use-ai-health";
+import { useHeldStill } from "@/lib/hold-still";
 import { AiDownNote } from "@/components/AiDownNote";
 
 /**
@@ -247,6 +248,10 @@ export default function UpgradePage() {
   // the AI every plan on this page sells is answering. Only a "down" from the
   // route itself draws anything — see lib/use-ai-health.ts.
   const aiDown = useAiDown(true);
+  // The line it draws, let in above the plan cards without moving them: see
+  // the note where it is drawn.
+  const cardsBox = useRef<HTMLDivElement | null>(null);
+  const noteOn = useHeldStill(aiDown, cardsBox);
 
   // Guard shapes only — `plan === "pro" && …` — never a ternary on the name:
   // a ternary's else branch decides something about a tier this build has
@@ -809,25 +814,30 @@ export default function UpgradePage() {
             thing a new payer would write is a refund request; told first, it
             is their call, and the checkout below is untouched.
 
-            Pinned to the top of the screen, out of the page's flow. The answer
-            arrives after the first paint, and written as a paragraph above the
-            cards it pushed Get Pro down by its own height (88 to 134px on a
-            phone) at the moment a thumb was on its way there. A strip that is
-            `fixed` moves nothing, and no room is held for it on the days it is
-            not drawn, which tests/upgrade-buy-above-fold.test.ts counts in
-            rows. It lies over the top bar while the outage lasts and goes
-            when the route says the AI is back (lib/use-ai-health.ts asks
-            again). */}
-        {aiDown && (
-          <div className="fixed inset-x-0 top-0 z-40 safe-top" style={{ background: S.bg, borderBottom: LINE }}>
-            <AiDownNote className="mx-auto max-w-6xl px-4 py-2 sm:px-6" text={t("upgrade.aiDownNote")} />
+            In the flow, above the cards, and the cards do not move. The answer
+            arrives after the first paint, and a paragraph written here pushed
+            Get Pro down by its own height (88 to 151px on a phone) at the
+            moment a thumb was on its way there. `noteOn` is `aiDown` with the
+            page scrolled by exactly that push (lib/hold-still.ts), so the
+            cards stand where they stood and the heading above gives way.
+
+            Not pinned to the screen. A strip fixed to the top lay over this
+            page's own top bar, Sign in and Dashboard with it, for as long as
+            the outage lasted, and at the bottom there are the tab bar and the
+            consent strip. This covers nothing and scrolls away with the page.
+            No room is held for it on the days it is not drawn, which
+            tests/upgrade-buy-above-fold.test.ts counts in rows. The padding is
+            the wrapper's so that its height is the whole of the push. */}
+        {noteOn && (
+          <div className="pt-5">
+            <AiDownNote text={t("upgrade.aiDownNote")} />
           </div>
         )}
 
         {/* `mt-6` on a phone, where the heading is all that stands above the
             cards now: at 320x568 in Sinhala the last 8px of it were what still
             put the bottom of Get Pro under the tab bar. */}
-        <div className="mt-6 grid items-stretch gap-6 sm:mt-12 sm:grid-cols-3 lg:gap-8">
+        <div className="mt-6 grid items-stretch gap-6 sm:mt-12 sm:grid-cols-3 lg:gap-8" ref={cardsBox}>
           {cards.map((p) => (
             <div key={p.key} className={`${p.highlight ? "panel " : ""}p-6 sm:p-7 ${p.display} h-full flex-col ${p.order}`}
               style={p.highlight ? { borderColor: TINT_BORDER } : { borderTop: LINE }}>

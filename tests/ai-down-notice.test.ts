@@ -20,10 +20,13 @@
  *  - the end of it. A "down" is asked again when its two minutes are up and
  *    when the tab comes back to the front, so a tab left open stops saying
  *    "paused" once the route says otherwise; nothing else is ever re-asked.
- *  - the screens that sell. /upgrade's line is pinned out of the flow, so its
- *    late arrival moves no Buy button; the dashboard's nudge and the pack
- *    page's Pro offer are not drawn or counted while the AI is down; the
- *    quota wall stays and says the same sentence above its button.
+ *  - the screens that sell. /upgrade's line is in the flow above the cards and
+ *    the page is scrolled by as far as it pushed, so its late arrival moves no
+ *    Buy button and it lies over nothing: not the top bar, not the tab bar.
+ *    The dashboard's nudge and the pack page's Pro offer are not drawn or
+ *    counted while the AI is down, nor before the route has answered, so
+ *    neither is painted and then pulled; the quota wall stays and says the
+ *    same sentence above its button.
  *  - the wiring, read from the source: who asks, when, and what is drawn.
  *  - the two sentences, in all ten languages.
  */
@@ -32,8 +35,9 @@ import assert from "node:assert/strict";
 
 import {
   AI_HEALTH_PATH, AI_HEALTH_TTL_MS, aiHealth, forgetAiHealth, isAiOutageCode, readAiHealth,
-  watchAiHealth, type AiHealth,
+  offerClear, watchAiHealth, type AiHealth,
 } from "../lib/use-ai-health";
+import { holdStill, topOf } from "../lib/hold-still";
 import { LOCALES } from "../lib/i18n/config";
 import { sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -359,55 +363,126 @@ test("the hook asks only while its argument holds, keeps watching a down, and on
   assert.match(hook, /const AGAIN_MS = AI_HEALTH_TTL_MS \+ \d+;/);
 });
 
-test("/upgrade asks once on arrival and pins the line out of the flow, before the plan cards, checkout untouched", () => {
+const still = withoutComments(src("lib/hold-still.ts"));
+
+test("/upgrade asks once on arrival and draws the line in the flow above the plan cards, pinned to nothing, checkout untouched", () => {
   assert.match(upgrade, /import \{ useAiDown \} from "@\/lib\/use-ai-health";/);
   assert.equal(upgrade.split("useAiDown(").length - 1, 1);
   assert.match(upgrade, /const aiDown = useAiDown\(true\);/);
-  // A `fixed` box takes no room, so the cards under it stand where they stood
-  // before the answer came. The paragraph is its only child.
-  const drawn = upgrade.match(/\{aiDown && \(\s*<div className="([^"]*)" style=\{\{ background: S\.bg, borderBottom: LINE \}\}>\s*<AiDownNote className="[^"]*" text=\{t\("upgrade\.aiDownNote"\)\} \/>\s*<\/div>\s*\)\}/);
-  assert.ok(drawn, "the line, alone inside its strip");
-  const classes = drawn[1].split(" ");
-  for (const c of ["fixed", "inset-x-0", "top-0", "safe-top"]) assert.ok(classes.includes(c), c);
-  assert.ok(!classes.some((c) => /^(sticky|relative|static|absolute)$/.test(c)));
-  const grid = upgrade.indexOf("{cards.map((p) => (");
+  // What draws the line is `aiDown` taken through the hold, with the cards'
+  // own box as the thing held: not `aiDown` itself, which would be a push.
+  assert.match(upgrade, /import \{ useHeldStill \} from "@\/lib\/hold-still";/);
+  assert.match(upgrade, /const cardsBox = useRef<HTMLDivElement \| null>\(null\);\s*const noteOn = useHeldStill\(aiDown, cardsBox\);/);
+  assert.match(upgrade, /<div className="[^"]*\bgrid items-stretch\b[^"]*" ref=\{cardsBox\}>\s*\{cards\.map\(\(p\) => \(/);
+  assert.equal(upgrade.split("ref={cardsBox}").length - 1, 1);
+  // The paragraph alone in a box whose padding is its spacing: a margin would
+  // be a push the box's height does not count. No position, no layer, no
+  // background: a line of the page and not a strip over it.
+  const drawn = upgrade.match(/\{noteOn && \(\s*<div className="([^"]*)">\s*<AiDownNote text=\{t\("upgrade\.aiDownNote"\)\} \/>\s*<\/div>\s*\)\}/);
+  assert.ok(drawn, "the line, alone inside its box, drawn on the held value");
+  assert.deepEqual(drawn[1].split(" "), ["pt-5"]);
+  const grid = upgrade.search(/<div className="[^"]*" ref=\{cardsBox\}>/);
   assert.ok(drawn.index! > 0 && grid > 0 && drawn.index! < grid, "before the cards");
-  // In the flow it is drawn nowhere: this is the only AiDownNote on the page.
+  // And directly before them: nothing drawn between the line and the box held.
+  assert.equal(upgrade.slice(drawn.index! + drawn[0].length, grid).replace(/[\s{}]/g, ""), "");
   assert.equal(upgrade.split("<AiDownNote").length - 1, 1);
-  // The line is the only thing `aiDown` decides: no button, link or price reads it.
+  // Nothing on the page is pinned to the screen: the first version's strip lay
+  // over the top bar's Sign in and Dashboard for as long as the outage lasted.
+  assert.doesNotMatch(upgrade, /className="[^"]*\b(?:fixed|sticky)\b/);
+  // The line is the only thing the answer decides: no button, link or price reads it.
   assert.equal((upgrade.match(/\baiDown\b/g) ?? []).length, 2);
+  assert.equal((upgrade.match(/\bnoteOn\b/g) ?? []).length, 2);
 });
 
-test("the dashboard's nudge is not drawn while the AI is down, and is not counted until that is known", () => {
-  assert.match(nudge, /import \{ useAiVerdict \} from "@\/lib\/use-ai-health";/);
+test("the hold scrolls by exactly as far as the held box moved, at once, and by nothing when it did not move", () => {
+  const box = (top: number) => ({ getBoundingClientRect: () => ({ top }) });
+  const calls: { top: number; behavior: string }[] = [];
+  const scroller = { scrollBy: (how: { top: number; behavior: "instant" }) => { calls.push(how); } };
+
+  assert.equal(topOf(box(184)), 184);
+  assert.equal(topOf(null), null);
+
+  // The line landed: the cards were at 184 and are at 272. The page goes down 88.
+  assert.equal(holdStill(box(272), 184, scroller), 88);
+  // The line was taken back: the cards rose by 88, and the page goes back up.
+  assert.equal(holdStill(box(96), 184, scroller), -88);
+  // `instant`: the document scrolls smoothly by default, and a glide is a movement.
+  assert.deepEqual(calls, [{ top: 88, behavior: "instant" }, { top: -88, behavior: "instant" }]);
+
+  // A browser that anchored the scroll itself has left nothing to correct, and
+  // a second correction would be the movement.
+  calls.length = 0;
+  assert.equal(holdStill(box(184), 184, scroller), 0);
+  // Nothing measured before, or nothing to measure: nothing is scrolled.
+  assert.equal(holdStill(box(272), null, scroller), 0);
+  assert.equal(holdStill(null, 184, scroller), 0);
+  assert.deepEqual(calls, []);
+});
+
+test("the hold reads the position before the line is let in, and corrects before the browser paints", () => {
+  const at = still.indexOf("export function useHeldStill(");
+  const body = still.slice(at);
+  assert.ok(at > 0);
+  // Both passes are layout effects: a passive effect runs after the paint the
+  // correction has to beat.
+  assert.equal(body.split("useLayoutEffect(").length - 1, 2);
+  assert.doesNotMatch(body, /\buseEffect\(/);
+  // First the reading, then the change that moves things.
+  assert.match(body, /if \(on === want\) return;\s*was\.current = topOf\(held\.current\);\s*setOn\(want\);\s*\}, \[want, on, held\]\);/);
+  // Then the correction, once per reading.
+  assert.match(body, /const before = was\.current;\s*was\.current = null;\s*holdStill\(held\.current, before\);\s*\}, \[on, held\]\);/);
+  assert.match(body, /return on;/);
+  assert.match(still, /scrollBy\(\{ top: moved, behavior: "instant" \}\)/);
+});
+
+test("an offer to buy is clear only on an answer, and only on one that is not a down", () => {
+  // Not yet asked or not yet answered: nothing is drawn, so nothing is pulled.
+  assert.equal(offerClear(null), false);
+  assert.equal(offerClear("down"), false);
+  assert.equal(offerClear("ok"), true);
+  // A health route that could not be read does not stop the app being paid for.
+  assert.equal(offerClear("unknown"), true);
+  const use = hook.slice(hook.indexOf("export function useOfferClear("), hook.indexOf("export function useAiDown("));
+  assert.match(use, /return offerClear\(useAiVerdict\(when\)\);/);
+});
+
+test("the dashboard's nudge is not drawn or counted until the route has answered, nor while the AI is down", () => {
+  assert.match(nudge, /import \{ useOfferClear \} from "@\/lib\/use-ai-health";/);
   // Asked only when the card would be drawn anyway.
-  assert.match(nudge, /const ai = useAiVerdict\(shows\);/);
-  assert.equal(nudge.split("useAiVerdict(").length - 1, 1);
-  assert.match(nudge, /if \(!shows\) return null;\s*if \(ai === "down"\) return null;/);
-  assert.match(nudge, /useFunnelOnce\("upgrade_shown", shows && ai !== null && ai !== "down" && !reported, \{/);
+  assert.match(nudge, /const clear = useOfferClear\(shows\);/);
+  assert.equal(nudge.split("useOfferClear(").length - 1, 1);
+  // One early return for both, and it is the only way to the card: drawn
+  // while the question was out, the card was on the dashboard and then gone,
+  // the pack list jumping up under it, on every visit of an outage.
+  assert.match(nudge, /if \(!shows \|\| !clear\) return null;\s*return \(/);
+  assert.equal(nudge.split("return null;").length - 1, 1);
+  assert.doesNotMatch(nudge, /useAiVerdict|useAiDown|=== "down"/);
+  // Counted on the same value it is drawn on.
+  assert.match(nudge, /useFunnelOnce\("upgrade_shown", shows && clear && !reported, \{/);
   assert.equal(nudge.split('useFunnelOnce("upgrade_shown"').length - 1, 1);
-  // Hooks before the early returns, the price after them.
-  assert.ok(nudge.indexOf("useAiVerdict(shows)") < nudge.indexOf("if (!shows) return null;"));
-  assert.ok(nudge.indexOf('if (ai === "down") return null;') < nudge.indexOf("<CheckoutLink"));
+  // Hooks before the early return, the price after it.
+  assert.ok(nudge.indexOf("useOfferClear(shows)") < nudge.indexOf("if (!shows || !clear) return null;"));
+  assert.ok(nudge.indexOf("if (!shows || !clear) return null;") < nudge.indexOf("<CheckoutLink"));
 });
 
-test("the pack page's Pro offer is not drawn while the AI is down, in any of its shapes, and is not counted", () => {
-  assert.match(packPage, /import \{ useAiVerdict \} from "@\/lib\/use-ai-health";/);
-  assert.equal(packPage.split("useAiVerdict(").length - 1, 1);
+test("the pack page's Pro offer is not drawn or counted until the route has answered, nor while the AI is down, in any of its shapes", () => {
+  assert.match(packPage, /import \{ useOfferClear \} from "@\/lib\/use-ai-health";/);
+  assert.equal(packPage.split("useOfferClear(").length - 1, 1);
+  assert.doesNotMatch(packPage, /useAiVerdict|useAiDown/);
   // Inside the panel, so both of its mounts and all three of its shapes obey.
   const at = packPage.indexOf("\nfunction ProOffer(");
   const offer = packPage.slice(at, packPage.indexOf("\nfunction ", at + 1));
   assert.ok(at > 0 && offer.length > 500);
-  assert.match(offer, /const ai = useAiVerdict\(true\);\s*const counts = ai !== null && ai !== "down";/);
+  assert.match(offer, /const clear = useOfferClear\(true\);/);
   // Before the first thing it draws: nothing of the panel is above this line.
-  const gone = offer.indexOf('if (ai === "down") return null;');
-  assert.ok(gone > 0, "drawn through an outage");
+  const gone = offer.indexOf("if (!clear) return null;");
+  assert.ok(gone > 0, "drawn before the answer, or through an outage");
   assert.ok(gone < offer.search(/return \(\s*</), "a shape of the panel is drawn before the outage is asked about");
   assert.ok(gone < offer.indexOf("<CheckoutLink"));
-  // The impression waits for the answer, and is taken up when it comes.
-  assert.match(offer, /if \(!el \|\| !onSeen \|\| !counts\) return;/);
-  assert.match(offer, /\}, \[onSeen, counts\]\);/);
-  assert.ok(offer.indexOf("[onSeen, counts]") < gone, "hooks cannot be called after an early return");
+  // The impression is tied to the same value, and is taken up when it turns.
+  assert.match(offer, /if \(!el \|\| !onSeen \|\| !clear\) return;/);
+  assert.match(offer, /\}, \[onSeen, clear\]\);/);
+  assert.ok(offer.indexOf("[onSeen, clear]") < gone, "hooks cannot be called after an early return");
   assert.equal(offer.split("onSeen()").length - 1, 2);
 });
 
@@ -491,7 +566,7 @@ test("no other screen fetches the health route", () => {
     "app/try/page.tsx",
   ]);
   const users = sources()
-    .filter(([, source]) => /\b(?:useAiDown|useAiVerdict|watchAiHealth)\(/.test(withoutComments(source)))
+    .filter(([, source]) => /\b(?:useAiDown|useAiVerdict|useOfferClear|watchAiHealth)\(/.test(withoutComments(source)))
     .map(([rel]) => rel)
     .sort();
   assert.deepEqual(users.filter((rel) => !allowed.has(rel)), []);

@@ -272,9 +272,14 @@ test("the nudge counts the render that shows, not the mount that might", () => {
   // nothing until then, so a mount-time event counts an offer never made.
   const nudge = withoutComments(src("components/UpgradeNudge.tsx"));
   assert.match(nudge, /const shows = nudgeShows\(/);
-  assert.match(nudge, /useFunnelOnce\("upgrade_shown", shows/);
-  assert.ok(nudge.indexOf('useFunnelOnce("upgrade_shown"') < nudge.indexOf("if (!shows) return null"),
-    "hooks cannot be called after an early return");
+  // Nor is it drawn until the AI's health route has answered, or while that
+  // answer is a down (tests/ai-down-notice.test.ts): `clear` is the second
+  // half of what draws it, and so of what counts it.
+  assert.match(nudge, /useFunnelOnce\("upgrade_shown", shows && clear\b/);
+  const hook = nudge.indexOf('useFunnelOnce("upgrade_shown"');
+  const leaves = nudge.indexOf("if (!shows || !clear) return null");
+  assert.ok(hook > 0 && leaves > 0 && hook < leaves, "hooks cannot be called after an early return");
+  assert.equal(nudge.slice(0, hook).split(/\breturn null\b/).length - 1, 0, "an early return stands before the hook");
 });
 
 test("the landing page counts strangers, not returning students", () => {

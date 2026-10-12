@@ -81,7 +81,7 @@ import { SharePromptCard } from "@/components/SharePromptCard";
 import { isSamplePackTitle, ownsPackBesides } from "@/lib/demo-packs/titles";
 import { nextReview } from "@/lib/next-review";
 import { useFunnelOnce } from "@/lib/use-funnel";
-import { useAiVerdict } from "@/lib/use-ai-health";
+import { useOfferClear } from "@/lib/use-ai-health";
 import {
   coerceConcepts,
   coerceSteps,
@@ -176,9 +176,11 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * shapes: each is a sentence about what Pro generates, and through an outage
  * the first Generate a new payer presses fails. It asks here, where the panel
  * is, so the page's own gate is untouched and a subscriber or a visitor to a
- * shared pack, who mount none, cost no request. While the question is out the
- * panel is drawn as on any other day, and `onSeen` waits for the answer: a
- * panel taken back a moment later was never an offer.
+ * shared pack, who mount none, cost no request. Nothing is drawn until the
+ * route has answered: a panel drawn first and taken back on a "down" was a
+ * checkout link on screen for as long as the route took, and then the Study
+ * Plan under it jumping up. `onSeen` is tied to the same value, so a panel
+ * that is not on screen is never counted.
  */
 function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false, onSeen, className }: {
   userId: string | null;
@@ -210,12 +212,11 @@ function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false
   // What a first payment actually settles at, or null with no code running.
   const first = firstPaymentOf("pro", price);
   const box = useRef<HTMLElement | null>(null);
-  const ai = useAiVerdict(true);
-  const counts = ai !== null && ai !== "down";
+  const clear = useOfferClear(true);
 
   useEffect(() => {
     const el = box.current;
-    if (!el || !onSeen || !counts) return;
+    if (!el || !onSeen || !clear) return;
     // No IntersectionObserver — an old browser, or a test renderer — counts on
     // mount instead of never: the fallback that over-counts is the one that
     // keeps the denominator a denominator.
@@ -236,9 +237,9 @@ function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false
     }, { rootMargin: "0px 0px -80px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [onSeen, counts]);
+  }, [onSeen, clear]);
 
-  if (ai === "down") return null;
+  if (!clear) return null;
 
   // Bigger than Free builds, so it was built at Pro size — normally the
   // reverse trial's first pack. One line, muted, no panel: below "Start
