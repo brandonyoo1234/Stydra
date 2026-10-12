@@ -28,6 +28,7 @@ import {
   unlockedCount,
   type AchievementStats,
 } from "../lib/achievements";
+import { bestStreakFromDays, streakFromDays } from "../lib/dates";
 import { block, closeParen, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -128,8 +129,10 @@ test("both screens that hand out a badge fill in every stat a badge reads", () =
   for (const rel of BADGE_SCREENS) {
     const literal = withoutComments(src(rel)).match(/: AchievementStats = \{([^}]*)\}/);
     assert.ok(literal, `${rel}: builds an AchievementStats`);
+    // Split on the commas between fields, not the one inside a call:
+    // `streak: Math.max(streak ?? 0, bestStreak)` is one field.
     const filled = literal[1]
-      .split(",").map((s) => s.trim()).filter(Boolean)
+      .split(/,(?![^()]*\))/).map((s) => s.trim()).filter(Boolean)
       .map((s) => s.split(":")[0].trim()).sort();
     assert.deepEqual(filled, fields, `${rel}: every field, spelled out where it is built`);
   }
@@ -244,6 +247,94 @@ test("neither screen counts rows it never checked all arrived", () => {
     assert.ok(consumed.length > 0, `${rel}: pages at least one read`);
     assert.deepEqual(guardedComplete(code), consumed, `${rel}: every paged read it counts, it also checks`);
   }
+});
+
+// ── A streak badge is for the best run, not the one still going ─────────────
+
+/**
+ * Both screens gave `AchievementStats.streak` the current streak, under a
+ * comment saying a badge is permanent once unlocked. It was not: twelve days
+ * in a row and then a missed weekend put "Reach a 3-day streak" and "Reach a
+ * 7-day streak" back behind padlocks, on the visit after the lapse.
+ *
+ * So the badges get the larger of the current streak and the best run there
+ * has been (`bestStreakFromDays`, lib/dates.ts), and nothing else on either
+ * screen does: the flame, "Day streak" and every streak sentence are still
+ * today's number.
+ */
+const BEST_INTO_BADGES = "streak: Math.max(streak ?? 0, bestStreak)";
+
+test("both screens hand the badges the best run there has been", () => {
+  for (const rel of BADGE_SCREENS) {
+    const code = withoutComments(src(rel));
+    assert.equal(code.split(BEST_INTO_BADGES).length - 1, 1,
+      `${rel}: AchievementStats.streak is the larger of the current streak and the best run, once`);
+    // And it is the stats object it goes into, not a line that happens to
+    // read the same somewhere else.
+    const at = code.indexOf(BEST_INTO_BADGES);
+    const open = code.lastIndexOf("AchievementStats = {", at);
+    assert.ok(open >= 0, `${rel}: the best run is not inside an AchievementStats literal`);
+    assert.ok(at < closeBrace(code, code.indexOf("{", open)), `${rel}: the best run is outside the AchievementStats literal`);
+  }
+});
+
+/** The index of the brace that closes the one at `open`. */
+function closeBrace(code: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < code.length; i++) {
+    if (code[i] === "{") depth++;
+    else if (code[i] === "}" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+test("the best run reaches the badges and nothing else on the screen", () => {
+  // The flame and "Day streak" say how many days in a row today. Handed the
+  // best run they would tell a student who lapsed that the streak is still
+  // twelve, so every read of `bestStreak` but the one above is a defect.
+  for (const rel of BADGE_SCREENS) {
+    const code = withoutComments(src(rel));
+    const reads = [...code.matchAll(/\bbestStreak\b/g)]
+      .filter((m) => !/const \[?$/.test(code.slice(Math.max(0, m.index - 7), m.index)));
+    assert.equal(reads.length, 1, `${rel}: bestStreak is read ${reads.length} times`);
+    assert.equal(code.slice(reads[0].index - 30, reads[0].index + 11), BEST_INTO_BADGES, rel);
+    assert.equal([...code.matchAll(/Math\.max\(streak\b/g)].length, 1, `${rel}: one max over the streak`);
+  }
+});
+
+test("an unknown calendar has no best run", () => {
+  // Null days on the dashboard and a null answer on the profile are a read
+  // that did not land in full. Counted, the rows in hand would be a slice of
+  // the calendar, and a badge handed out on a slice cannot be taken back.
+  const dashboard = withoutComments(src("app/dashboard/page.tsx"));
+  assert.match(dashboard, /const bestStreak = useMemo\(\s*\(\) => \(studiedDates \? bestStreakFromDays\(\[\.\.\.studiedDates\]\) : 0\),\s*\[studiedDates\],\s*\);/);
+  const profile = withoutComments(src("app/profile/page.tsx"));
+  assert.match(profile, /const streaks = await getStreaks\(supabase, uid\);/);
+  assert.match(profile, /setStreak\(streaks \? streaks\.current : null\);/, "the flame keeps the current streak");
+  assert.match(profile, /setBestStreak\(streaks \? streaks\.best : 0\);/);
+  assert.equal([...profile.matchAll(/\.best\b/g)].length, 1, "the best run goes into its own state and nowhere else");
+  // One read of the days on the profile: the sibling, not it and getStreak.
+  assert.doesNotMatch(profile, /\bgetStreak\(/);
+  assert.equal([...profile.matchAll(/\bgetStreaks\(/g)].length, 1);
+});
+
+test("a broken streak keeps the badges it reached", () => {
+  // The brief's student, through the same expression the screens use.
+  const days = [
+    ...Array.from({ length: 12 }, (_, i) => `2026-09-${String(12 + i).padStart(2, "0")}`),
+    "2026-10-11", "2026-10-12",
+  ];
+  const streak: number | null = streakFromDays(days, new Date(2026, 9, 12, 15));
+  const bestStreak = bestStreakFromDays(days);
+  assert.equal(streak, 2);
+  const stats: AchievementStats = { ...NONE, streak: Math.max(streak ?? 0, bestStreak) };
+  const got = ACHIEVEMENTS.filter((a) => isUnlocked(a, stats)).map((a) => a.id);
+  assert.deepEqual(got, ["streak_3", "streak_7"]);
+  // The grace day can make the current streak the longer of the two, and the
+  // badge must not trail the flame.
+  const held = ["2026-10-08", "2026-10-09", "2026-10-11", "2026-10-12"];
+  assert.equal(bestStreakFromDays(held), 2);
+  assert.equal(Math.max(streakFromDays(held, new Date(2026, 9, 12, 15)), bestStreakFromDays(held)) >= 3, true);
 });
 
 test("a joined pack is a pack that is still there", () => {

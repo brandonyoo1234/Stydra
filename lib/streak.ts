@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
+import { bestStreakFromDays, dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { fetchAllRows } from "@/lib/paged";
 import { worthKeeping } from "@/lib/card-progress";
 import { dropStudyDay, queueStudyDay } from "@/lib/rating-outbox";
@@ -200,6 +200,28 @@ export async function recordStudyDayAt(
  * reading the same table a second time.
  */
 export async function getStreak(supabase: SupabaseClient, userId: string): Promise<number | null> {
+  return (await getStreaks(supabase, userId))?.current ?? null;
+}
+
+/**
+ * The current streak and the best one there has ever been, from one read.
+ *
+ * The profile's badges are for a streak that was reached, not one that is
+ * still running, and the days that say so are the same rows `getStreak`
+ * already pages through. So this is that read, answered twice: `current` is
+ * what `getStreak` returns, `best` is the longest unbroken run in the rows.
+ * The current streak forgives a missed day and a run does not, so `best` can
+ * be the smaller of the two; a screen that asks "was this ever reached" takes
+ * the larger.
+ *
+ * `null` for the same reads `getStreak` answers `null` for, and for the same
+ * reason with one more: a badge handed out on a slice of the calendar cannot
+ * be taken back.
+ */
+export async function getStreaks(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<{ current: number; best: number } | null> {
   const { rows, complete, error } = await fetchAllRows<{ studied_at: string }>(
     () => supabase.from("study_sessions").select("studied_at").eq("user_id", userId),
     "id",
@@ -211,5 +233,6 @@ export async function getStreak(supabase: SupabaseClient, userId: string): Promi
   }
   // `streakFromDays` sorts what it is given, so paging by `id` rather than by
   // date costs nothing here and buys the stable page boundary a date can't.
-  return streakFromDays(rows.map((r) => dayKey(r.studied_at)));
+  const days = rows.map((r) => dayKey(r.studied_at));
+  return { current: streakFromDays(days), best: bestStreakFromDays(days) };
 }

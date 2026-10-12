@@ -6,7 +6,7 @@ import { signOutOfThisDevice } from "@/lib/sign-out";
 import { readProfile, saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
-import { getStreak } from "@/lib/streak";
+import { getStreaks } from "@/lib/streak";
 import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, achievementProgress, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -72,6 +72,10 @@ export default function ProfilePage() {
   const [totalCards, setTotalCards] = useState(0);
   const [xp, setXp] = useState(0);
   const [streak, setStreak] = useState<number | null>(0);
+  // The longest run of days this student has ever studied in a row, for the
+  // badges and nothing else. 0 until the read lands and after one that failed:
+  // an unknown best unlocks nothing.
+  const [bestStreak, setBestStreak] = useState(0);
   const [mastered, setMastered] = useState(0);
   const [sharedJoined, setSharedJoined] = useState(0);
   const [plan, setPlan] = useState("free");
@@ -184,9 +188,14 @@ export default function ProfilePage() {
       // `null` when the read failed, and it stays null rather than becoming a
       // zero. This screen is where a student comes to look at what they have
       // built; the one thing it must not do is tell them it is gone.
-      const streak = await getStreak(supabase, uid);
+      //
+      // The same one read also says the best run there has been, which is what
+      // a streak badge is for: the flame and "Day streak" are today's number,
+      // and a badge is a thing that was reached.
+      const streaks = await getStreaks(supabase, uid);
       if (!alive) return;
-      setStreak(streak);
+      setStreak(streaks ? streaks.current : null);
+      setBestStreak(streaks ? streaks.best : 0);
 
       // Mastery + collaboration for achievements.
       //
@@ -613,7 +622,14 @@ export default function ProfilePage() {
               // streak has to count as none. Nothing is lost by waiting for the
               // next load — a badge handed out on a failed read cannot be
               // taken back.
-              const stats: AchievementStats = { packs, totalCards, mastered, streak: streak ?? 0, xp, sharedJoined };
+              //
+              // Permanent is also why the badges are given the best run and
+              // not only the current one: this line used to pass `streak`
+              // alone, so twelve days in a row followed by a missed weekend
+              // put the padlock back on "Reach a 3-day streak". The larger of
+              // the two, because the current streak forgives a missed day and
+              // can be the longer.
+              const stats: AchievementStats = { packs, totalCards, mastered, streak: Math.max(streak ?? 0, bestStreak), xp, sharedJoined };
               const unlocked = unlockedCount(stats);
               return (
                 <div className="panel mt-6 p-6">

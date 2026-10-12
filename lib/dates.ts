@@ -250,6 +250,37 @@ export function graceHeldYesterday(days: string[], today: Date = new Date()): bo
   return walkStreak(days, today).heldYesterday;
 }
 
+/**
+ * The longest run of consecutive calendar days these days have ever held.
+ *
+ * `streakFromDays` answers "how many in a row, ending now", and that was the
+ * only number the app could count, so the streak badges were handed the
+ * current run: a student who had studied twelve days running and then missed
+ * a weekend came back to a padlock on "Reach a 3-day streak". A badge is for
+ * something that was done, and this is the number that says it was.
+ *
+ * `days` are day keys in any order, duplicates allowed (logStudySession can
+ * write a day twice). No clock: the answer is the same whenever it is asked.
+ * And no grace: a missed day ends a run here even where the walk above would
+ * bridge it, so the callers take the larger of this and the current streak
+ * and the badge never trails the flame.
+ *
+ * The step from one day to the next is `dayAfterKey`, calendar arithmetic over
+ * the key, so a day that is 23 or 25 hours long is still one day.
+ */
+export function bestStreakFromDays(days: string[]): number {
+  const unique = [...new Set(days.map(dayKey))].filter((d) => d !== "").sort();
+  let best = 0;
+  let run = 0;
+  let previous = "";
+  for (const day of unique) {
+    run = previous !== "" && dayAfterKey(previous) === day ? run + 1 : 1;
+    if (run > best) best = run;
+    previous = day;
+  }
+  return best;
+}
+
 function walkStreak(days: string[], today: Date): { streak: number; heldYesterday: boolean } {
   const tomorrow = localDateKey(shiftDays(today, 1));
   // One entry per day, newest first. The check-then-insert in logStudySession

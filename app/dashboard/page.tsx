@@ -25,7 +25,7 @@ import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
 import { cardCount } from "@/lib/pack-counts";
 import { cardsLeft } from "@/lib/pack-edit";
 import { ownPackCount } from "@/lib/own-pack-count";
-import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
+import { bestStreakFromDays, dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import {
   NO_EDITOR, openEditor, closeEditor, typeDate, submitEditor, refuseSave, acceptSave,
   isOpen, showsFailure, type ExamEditor,
@@ -380,6 +380,15 @@ export default function Dashboard() {
     if (!queued || queued.days.length === 0 || datesRead === null) return;
     queueMicrotask(() => setStreak((read) => streakWithQueuedDays(read, datesRead, queued)));
   }, [queued, datesRead]);
+  // The longest run of days ever studied in a row, for the badges and nothing
+  // else. From the days this screen already holds (the loader's one read of
+  // `study_sessions`, with a day still waiting in the offline box laid over
+  // it), so nothing is read for it. `studiedDates` is null until that read
+  // lands in full, and an unknown calendar unlocks nothing.
+  const bestStreak = useMemo(
+    () => (studiedDates ? bestStreakFromDays([...studiedDates]) : 0),
+    [studiedDates],
+  );
   // How many packs this student has, which is not `packs.length`.
   //
   // `packs` is an empty array before the read runs, and an empty array again
@@ -1156,7 +1165,13 @@ export default function Dashboard() {
     // streak rather than as a guess. Nothing here is lost by waiting for the
     // next load; a "30 day streak" badge awarded on a failed read cannot be
     // taken back.
-    streak: streak ?? 0,
+    //
+    // Permanent is also why this is not the current streak alone. It was, so
+    // a student who had studied twelve days running and then missed a weekend
+    // found "3 day streak" and "7 day streak" back behind padlocks. The
+    // larger of the two, because the flame forgives one missed day and can be
+    // the longer.
+    streak: Math.max(streak ?? 0, bestStreak),
     xp,
     sharedJoined: sharedPacks.length,
   };

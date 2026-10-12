@@ -30,13 +30,14 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { streakFromDays, localDateKey } from "../lib/dates";
+import { bestStreakFromDays, streakFromDays, localDateKey } from "../lib/dates";
 import { sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
-import { getStreak, logStudySession } from "../lib/streak";
+import { getStreak, getStreaks, logStudySession } from "../lib/streak";
 import { PAGE_SIZE } from "../lib/paged";
 
 /** A fixed local Wednesday, so the tests don't drift with the calendar. */
@@ -596,13 +597,13 @@ test("every screen that holds a streak can hold not knowing it", () => {
 test("no screen quietly turns an unknown streak back into a zero", () => {
   // `?? 0` is the one move that undoes all of this while still typechecking.
   // It has exactly one honest use — AchievementStats, where an unlocked badge
-  // is permanent and so cannot be handed out on a guess — and that use is
-  // written `streak: streak ?? 0` on a line of its own.
+  // is permanent and so cannot be handed out on a guess. A screen that hands
+  // out badges writes it `streak: Math.max(streak ?? 0, ...)`, beside the best
+  // run there has been; any other spells it `streak: streak ?? 0`.
   for (const [name, path] of SCREENS) {
     const code = source(path);
     for (const m of code.matchAll(/streak\s*\?\?\s*0/g)) {
-      const before = code.slice(Math.max(0, m.index - 8), m.index);
-      assert.equal(before, "streak: ",
+      assert.match(code.slice(Math.max(0, m.index - 17), m.index), /streak: (?:Math\.max\()?$/,
         `${name} defaults an unknown streak to zero outside AchievementStats: ` +
         code.slice(Math.max(0, m.index - 40), m.index + 20).replace(/\s+/g, " ").trim());
     }
@@ -687,4 +688,115 @@ test("a screen that can't count the days says so instead of counting some", () =
     assert.match(code.slice(Math.max(0, at - 300), at), /sessionsRes\.complete/,
       `${path} counts study days without checking it got all of them`);
   }
+});
+
+// ================================================== the best run there has been
+
+/**
+ * A badge is for a streak that was reached. The only number the app could
+ * count was the one still running, so the two screens that hand out badges
+ * gave them that: twelve days in a row, a missed weekend, and "Reach a 3-day
+ * streak" was back behind a padlock on the visit after the lapse.
+ */
+
+/** `n` consecutive day keys starting at `first`, by the calendar. */
+function run(first: string, n: number): string[] {
+  const [y, m, d] = first.split("-").map(Number);
+  return Array.from({ length: n }, (_, i) => localDateKey(new Date(y, m - 1, d + i, 12)));
+}
+
+test("the best run outlives the gap after it", () => {
+  // The brief's student: twelve days running, eighteen days away, then
+  // yesterday and today.
+  const days = [...run("2026-09-12", 12), "2026-10-11", "2026-10-12"];
+  assert.equal(bestStreakFromDays(days), 12);
+  assert.equal(streakFromDays(days, new Date(2026, 9, 12, 15)), 2, "and the flame's number is still today's");
+});
+
+test("the best run does not depend on order or on a day written twice", () => {
+  const days = [...run("2026-09-12", 12), "2026-10-11", "2026-10-12"];
+  const shuffled = [...days].reverse();
+  shuffled.push(shuffled[3], shuffled[3], shuffled[0]);
+  shuffled.unshift(days[5]);
+  assert.equal(bestStreakFromDays(shuffled), 12);
+  // A duplicate must not count as a second day either.
+  assert.equal(bestStreakFromDays(["2026-10-12", "2026-10-12", "2026-10-12"]), 1);
+});
+
+test("no days is no run, and one day is a run of one", () => {
+  assert.equal(bestStreakFromDays([]), 0);
+  assert.equal(bestStreakFromDays(["2026-10-12"]), 1);
+  // Two days with one between them are two runs of one, not a run of two:
+  // the grace day belongs to the current streak, not to a badge.
+  assert.equal(bestStreakFromDays(["2026-10-10", "2026-10-12"]), 1);
+});
+
+test("a run goes on across a month end, a leap day and a new year", () => {
+  assert.equal(bestStreakFromDays(run("2026-01-29", 5)), 5);
+  assert.deepEqual(run("2026-01-29", 5).slice(-2), ["2026-02-01", "2026-02-02"]);
+  assert.equal(bestStreakFromDays(["2028-02-28", "2028-02-29", "2028-03-01"]), 3);
+  assert.equal(bestStreakFromDays(["2027-02-28", "2027-03-01"]), 2);
+  assert.equal(bestStreakFromDays(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]), 4);
+  // And the later, longer run wins over an earlier one.
+  assert.equal(bestStreakFromDays([...run("2026-03-01", 3), ...run("2026-05-30", 4)]), 4);
+});
+
+test("the best run reads a timestamp as its day and drops what is not a day", () => {
+  assert.equal(bestStreakFromDays(["2026-10-10T23:30:00.000Z", "2026-10-11", "", "soon", "2026-10-12"]), 3);
+});
+
+test("a day the clocks change on is still one day of the run", () => {
+  // Each a zone and a week with its change inside it: 23 hours in New York
+  // and London in March, 25 in both in the autumn, and Cairo, whose spring
+  // day starts at 01:00 because midnight is the hour that is skipped.
+  const child = join(import.meta.dirname, "best-streak.child.ts");
+  const cases: [string, string][] = [
+    ["America/New_York", "2026-03-05"], ["America/New_York", "2026-10-29"],
+    ["Europe/London", "2026-03-26"], ["Europe/London", "2026-10-22"],
+    ["Africa/Cairo", "2026-04-21"], ["Africa/Cairo", "2026-10-27"],
+  ];
+  for (const [zone, first] of cases) {
+    // Keys by plain calendar counting, so nothing here depends on this
+    // process's own zone.
+    const [y, m, d] = first.split("-").map(Number);
+    const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10));
+    const out = spawnSync(process.execPath, ["--import", "tsx", child, ...days], {
+      cwd: join(import.meta.dirname, ".."),
+      env: { ...process.env, TZ: zone },
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    assert.equal(out.status, 0, `child in ${zone} exited ${out.status}\n${out.stderr}`);
+    const answer = JSON.parse(out.stdout) as { zone: string; best: number };
+    assert.equal(answer.zone, zone, `the child did not start in ${zone}`);
+    assert.equal(answer.best, 7, `${zone}, week of ${first}`);
+  }
+});
+
+test("one read answers both the current streak and the best one", async () => {
+  // Twelve days ending nineteen days ago, then yesterday and today.
+  const rows = [...studyDays(12, 19), ...studyDays(2)];
+  const { db, ops } = fakeDb({ pages: [{ data: rows }] });
+  assert.deepEqual(await getStreaks(db, USER), { current: 2, best: 12 });
+  assert.equal(ops.length, 1, "the best run is counted from the rows the streak already read");
+  assert.equal(ops[0].table, "study_sessions");
+  assert.equal(ops[0].columns, "studied_at");
+  assert.deepEqual(ops[0].eq, [["user_id", USER]]);
+});
+
+test("a read that did not land in full has no best run to hand a badge for", async () => {
+  const truncated = fakeDb({ pages: [{ data: studyDays(PAGE_SIZE) }, { error: { message: "gone" } }] });
+  assert.equal(await quiet(() => getStreaks(truncated.db, USER)), null,
+    "a thousand days in hand and the rest missing is not a 1000-day badge");
+  const failed = fakeDb({ pages: [{ error: { message: "network" } }] });
+  assert.equal(await quiet(() => getStreaks(failed.db, USER)), null);
+  const empty = fakeDb({ pages: [{ data: [] }] });
+  assert.deepEqual(await getStreaks(empty.db, USER), { current: 0, best: 0 });
+});
+
+test("getStreak is still the current streak, from the same read", async () => {
+  const rows = [...studyDays(12, 19), ...studyDays(2)];
+  const { db, ops } = fakeDb({ pages: [{ data: rows }] });
+  assert.equal(await getStreak(db, USER), 2);
+  assert.equal(ops.length, 1);
 });
