@@ -91,7 +91,7 @@ test("a new quiz arriving drops the kept run, and a failed one does not", () => 
 test("the failed start offers the way back to the results, only while there are results to go back to", () => {
   assert.match(
     PAGE,
-    /\{genError && kept && \(\s*<button onClick=\{backToResults\}[^>]*>\s*\{t\("quiz\.backToResults"\)\}\s*<\/button>\s*\)\}/,
+    /\{kept && genError !== null && \(\s*<button onClick=\{backToResults\}[^>]*>\s*\{t\("quiz\.backToResults"\)\}\s*<\/button>\s*\)\}/,
   );
 });
 

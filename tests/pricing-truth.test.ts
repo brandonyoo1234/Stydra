@@ -366,6 +366,10 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   // gate. It asks lib/paid-return.ts one thing: whether a plan read on the way
   // back from checkout is a paid one, so the wall it was selling from goes.
   { file: "app/ai-tutor-chrome.tsx", withholds: null },
+  // A quiz that the month's allowance refused reads the plan to decide one
+  // thing: whether a link to the plans goes under the refusal, which it does
+  // for a free account only. Nothing is withheld here; /api/quiz already said no.
+  { file: "app/quiz/[id]/page.tsx", withholds: null },
 ];
 
 const COMPARES_PLAN = /\bplan\w*\s*[!=]==\s*"(free|pro|max)"/;

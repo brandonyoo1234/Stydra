@@ -43,7 +43,8 @@ import { ExplainPanel } from "@/components/study-fx/ExplainPanel";
 import { QuizCelebration } from "@/components/study-fx/QuizCelebration";
 import { AiDownNote } from "@/components/AiDownNote";
 import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
-import { readProfile } from "@/lib/profile";
+import { readPlan } from "@/lib/profile";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { failedStartOffers, keptRun, type KeptRun } from "@/lib/quiz-failed-start";
 
 type Pack = {
@@ -64,9 +65,9 @@ const PLAN_READ_MS = 3000;
  */
 async function planFor(uid: string | null): Promise<string | null> {
   if (!uid) return null;
-  const read = readProfile<{ plan?: string | null }>(supabase, uid, "plan")
-    .then(({ row, error }) => (error ? null : row?.plan ?? "free"))
-    .catch(() => null);
+  // readPlan answers null for a read that failed, never "free", so a
+  // subscriber whose row could not be read is not offered the plans.
+  const read = readPlan(supabase, uid).catch(() => null);
   const giveUp = new Promise<null>((resolve) => setTimeout(() => resolve(null), PLAN_READ_MS));
   return Promise.race([read, giveUp]);
 }
@@ -162,6 +163,9 @@ function QuizScreen({ id }: { id: string }) {
   // because that is the one refusal a plan changes. Null is nobody asked or
   // nobody could say, and neither is taken as free.
   const [plan, setPlan] = useState<string | null>(null);
+  // And told when it changes: a student who took the plans link in another tab
+  // and came back paid should not find the link still under the refusal.
+  usePlanRefresh(userId, plan, setPlan);
   // The finished run Retake cleared, held until a new quiz has arrived. A
   // start that fails leaves the student with neither quiz otherwise: the stored
   // run goes on the press, and the request it was cleared for returned nothing.
@@ -1003,7 +1007,7 @@ function QuizScreen({ id }: { id: string }) {
                   {t("quiz.seePlans")}
                 </Link>
               )}
-              {genError && kept && (
+              {kept && genError !== null && (
                 <button onClick={backToResults} data-quiz-back-to-results
                   className="btn-ghost min-h-11 px-5 py-2.5 text-sm">
                   {t("quiz.backToResults")}

@@ -266,6 +266,10 @@ test("every read whose length is an account's business is one this suite can fin
     "lib/finish-streak.ts study_sessions",
     "lib/pack-delete.ts packs",
     "lib/pack-members.ts pack_members",
+    // Every account on a paid plan, so the free plan's day budget can leave
+    // their rows out. A truncated list would count a subscriber's packs against
+    // the free day, which only closes it sooner; it is paged all the same.
+    "lib/rate-limit.ts profiles",
     "lib/streak.ts study_sessions",
     // One row per pack, read so the scheduler can shorten an interval that
     // would otherwise land past the exam. Paged like the rest, but alone among

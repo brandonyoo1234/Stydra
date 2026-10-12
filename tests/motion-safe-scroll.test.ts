@@ -49,6 +49,9 @@ const SCROLLERS = /\.(scrollIntoView|scrollTo|scrollBy)\s*\(/g;
 /** The one answer a call site is allowed to give for `behavior`. */
 const ASKS = /\bbehavior\s*:\s*scrollBehavior\(\s*\)/;
 
+/** A scroll with no movement in it, for any reader. */
+const STILL = /\bbehavior\s*:\s*"instant"/;
+
 type Call = { rel: string; line: number; method: string; args: string };
 
 /**
@@ -103,6 +106,11 @@ test("no screen decides for itself how a scroll moves", () => {
     // an answer written into the call that escapes it.
     if (!/\bbehavior\s*:/.test(call.args)) continue;
     if (ASKS.test(call.args)) continue;
+    // `"instant"` is the one answer that moves for nobody: it is the reduced
+    // motion reader's scroll given to everyone, so it cannot go past the media
+    // query the way `"smooth"` does. lib/hold-still.ts needs it, because its
+    // scroll is a correction made before paint and `"auto"` would glide it.
+    if (STILL.test(call.args)) continue;
     forced.push(
       `${call.rel}:${call.line} ${call.method} sets behavior itself: ${call.args.replace(/\s+/g, " ").trim()}`,
     );

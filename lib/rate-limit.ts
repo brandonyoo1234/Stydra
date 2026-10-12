@@ -22,6 +22,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { serverFetch } from "@/lib/supabase-deadline";
 import { NextResponse } from "next/server";
+import { fetchAllRows } from "@/lib/paged";
 import {
   planRank,
   quotaFor,
@@ -634,16 +635,28 @@ const DAY_PAGES = 5;
  * the budget did before it knew the difference: the paying caller still
  * passes (`overBudgetRefusal`), the day just fills sooner.
  */
+/** The message on whatever a failed page came back with, if it has one. */
+function messageOf(error: unknown): string | null {
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") return error.message;
+  return null;
+}
+
 async function paidAccounts(admin: SupabaseClient): Promise<Set<string>> {
   const paid = new Set<string>();
   try {
-    const { data, error } = await admin.from("profiles").select("user_id,plan").neq("plan", "free");
-    if (error || !Array.isArray(data)) {
-      noteDayBudget("paid", `couldn't read the paying accounts: ${error?.message ?? "no rows came back"}`);
-      return paid;
+    // Paged on the primary key, as every paged read here is: PostgREST stops at a
+    // thousand rows without saying so, and the thousand-and-first subscriber
+    // would have been counted against the free plan's day. A page that failed
+    // leaves the accounts already read left out, which is still true of them.
+    const { rows, error, complete } = await fetchAllRows<{ user_id?: unknown; plan?: unknown }>(
+      () => admin.from("profiles").select("user_id,plan").neq("plan", "free"),
+      "id",
+    );
+    if (!complete) {
+      noteDayBudget("paid", `couldn't read the paying accounts: ${messageOf(error) ?? "no rows came back"}`);
     }
-    for (const row of data) {
-      if (typeof row.user_id === "string" && planRank(row.plan) > planRank("free")) paid.add(row.user_id);
+    for (const row of rows) {
+      if (typeof row.user_id === "string" && planRank(typeof row.plan === "string" ? row.plan : null) > planRank("free")) paid.add(row.user_id);
     }
   } catch (error) {
     noteDayBudget("paid", `reading the paying accounts threw: ${error instanceof Error ? error.message : String(error)}`);

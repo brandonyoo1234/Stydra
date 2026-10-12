@@ -612,6 +612,9 @@ test("every paged read in the app pages on a primary key", () => {
     "lib/pack-members.ts: fetchAllRows",
     // `fetchAllIn` paging each chunk with the key its caller named.
     "lib/paged.ts: fetchAllRows",
+    // The paying accounts the free plan's day leaves out, by `id` like
+    // the cron's own read of the same table.
+    "lib/rate-limit.ts: fetchAllRows",
     "lib/streak.ts: fetchAllRows",
     // The pack list every screen studies from, which each of them used to build
     // for itself: owned packs, the memberships, and the joined packs those name.
