@@ -21,6 +21,8 @@ import {
   type KeyConcept,
   type StudyStep,
 } from "@/lib/pack-shape";
+import { cardsLeft } from "@/lib/pack-edit";
+import { copiedCards, drawnCards } from "@/lib/shared-deck";
 import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 import { packName } from "@/lib/pack-name";
@@ -420,9 +422,12 @@ export default function SharePackView({
           // place, so the count in the link's own preview said one number, the
           // deck under it was shorter, the owner saying "card 12" meant a
           // different card, and the copy Save puts in their account was missing
-          // it. A blank card is drawn rather than dropped for the same reason
-          // the owner's screen draws it — the deck is the owner's, positions
-          // included.
+          // it. So every slot is kept here, a removed card's included (a slot
+          // the owner emptied in place, `isRemoved` in lib/pack-edit.ts). What
+          // is done with the deck afterwards is lib/shared-deck.ts: a removed
+          // card is not drawn, not counted and not copied, which is what the
+          // owner's own screen does with it, and a card with one side cleared
+          // is still all three.
           setPack({ ...p, flashcards: coerceStoredCards(p.flashcards) });
           setAnswered(true);
         }
@@ -532,7 +537,9 @@ export default function SharePackView({
           title: packName(pack.title, t("upload.untitledPack")),
           study_guide: coerceSteps(pack.studyGuide),
           key_concepts: coerceConcepts(pack.keyConcepts),
-          flashcards: pack.flashcards,
+          // Less the removed cards: a new pack has no ratings to keep in
+          // place, and an empty box is not something to hand a stranger.
+          flashcards: copiedCards(pack.flashcards),
         })
         .select("id")
         .single();
@@ -723,7 +730,7 @@ export default function SharePackView({
               <div className="min-w-0">
                 <p className="label mb-1" {...fpText("share.sharedPack")}>{t("share.sharedPack")}</p>
                 <h1 className="font-display text-3xl sm:text-4xl font-bold wrap-anywhere" {...headingMark}>{packTitle}</h1>
-                <p className="mt-2 text-sm tnum" style={{ color: S.muted }} {...fpText("share.flashcardCount")}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
+                <p className="mt-2 text-sm tnum" style={{ color: S.muted }} {...fpText("share.flashcardCount")}>{t("share.flashcardCount", { count: cardsLeft(pack.flashcards) })}</p>
               </div>
               {/* "Share", not "Copy link", and the same word the pack screen's
                   own share button carries. The press is the sheet wherever
@@ -885,7 +892,9 @@ export default function SharePackView({
             )}
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
-              {pack.flashcards.map((card, index) => (
+              {/* The key is the index the card is stored at, so a removed
+                  card in front of it does not change which card this is. */}
+              {drawnCards(pack.flashcards).map(({ card, index }) => (
                 <FlashcardItem key={index} question={card.question} answer={card.answer} />
               ))}
             </div>

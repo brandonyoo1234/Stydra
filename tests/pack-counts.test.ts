@@ -245,7 +245,7 @@ test("the reads that want a number and nothing else all go through the wrapper",
     // The invite route was here, and left for the opposite of the usual
     // reason. It now shows a link holder the opening of the pack rather than
     // only describing it, so the cards are in hand on that request anyway and
-    // `storedCardCount` reads the number off the array it already has. Going
+    // `sharedCardCount` reads the number off the array it already has. Going
     // through the wrapper as well would have named `flashcards` in the select
     // twice and asked the database to generate a number beside it.
     "app/api/leaderboard/route.ts",
@@ -602,9 +602,10 @@ test("the invite a stranger opens shows the opening of the pack, not the pack", 
 
   // The count is still a count and not the sample's length: a pack of forty
   // has to read as forty under a preview of three, or the page's own "and N
-  // more" is arithmetic on a number that already lied.
+  // more" is arithmetic on a number that already lied. Off the whole column,
+  // less the slots its owner emptied (`sharedCardCount`, lib/shared-deck.ts).
   assert.match(
-    code, /cardCount: storedCardCount\(/,
+    code, /cardCount: sharedCardCount\(invite\.pack\.flashcards\),/,
     "the count it prints is being arrived at some other way",
   );
 

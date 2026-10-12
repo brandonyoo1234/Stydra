@@ -399,10 +399,13 @@ test("the layout sends the script after the page, outside the shell, from the pa
   assert.doesNotMatch(PAGE, /\bcache\(/, "the page holds a second cache of its own");
   assert.match(LAYOUT, /const share = await readShare\(share_id\);/);
   assert.match(LAYOUT, /if \(share\.status === "missing"\) return null;/);
-  // The count the view draws: the length of the cards the page hands it.
+  // The count the view draws: the cards the page hands it, less the ones
+  // the owner removed. `cardCount` is that number off the same read
+  // (lib/shared-pack.ts), so the line painted before the scripts and the line
+  // React draws are one number.
   assert.match(PAGE, /flashcards: coerceStoredCards\(share\.pack\.flashcards\)/);
-  assert.match(LAYOUT, /"share\.flashcardCount": coerceStoredCards\(share\.pack\.flashcards\)\.length/);
-  assert.match(VIEW, /t\("share\.flashcardCount", \{ count: pack\.flashcards\.length \}\)/);
+  assert.match(LAYOUT, /"share\.flashcardCount": share\.pack\.cardCount \}/);
+  assert.match(VIEW, /t\("share\.flashcardCount", \{ count: cardsLeft\(pack\.flashcards\) \}\)/);
 });
 
 test("while a Sinhala or Hindi reader's web font waits, the pack's name keeps its display face and no rule fetches the font", () => {

@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { shareFirstPaintScript, shareFirstPaintStyle, shareFirstPaintTable } from "@/lib/i18n/first-paint-script";
-import { coerceStoredCards } from "@/lib/pack-shape";
 import { readShare } from "./read-share";
 
 /**
@@ -47,8 +46,9 @@ async function ShareFirstPaint({ params }: { params: Promise<{ share_id: string 
   const { share_id } = await params;
   const share = await readShare(share_id);
   if (share.status === "missing") return null;
-  // The count the view draws: the length of the cards ./page.tsx hands it.
-  const counts = share.status === "ok" ? { "share.flashcardCount": coerceStoredCards(share.pack.flashcards).length } : {};
+  // The count the view draws: the cards ./page.tsx hands it, less the ones
+  // the owner removed.
+  const counts = share.status === "ok" ? { "share.flashcardCount": share.pack.cardCount } : {};
   const table = await shareFirstPaintTable(counts);
   return (
     <>

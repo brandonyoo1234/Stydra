@@ -15,6 +15,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { cardsLeft } from "../lib/pack-edit";
 import { readSharedPack } from "../lib/shared-pack";
 
 type Row = Record<string, unknown>;
@@ -196,5 +197,10 @@ test("the count matches the cards it hands back", async () => {
 
   assert.equal(result.status, "ok");
   if (result.status !== "ok") return;
-  assert.equal(result.pack.cardCount, result.pack.flashcards.length);
+  // Every slot comes back, and the count is the slots that hold something:
+  // "junk" reads as a slot with nothing on either side, which is what a
+  // removed card is, and a card with only a question is still a card.
+  assert.equal(result.pack.flashcards.length, 3);
+  assert.equal(result.pack.cardCount, 2);
+  assert.equal(result.pack.cardCount, cardsLeft(result.pack.flashcards));
 });

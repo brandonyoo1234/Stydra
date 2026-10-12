@@ -83,7 +83,9 @@ test("the cards are drawn for a reader without an account", () => {
   // The branch that draws the pack asks only whether there is one. A guard on
   // `signedIn` here is the sign-in wall back, one condition at a time.
   assert.doesNotMatch(code, /\{(!loading && )?pack && signedIn/, "the pack is drawn only for a signed-in reader");
-  assert.match(packBranch(), /pack\.flashcards\.map\(/);
+  // Less the cards the owner removed (lib/shared-deck.ts), which is still
+  // every card there is to read.
+  assert.match(packBranch(), /drawnCards\(pack\.flashcards\)\.map\(/);
   // And there is no second screen waiting for the old 401 to come back.
   assert.doesNotMatch(withoutComments(code), /requiresAuth/, "the view still expects a sign-in gate from the route");
   assert.doesNotMatch(withoutComments(code), /r\.status === 401/);
@@ -350,8 +352,9 @@ test("the copy is owned by the reader and carries the pack they were shown", () 
   assert.match(body, /title: packName\(pack\.title, t\("upload\.untitledPack"\)\),/);
   // pack.flashcards, not the raw response: the cards on screen have been
   // through coerceStoredCards, and a copy of the unvalidated column would put a
-  // pack that can't render into the reader's own account.
-  assert.match(body, /flashcards: pack\.flashcards,/);
+  // pack that can't render into the reader's own account. Less the cards the
+  // owner removed, which the screen did not draw either.
+  assert.match(body, /flashcards: copiedCards\(pack\.flashcards\),/);
   // The guide and the concepts too. The copy used to be cards only, so the
   // study guide — the part of a pack the model spent longest on — stayed
   // behind in the owner's account.

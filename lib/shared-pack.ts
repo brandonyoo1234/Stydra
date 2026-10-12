@@ -10,6 +10,7 @@ import {
   type StudyStep,
 } from "@/lib/pack-shape";
 import { isMissingColumn } from "@/lib/pack-counts";
+import { cardsLeft } from "@/lib/pack-edit";
 
 /**
  * A pack looked up by its share id. Server-only — see lib/supabase-admin.ts.
@@ -118,7 +119,8 @@ export async function readSharedPack(
     pack: {
       id: row.id as number,
       title: displayText(row.title) ?? "",
-      cardCount: cards.length,
+      // Less the cards the owner removed, which are still slots in `cards`.
+      cardCount: cardsLeft(cards),
       flashcards: cards,
       studyGuide: coerceSteps(row.study_guide),
       keyConcepts: coerceConcepts(row.key_concepts),

@@ -30,6 +30,15 @@
  *    JSON, so the client re-reads it — and re-reading the server's own answer
  *    has to be the identity, which is exactly what a dropping reader is not.
  *
+ * Since an owner can remove a card (w55), one more part. A removed card is a
+ * slot emptied in place, so it is still in the deck that is read, at its
+ * index, and the three parts above hold for it unchanged. What changed is what
+ * is done with the deck afterwards (lib/shared-deck.ts): a slot with nothing
+ * on either side is not drawn, not counted and not copied by Save, as on the
+ * owner's own page, while a card with one side cleared is still all three.
+ * The page had drawn it as an empty box, counted it in the link's preview and
+ * saved it into the reader's library.
+ *
  * The corpus is seeded so the same decks are examined every run, and it carries
  * its own discrimination guard: unless a good number of these columns are ones
  * the two readers actually disagree about — including some where a live card
@@ -41,6 +50,7 @@ import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { coerceCards, coerceStoredCards } from "../lib/pack-shape";
+import { copiedCards, drawnCards, sharedCardCount } from "../lib/shared-deck";
 import { readSharedPack } from "../lib/shared-pack";
 import { closeParen, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -195,18 +205,90 @@ function clientFor(flashcards: unknown): SupabaseClient {
   return { from: () => ({ select: () => chain }) } as unknown as SupabaseClient;
 }
 
-test("the count the preview shows is the length of the deck behind it", async () => {
+test("the count the preview shows is the deck behind it less its removed slots", async () => {
   // `cardCount` is what a link pasted into a group chat says the pack holds,
-  // and the deck is what opening that link draws. They are one read apart and
-  // they were two numbers.
+  // and the deck is what opening that link draws. A slot the owner emptied is
+  // still in the deck that comes back, at its index, and is not in the number.
   for (const c of COLUMNS) {
     const result = await readSharedPack("test", "abc123", clientFor(c.value));
     assert.equal(result.status, "ok");
     if (result.status !== "ok") continue;
-    assert.equal(result.pack.cardCount, result.pack.flashcards.length, JSON.stringify(c.value));
-    assert.equal(result.pack.cardCount, c.slots, JSON.stringify(c.value));
+    // The read itself is untouched: every slot, where it was.
+    assert.equal(result.pack.flashcards.length, c.slots, JSON.stringify(c.value));
     assert.deepEqual(result.pack.flashcards, coerceStoredCards(c.value));
+    // Counted by hand, not with the function under test.
+    const held = result.pack.flashcards.filter((card) => card.question !== "" || card.answer !== "").length;
+    assert.equal(result.pack.cardCount, held, JSON.stringify(c.value));
+    assert.equal(sharedCardCount(c.value), held, JSON.stringify(c.value));
   }
+});
+
+// ── A removed card: kept in the read, gone from the screen, the count and the copy ──
+
+const ATP = { question: "What is ATP?", answer: "The cell's energy currency" };
+const DNA = { question: "Where is DNA kept?", answer: "In the nucleus" };
+const GONE = { question: "", answer: "" };
+
+test("three cards with the middle one removed are two cards to a classmate", async () => {
+  const result = await readSharedPack("test", "abc123", clientFor([ATP, GONE, DNA]));
+  assert.equal(result.status, "ok");
+  if (result.status !== "ok") return;
+
+  // The link's title and preview image.
+  assert.equal(result.pack.cardCount, 2);
+  // The read state: the third card is still the third card.
+  assert.equal(result.pack.flashcards.length, 3);
+  assert.deepEqual(result.pack.flashcards[2], DNA);
+
+  // The same deck once the page has it (over the wire, through its reader).
+  const onPage = coerceStoredCards(JSON.parse(JSON.stringify(result.pack.flashcards)));
+  assert.deepEqual(onPage[2], DNA);
+
+  // Two tiles, each still known by the index it is stored at.
+  assert.deepEqual(drawnCards(onPage), [
+    { card: ATP, index: 0 },
+    { card: DNA, index: 2 },
+  ]);
+  // A copy of two, and drawing did not shorten the deck it was given.
+  assert.deepEqual(copiedCards(onPage), [ATP, DNA]);
+  assert.equal(onPage.length, 3);
+});
+
+test("a card with one side cleared is still drawn, counted and copied", async () => {
+  const noAnswer = { question: "Half written", answer: "" };
+  const noQuestion = { question: "", answer: "Only the back" };
+  const deck = [ATP, noAnswer, GONE, noQuestion];
+  const result = await readSharedPack("test", "abc123", clientFor(deck));
+  assert.equal(result.status, "ok");
+  if (result.status !== "ok") return;
+  assert.equal(result.pack.cardCount, 3);
+  assert.equal(sharedCardCount(deck), 3);
+  assert.deepEqual(drawnCards(result.pack.flashcards).map((d) => d.index), [0, 1, 3]);
+  assert.deepEqual(copiedCards(result.pack.flashcards), [ATP, noAnswer, noQuestion]);
+});
+
+test("across every column the screen, the count and the copy leave out the same slots", () => {
+  let removedSomewhere = 0;
+  for (const c of COLUMNS) {
+    const deck = coerceStoredCards(c.value);
+    const drawn = drawnCards(deck);
+    // One number in three places.
+    assert.equal(drawn.length, sharedCardCount(c.value), JSON.stringify(c.value));
+    assert.deepEqual(copiedCards(deck), drawn.map((d) => d.card), JSON.stringify(c.value));
+    // Each tile is the card at the index it carries, in stored order.
+    drawn.forEach((d, n) => {
+      assert.equal(d.card, deck[d.index]);
+      if (n > 0) assert.ok(d.index > drawn[n - 1].index);
+    });
+    // What is left out has nothing on either side, and nothing else is left out.
+    const shown = new Set(drawn.map((d) => d.index));
+    deck.forEach((card, i) => {
+      assert.equal(shown.has(i), card.question !== "" || card.answer !== "", `slot ${i} of ${JSON.stringify(c.value)}`);
+    });
+    if (drawn.length < deck.length) removedSomewhere++;
+  }
+  // The loop above proves nothing over decks with no emptied slot in them.
+  assert.ok(removedSomewhere >= 30, `only ${removedSomewhere} columns hold a removed slot`);
 });
 
 // ── The page reads it with that reader and prints that deck ────────────────
@@ -244,24 +326,44 @@ test("the share page reads the pack with the reader the database column has", ()
   }
 });
 
-test("the deck it counts, the deck it draws and the deck it copies are one deck", () => {
-  // Three claims about one pack on one screen. Any of them read from its own
-  // expression is the defect back in a different spelling.
-  assert.match(VIEW, /t\("share\.flashcardCount", \{ count: pack\.flashcards\.length \}\)/);
-  assert.match(VIEW, /pack\.flashcards\.map\(/);
-  assert.match(VIEW, /flashcards: pack\.flashcards,/);
-  // And none of the three narrows on its way past.
-  for (const m of VIEW.matchAll(/pack\.flashcards\s*\.?\s*(\w*)/g)) {
-    assert.ok(
-      ["", "length", "map"].includes(m[1]),
-      `pack.flashcards.${m[1]} narrows the deck the page was given`,
-    );
+test("the deck it counts, draws and copies is the deck less its removed slots", () => {
+  // Three claims about one pack on one screen, each through lib/shared-deck.ts
+  // or the count the owner's page uses. Any of them read off the bare array is
+  // the empty box back: drawn, counted, or saved into a stranger's library.
+  assert.match(VIEW, /t\("share\.flashcardCount", \{ count: cardsLeft\(pack\.flashcards\) \}\)/);
+  assert.match(VIEW, /\{drawnCards\(pack\.flashcards\)\.map\(\(\{ card, index \}\) => \(\s*<FlashcardItem key=\{index\} question=\{card\.question\} answer=\{card\.answer\} \/>/);
+  assert.match(VIEW, /flashcards: copiedCards\(pack\.flashcards\),/);
+  // The three are the functions the tests above ran, not namesakes.
+  assert.match(VIEW, /import \{ cardsLeft \} from "@\/lib\/pack-edit";/);
+  assert.match(VIEW, /import \{ copiedCards, drawnCards \} from "@\/lib\/shared-deck";/);
+  // And nothing reads the deck any other way: no bare `.length`, `.map` or
+  // `.filter` hung off it, and every mention is an argument to one of the three.
+  const uses = [...VIEW.matchAll(/pack\.flashcards/g)];
+  assert.equal(uses.length, 3, `${uses.length} reads of pack.flashcards`);
+  for (const m of VIEW.matchAll(/pack\.flashcards\s*\.\s*(\w+)/g)) {
+    assert.fail(`pack.flashcards.${m[1]} reads the deck with its removed slots in it`);
   }
+  for (const m of VIEW.matchAll(/(\w+)\(pack\.flashcards\)/g)) {
+    assert.ok(["cardsLeft", "drawnCards", "copiedCards"].includes(m[1]), `${m[1]}(pack.flashcards)`);
+  }
+  assert.equal([...VIEW.matchAll(/\w+\(pack\.flashcards\)/g)].length, 3);
 });
 
-test("the server counts the deck it is handing over", () => {
+test("the server counts the deck it is handing over less its removed slots", () => {
   const lib = withoutComments(src("lib/shared-pack.ts"));
   assert.match(lib, /const cards = coerceStoredCards\(row\.flashcards\);/);
-  assert.match(lib, /cardCount: cards\.length,/);
+  assert.match(lib, /cardCount: cardsLeft\(cards\),/);
   assert.match(lib, /flashcards: cards,/);
+  assert.match(lib, /import \{ cardsLeft \} from "@\/lib\/pack-edit";/);
+
+  // The invitation's count is the same count, off the column it already read.
+  const invite = withoutComments(src("app/api/invite/[token]/route.ts"));
+  assert.match(invite, /cardCount: sharedCardCount\(invite\.pack\.flashcards\),/);
+  assert.match(invite, /import \{ sharedCardCount \} from "@\/lib\/shared-deck";/);
+  assert.doesNotMatch(invite, /storedCardCount/, "the invitation still counts every slot");
+
+  // And the line painted before the scripts run is that number, not a count
+  // of its own.
+  const layout = withoutComments(src("app/share/[share_id]/layout.tsx"));
+  assert.match(layout, /"share\.flashcardCount": share\.pack\.cardCount \}/);
 });
