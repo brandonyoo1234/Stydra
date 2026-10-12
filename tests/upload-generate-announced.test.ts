@@ -16,7 +16,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readyFocus } from "../lib/pack-ready-focus";
+import { inputOf, listenForInput, readyFocus } from "../lib/pack-ready-focus";
 import { src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -36,32 +36,100 @@ function tagHolding(needle: string): string {
 // ── The rule ───────────────────────────────────────────────────────────────
 
 test("a pack made from the keyboard takes the focus and the screen back to the banner", () => {
-  assert.equal(readyFocus({ lastInput: "keys", focusFree: true }), "scroll");
+  assert.equal(readyFocus({ putBack: false, lastInput: "keys", focusFree: true }), "scroll");
 });
 
 test("a pack made with a mouse or a finger takes the focus and leaves the page where it is", () => {
-  assert.equal(readyFocus({ lastInput: "pointer", focusFree: true }), "quiet");
+  assert.equal(readyFocus({ putBack: false, lastInput: "pointer", focusFree: true }), "quiet");
+});
+
+// /onboarding's subject is pushed to /upload and started by an effect there
+// (`carryOnFire`), so the first pack of every account that takes that road
+// lands on a screen where nothing was pressed. It read as a pack put back,
+// and nothing said it was ready.
+test("a pack this screen started by itself is said, and the page holds still", () => {
+  assert.equal(readyFocus({ putBack: false, lastInput: null, focusFree: true }), "quiet");
 });
 
 test("a focus somebody holds is left with them", () => {
   for (const lastInput of ["keys", "pointer", null] as const) {
-    assert.equal(readyFocus({ lastInput, focusFree: false }), "none", `taken from a student who last used ${lastInput}`);
+    assert.equal(readyFocus({ putBack: false, lastInput, focusFree: false }), "none", `taken from a student who last used ${lastInput}`);
   }
 });
 
-test("a pack put back on a screen nobody has pressed anything on moves nothing", () => {
-  assert.equal(readyFocus({ lastInput: null, focusFree: true }), "none");
+test("a pack put back moves nothing, whatever was pressed while it was looked for", () => {
+  for (const lastInput of ["keys", "pointer", null] as const) {
+    assert.equal(readyFocus({ putBack: true, lastInput, focusFree: true }), "none", `a put-back pack took the focus after ${lastInput}`);
+  }
+});
+
+// ── What the rule is told ──────────────────────────────────────────────────
+
+test("a key is the keyboard, a press, a wheel and a touch are a pointer, and nothing else is either", () => {
+  assert.equal(inputOf("keydown"), "keys");
+  for (const type of ["pointerdown", "wheel", "touchstart"]) assert.equal(inputOf(type), "pointer", type);
+  for (const type of ["keyup", "focus", "scroll", "pointermove", ""]) assert.equal(inputOf(type), null, type);
+});
+
+test("the listener hears each input as what it was, in order, and stops when told to", () => {
+  const page = new EventTarget();
+  const heard: string[] = [];
+  const stop = listenForInput(page, (input) => heard.push(input));
+  for (const type of ["keydown", "pointerdown", "scroll", "keydown", "wheel", "touchstart", "keydown"]) page.dispatchEvent(new Event(type));
+  assert.deepEqual(heard, ["keys", "pointer", "keys", "pointer", "pointer", "keys"]);
+  stop();
+  for (const type of ["keydown", "pointerdown", "wheel", "touchstart"]) page.dispatchEvent(new Event(type));
+  assert.equal(heard.length, 6, "still listening after the screen is gone");
+});
+
+test("the listener is on the capture phase and never holds a scroll up", () => {
+  const asked: [string, unknown][] = [];
+  const dropped: [string, unknown][] = [];
+  listenForInput({
+    addEventListener: (type: string, _on: unknown, options: unknown) => { asked.push([type, options]); },
+    removeEventListener: (type: string, _on: unknown, options: unknown) => { dropped.push([type, options]); },
+  }, () => {})();
+  const quiet = { capture: true, passive: true };
+  const all = ["keydown", "pointerdown", "wheel", "touchstart"].map((type) => [type, quiet]);
+  assert.deepEqual(asked, all);
+  // `capture` is what a removal is matched on.
+  assert.deepEqual(dropped, all);
 });
 
 test("the hook fires on the change, asks the rule, and scrolls only when the rule says", () => {
   assert.match(HOOK, /const was = useRef\(ready\);/, "true at mount became an arrival");
   assert.match(HOOK, /const justArrived = ready && !was\.current;/);
-  assert.match(HOOK, /readyFocus\(\{ lastInput: lastInput\.current, focusFree: focusIsFree\(\) \}\)/);
+  assert.match(HOOK, /readyFocus\(\{ putBack: putBack\.current, lastInput: lastInput\.current, focusFree: focusIsFree\(\) \}\)/);
   assert.match(HOOK, /if \(how === "none"\) return;/);
   assert.match(HOOK, /ref\.current\?\.focus\(\{ preventScroll: how === "quiet" \}\)/);
-  // What it is told about the student's hands is what they really did.
-  assert.match(HOOK, /addEventListener\("keydown", keys,/);
-  assert.match(HOOK, /POINTER_INPUTS = \["pointerdown", "wheel", "touchstart"\]/);
+  // What it is told about the student's hands is what the listener heard.
+  assert.match(HOOK, /useEffect\(\(\) => listenForInput\(document, \(input\) => \{ lastInput\.current = input; \}\), \[\]\);/);
+  assert.equal(HOOK.split("lastInput.current =").length, 2, "something else writes what the student last pressed");
+});
+
+test("a pack is called put back by the one thing that puts a saved pack back, and a run takes the word away", () => {
+  assert.match(PAGE, /usePackReadyFocus<HTMLHeadingElement>\(packReady, packPutBack\);/);
+  assert.match(PAGE, /const packPutBack = useRef\(false\);/, "a run is a put-back until proven otherwise");
+  const sets = [...PAGE.matchAll(/packPutBack\.current = (true|false);/g)];
+  assert.deepEqual(sets.map((m) => m[1]), ["true", "false"]);
+  // True inside `putBack`, on the branch that calls the pack saved.
+  const putBack = PAGE.indexOf("const putBack = (pack: UnsavedPack, row: SavedPackRow | null) => {");
+  const putBackEnds = PAGE.indexOf("\n      };", putBack);
+  assert.ok(putBack !== -1 && sets[0].index > putBack && sets[0].index < putBackEnds, "set outside putBack");
+  // Past the early return an unsaved copy takes: that one becomes ready by a
+  // pressed Save, which is said.
+  const unsavedLeaves = PAGE.indexOf("setPackId(null);\n          return;", putBack);
+  const called = PAGE.indexOf("setSaved(true);", putBack);
+  assert.ok(unsavedLeaves > putBack && sets[0].index > unsavedLeaves, "an unsaved copy put back is marked too");
+  assert.ok(called > sets[0].index && called < putBackEnds, "marked after the pack is called saved, or not on that branch");
+  // False where a run clears the screen for its own pack, before it streams.
+  const run = PAGE.indexOf("setSaved(false); setPackId(null); setTitle(\"\");");
+  const streams = PAGE.indexOf("setStreaming(true);");
+  assert.ok(run !== -1 && streams > run);
+  assert.match(PAGE.slice(sets[1].index, run + 20), /^packPutBack\.current = false;\s+setSaved\(false\);/);
+  // The other two ways a pack becomes saved are a run's save and a pressed
+  // save: neither is a put-back, and there is no fourth.
+  assert.equal([...PAGE.matchAll(/setSaved\(true\)/g)].length, 3);
 });
 
 // ── The page ───────────────────────────────────────────────────────────────
@@ -82,7 +150,7 @@ test("the phase line is a status and the counts under it are not", () => {
 
 test("the ready heading is where the focus arrives", () => {
   assert.match(PAGE, /const packReady = Boolean\(saved && packId && !streaming\);/);
-  assert.match(PAGE, /const readyHeading = usePackReadyFocus<HTMLHeadingElement>\(packReady\);/, "nothing moves the focus when the pack is ready");
+  assert.match(PAGE, /const readyHeading = usePackReadyFocus<HTMLHeadingElement>\(packReady, packPutBack\);/, "nothing moves the focus when the pack is ready");
   const heading = tagHolding('{t("upload.readyTitle")}');
   assert.match(heading, /^<h1\b/, "the finished screen has no h1");
   assert.match(heading, /ref=\{readyHeading\}/, "the focus is sent somewhere other than the ready heading");

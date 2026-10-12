@@ -553,6 +553,9 @@ function UploadForm() {
    * start is also a one-way switch, thrown before the call is made.
    */
   const topicStarted = useRef(false);
+  // The finished pack on screen is one this screen put back, not one it made:
+  // the one arrival that does not take the focus (lib/pack-ready-focus.ts).
+  const packPutBack = useRef(false);
   /**
    * The subject exactly as it was put on screen, and null until one is.
    *
@@ -1252,6 +1255,9 @@ function UploadForm() {
           setPackId(null);
           return;
         }
+        // A finished pack, and not one made here just now: it is shown and not
+        // announced (lib/pack-ready-focus.ts).
+        packPutBack.current = true;
         // The insert this copy was waiting on landed. It is that row on
         // screen, saved, as the library holds it now — and stamped as written,
         // so opening this page sends nothing. The copy can be a day old and
@@ -1978,6 +1984,7 @@ function UploadForm() {
 
     // Reset and switch to the live streaming view — cards appear as the model writes them.
     setStudyGuide([]); setKeyConcepts([]); setFlashcards([]);
+    packPutBack.current = false;
     setSaved(false); setPackId(null); setTitle(""); setTruncated(false); setFirstEverPack(false);
     // Whatever edit failed belonged to the pack being replaced. Left standing,
     // it would sit over the new one warning about a card that is no longer on
@@ -2550,10 +2557,12 @@ function UploadForm() {
   const startStudying = useRef<HTMLAnchorElement>(null);
   // The ready banner's heading takes the focus when the pack lands: the
   // Generate button left with the form, so until this the focus sat on <body>
-  // from the press to the end and nothing said the pack was ready. Whether it
-  // scrolls there too is lib/pack-ready-focus.ts.
+  // from the press to the end and nothing said the pack was ready. So does a
+  // run nothing here was pressed for, a subject carried from /onboarding; only
+  // a pack put back does not. Whether it scrolls there too is
+  // lib/pack-ready-focus.ts.
   const packReady = Boolean(saved && packId && !streaming);
-  const readyHeading = usePackReadyFocus<HTMLHeadingElement>(packReady);
+  const readyHeading = usePackReadyFocus<HTMLHeadingElement>(packReady, packPutBack);
 
   /**
    * Both length rules, before the press instead of after it.
