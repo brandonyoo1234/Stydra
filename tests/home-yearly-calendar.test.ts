@@ -55,7 +55,7 @@ test("the plan banner offers the year once, under its own Pro button", () => {
   assert.ok(banner >= 0 && button > banner && trust > button, "the plan banner is not shaped as this test reads it");
   assert.ok(at > button && at < trust, "the year is not under the plan banner's button");
   const heads = guardsAt(HOME, at).map(squash);
-  assert.ok(heads.some((h) => h.startsWith('plan === "free" && (') || h.startsWith('plan === "free" && !pending && (')), `the year is offered to a paying plan: ${heads.join(" | ")}`);
+  assert.ok(heads.some((h) => h.startsWith('plan === "free" && (') || h.startsWith('plan === "free" && !pending && (') || h.startsWith('plan === "free" && !pending && clear && (')), `the year is offered to a paying plan: ${heads.join(" | ")}`);
 });
 
 test("with no yearly variant the trust block keeps the margin it had", () => {

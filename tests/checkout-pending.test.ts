@@ -70,7 +70,7 @@ test("home asks that question of the arrival and the plan it holds", () => {
 test("no offer is counted for a buyer", () => {
   assert.match(HOME, /const offersUpgrade = ready && plan === "free" && !pending;/);
   // And the event is still sent from that one condition.
-  assert.match(HOME, /useFunnelOnce\("upgrade_shown", offersUpgrade,/);
+  assert.match(HOME, /useFunnelOnce\("upgrade_shown", offersUpgrade && clear,/);
 });
 
 test("the header's Upgrade and the phone banner stand down", () => {
@@ -101,12 +101,12 @@ test("every checkout link on the home is behind the wait", () => {
   assert.equal(links, 2, "a checkout link this test has not seen");
 
   // The toolkit row's whole price column, the portal branch included.
-  const row = HOME.match(/\{!pending && <span className="ml-8 w-full[^>]*>([\s\S]*?)<\/span>\}\s*<\/li>/);
+  const row = HOME.match(/\{!pending && !aiDown && <span className="ml-8 w-full[^>]*>([\s\S]*?)<\/span>\}\s*<\/li>/);
   assert.ok(row, "the locked row's button is not gated on the wait");
   assert.ok(row[1].includes("<CheckoutLink "), "the gate is not around the checkout link");
 
   // The banner.
-  const banner = HOME.match(/\{plan === "free" && !pending && \(\s*<div[\s\S]*?\n        \)\}/);
+  const banner = HOME.match(/\{plan === "free" && !pending && clear && \(\s*<div[\s\S]*?\n        \)\}/);
   assert.ok(banner, "the plan banner is not gated on the wait");
   assert.ok(banner[0].includes("<CheckoutLink "), "the gate is not around the banner's button");
   assert.ok(banner[0].includes("<YearlyAlt "), "the yearly line is outside the gate");

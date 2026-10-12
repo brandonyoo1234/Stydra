@@ -34,6 +34,8 @@ import { CopyEmail } from "@/components/CopyEmail";
 import { forgetCheckoutOrigin, peekCheckoutOrigin } from "@/lib/checkout-origin";
 import { forgetPaidArrival, paidArrivalStands, paidArrivalWaitedOut, recordPaidArrival, recordWaitedOut } from "@/lib/paid-arrival";
 import { useFunnelOnce } from "@/lib/use-funnel";
+import { useAiDown, useOfferClear } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 import { useNewDay } from "@/lib/use-new-day";
 import { homeHeroSub } from "@/lib/home-hero-sub";
 
@@ -871,7 +873,20 @@ export default function SignedInHome({
   // Not while a purchase is pending: nothing below is drawn then, so there is
   // no offer to count, and the row would put a buyer in the denominator.
   const offersUpgrade = ready && plan === "free" && !pending;
-  useFunnelOnce("upgrade_shown", offersUpgrade, { userId, email: userEmail ?? undefined, refusalCode: SURFACE });
+  // Not while the AI is down, and not before /api/health/ai has said it is not
+  // (lib/use-ai-health.ts). Through the outage of 2026-10-12 the dashboard,
+  // the pack page and the walls stopped selling and this screen, the one every
+  // free account lands on, went on drawing four checkout links: a plan bought
+  // here opened with every AI feature failing. Asked only when there is an
+  // offer, so a paying account causes no health request from this screen, and
+  // a check that could not be read ("unknown") still sells, as `offerClear`
+  // has it. `aiDown` is the other half of the same answer: the one line that
+  // says why the padlocked rows have no button under them.
+  const clear = useOfferClear(offersUpgrade);
+  const aiDown = useAiDown(offersUpgrade);
+  // Counted from the condition that draws the links, `clear` included, so an
+  // offer withheld for the outage is not a row in the denominator either.
+  useFunnelOnce("upgrade_shown", offersUpgrade && clear, { userId, email: userEmail ?? undefined, refusalCode: SURFACE });
   // The two price surfaces above the fold — the header's Upgrade and the phone
   // banner — wait for a pack. Eight of September's thirteen sign-ups never
   // made one, and four of those were on /upgrade inside a minute of signing
@@ -1653,7 +1668,9 @@ export default function SignedInHome({
                 {/* No price while a purchase is pending: the row stays locked
                     until a read unlocks it, and it does not ask for the money
                     a second time. */}
-                {!pending && <span className="ml-8 w-full sm:ml-0 sm:w-auto sm:shrink-0">
+                {/* Nor while the AI is down: the padlock and the sentence stay,
+                    the price goes, and the line under the list says why. */}
+                {!pending && !aiDown && <span className="ml-8 w-full sm:ml-0 sm:w-auto sm:shrink-0">
                   {/* Anybody already paying who reaches for Max goes through the
                       portal, which prorates what they've already paid. A second
                       checkout would charge them twice for overlapping months —
@@ -1671,6 +1688,13 @@ export default function SignedInHome({
                       className="btn-glow relative tap tap-tall inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
                       {t("home.switchToMaxProrated")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
                     </NewTabLink>
+                  ) : plan === "free" && !clear ? (
+                    // The health route has not answered yet. The button's own
+                    // 44px is kept under the name on a phone, where it has a
+                    // line to itself, so the answer on an ordinary day moves
+                    // nothing below this row; from `sm` up the button sits
+                    // beside the sentence and the row is no taller for it.
+                    <span aria-hidden className="block h-11 sm:h-0" />
                   ) : (
                     <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail} surface={SURFACE}
                       className="btn-glow relative tap tap-tall inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
@@ -1699,8 +1723,9 @@ export default function SignedInHome({
         </div>{/* end action zone grid */}
 
         {/* Plan banner. Not while a purchase is pending, like every other price
-            on this screen. */}
-        {plan === "free" && !pending && (
+            on this screen, and not until the health route has said the AI is
+            not down (`clear`). */}
+        {plan === "free" && !pending && clear && (
           <div className="rounded-xl p-5 flex items-center justify-between gap-4 flex-wrap"
             style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
             <div>
@@ -1747,6 +1772,10 @@ export default function SignedInHome({
             </div>
           </div>
         )}
+        {/* Where the banner was, while the AI is down: the one sentence that
+            explains the padlocked rows above it with no price under them. The
+            same words /upgrade says, so the two screens cannot disagree. */}
+        {aiDown && <AiDownNote text={t("upgrade.aiDownNote")} />}
         {plan === "pro" && (
           <p className="text-xs" style={{ color: S.muted }}>
             {t("home.onProPrefix")}{" "}

@@ -555,6 +555,7 @@ test("no other screen fetches the health route", () => {
   const allowed = new Set([
     "lib/use-ai-health.ts",
     "app/upgrade/page.tsx",
+    "app/signed-in-home.tsx",
     "app/upload/page.tsx",
     "components/UpgradeNudge.tsx",
     "components/UpgradePrompt.tsx",
