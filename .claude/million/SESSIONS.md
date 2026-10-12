@@ -14797,9 +14797,10 @@ New owner calls from w58:
   hides the offers for 20 s) meeting home-outage-offers; after the first
   answer the stored one prevents it. Waiting longer, or not firing
   `upgrade_shown` until the answer, is the owner's call.
-- **The last health answer is remembered in the browser** and trusted
-  until the next one arrives, so a student returning after an outage ends
-  sees the outage state for the length of one check.
+- **The last health answer is remembered in the tab** (sessionStorage,
+  two minutes) and drawn from until a newer one arrives, so a student
+  coming back just after an outage ends sees the outage state for the
+  length of one check.
 - **A quiz request now outlives the page that started it**: leaving
   costs the quiz attempt it would have cost anyway and the run is waiting
   on return.
