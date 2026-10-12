@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
 import { mayHaveBilled } from "@/lib/ai-billed";
 import { checkCards, requestCount, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
-import { STUDY_PLAN_CARDS } from "@/lib/card-context";
+import { clipCard, STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
   aiUpstreamFailure,
@@ -52,6 +52,11 @@ export async function POST(req: Request) {
   // checkCards allows the field to be absent; the prompt below reads the
   // question off every card and would throw on one that isn't a card.
   const cards = coerceCards(flashcards);
+  // At the size a plan reads them. Only the question is printed below, and
+  // the opening of a question is all a plan is written around: the cap above
+  // lets the twelve of them be 40,000 characters between them. An ordinary
+  // card is far inside the clip and is printed as it came. See `clipCard`.
+  const topics = cards.map((card) => clipCard(card));
 
   // The other eight fields, read rather than taken. Every one is a name or a
   // `.length` our own screen worked out, which is exactly why they went into
@@ -134,7 +139,7 @@ Progress breakdown:
 - Not yet studied: ${unstudied} cards
 
 The cards to plan around, most in need of work first:
-${cards
+${topics
   .slice(0, STUDY_PLAN_CARDS)
   .map((f, i) => `${i + 1}. ${f.question}`)
   .join("\n")}

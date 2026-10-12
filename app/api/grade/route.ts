@@ -12,6 +12,7 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { readGrade } from "@/lib/grade-answer";
+import { clipText, GRADE_FIELD_CHARS } from "@/lib/card-context";
 
 // Grades a student's free-recall (typed-from-memory) answer against the card's
 // model answer. Rewards understanding over exact wording — the core of active
@@ -59,8 +60,11 @@ Return ONLY JSON, nothing else: {"verdict":"correct"|"partial"|"incorrect","feed
 - "incorrect": wrong, off-topic, or they said they don't know.
 "feedback": ONE warm, specific sentence addressed to the student as "you". If wrong/partial, name exactly what was missing or off. If correct, affirm the key point they nailed. No preamble, no repeating the question. Plain text only: no markdown, no asterisks or bold, and no dashes used as punctuation. Keep the "verdict" value in English (correct/partial/incorrect); it is a machine key.${langNote ? `\n\n${langNote} This applies to the "feedback" text.` : ""}`;
 
-  const userMessage = `Flashcard question: ${question}
-Correct answer: ${correctAnswer}
+  // The card's two sides at the size a grade needs them: the caps above are
+  // what this route will read at all, 4,000 a side. The student's own answer is
+  // what is being graded and goes whole.
+  const userMessage = `Flashcard question: ${clipText(question, GRADE_FIELD_CHARS)}
+Correct answer: ${clipText(correctAnswer, GRADE_FIELD_CHARS)}
 Student's answer: ${userAnswer}
 
 Grade the student's answer.`;

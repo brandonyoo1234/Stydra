@@ -16,7 +16,7 @@ import {
 import { plainProse, readProse } from "@/lib/model-json";
 import { EXPLAIN_ASK, explainSystemPrompt } from "@/lib/explain-prompt";
 import { coerceCards } from "@/lib/pack-shape";
-import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
+import { cardsFor, clipCard, clipText, EXPLAIN_CARDS, EXPLAIN_FIELD_CHARS } from "@/lib/card-context";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -65,7 +65,18 @@ export async function POST(req: Request) {
   // answers — rather than by where they sit in the deck. See
   // lib/card-context.ts; a question with nothing in common with any card
   // still gets the first ten, which is what this line used to always do.
-  const context = cardsFor(`${question} ${correctAnswer} ${chosenAnswer}`, cards, EXPLAIN_CARDS);
+  //
+  // Ranked on the whole of every card and of the question, then clipped: the
+  // caps above are what this route will read, not what a 200-token explanation
+  // needs in front of it. Ten cards at those caps were 52,000 characters of
+  // prompt. An ordinary card and question are far inside the clips and go to
+  // the model exactly as they came. See `clipCard`.
+  const context = cardsFor(`${question} ${correctAnswer} ${chosenAnswer}`, cards, EXPLAIN_CARDS).map((card) =>
+    clipCard(card),
+  );
+  const asked = clipText(question, EXPLAIN_FIELD_CHARS);
+  const chosen = clipText(chosenAnswer, EXPLAIN_FIELD_CHARS);
+  const correct = clipText(correctAnswer, EXPLAIN_FIELD_CHARS);
 
   const langNote = languageInstruction(language);
 
@@ -106,9 +117,9 @@ export async function POST(req: Request) {
         messages: [
           {
             role: "user",
-            content: `Question: ${question}
-Student chose: "${chosenAnswer}"
-Correct answer: "${correctAnswer}"
+            content: `Question: ${asked}
+Student chose: "${chosen}"
+Correct answer: "${correct}"
 
 Flashcards from their study pack, for context:
 ${context.map((f) => `Q: ${f.question} | A: ${f.answer}`).join("\n")}

@@ -57,6 +57,7 @@
 import type { Flashcard } from "@/lib/pack-shape";
 import { arrayItems, displayText, objectFields } from "@/lib/model-json";
 import { isStudyable } from "@/lib/review-queue";
+import { cutAtBoundary } from "@/lib/notes-limits";
 
 /**
  * How many cards of each pack the AI tutor is given.
@@ -180,6 +181,70 @@ export function cardsFor<T extends Flashcard>(
   limit: number,
 ): T[] {
   return rank(query, cards, (c) => `${c.question} ${c.answer}`, limit);
+}
+
+/**
+ * How much of one card a prompt reads, once the card has been chosen.
+ *
+ * `cardsFor` settles how many cards go in front of the model and says nothing
+ * about how long each one is. The routes cap a card's text at the door
+ * (`MAX_CARD_TEXT_CHARS`, 4,000 a side) and that cap is a refusal: it is sized
+ * for the largest thing worth reading at all, not for what an explanation of
+ * one wrong answer needs. Ten cards at the door's cap are 52,000 characters
+ * sent for a 200-token reply, and the quiz explanation is free six hundred
+ * times a month.
+ *
+ * A real card is a question of a line and an answer of two or three: a few
+ * hundred characters. So the prompt takes the opening 400 of a question and
+ * 800 of an answer, twice what a long card runs to and where its point is, and
+ * a card inside those sizes is printed exactly as it was. The answer gets the
+ * larger share because it is the half that carries the material.
+ *
+ * Clipped, never refused: a student whose card really is that long still gets
+ * their explanation, read from the start of the card. And clipped after the
+ * ranking, which reads the whole text: what a card is about may be said in
+ * its last line.
+ */
+export const CONTEXT_CARD_QUESTION_CHARS = 400;
+export const CONTEXT_CARD_ANSWER_CHARS = 800;
+
+/**
+ * The quiz question and each of the two options, as the explanation quotes
+ * them. A written question with a short passage in it fits; these are the
+ * subject of the reply rather than background to it, so they get more room
+ * than a context card does.
+ */
+export const EXPLAIN_FIELD_CHARS = 1_000;
+
+/**
+ * The card's question and its model answer, as the free-recall grade reads
+ * them. More again, because the model answer is the whole of what the
+ * student's own is marked against: there is one card in that prompt, not ten.
+ * The student's answer is not clipped at all. It is what is being graded.
+ */
+export const GRADE_FIELD_CHARS = 1_500;
+
+/**
+ * `text` as a prompt prints it: whole when it fits in `max`, and otherwise cut
+ * where a reader would stop (a paragraph, a sentence, a word) and never through
+ * the middle of a character. See `cutAtBoundary`.
+ */
+export function clipText(text: string, max: number): string {
+  return cutAtBoundary(text, max);
+}
+
+/** A chosen card at the size a prompt reads it. The card passed in is not changed. */
+export function clipCard<T extends Flashcard>(
+  card: T,
+  limits: { question: number; answer: number } = {
+    question: CONTEXT_CARD_QUESTION_CHARS,
+    answer: CONTEXT_CARD_ANSWER_CHARS,
+  },
+): T {
+  const question = clipText(card.question, limits.question);
+  const answer = clipText(card.answer, limits.answer);
+  if (question === card.question && answer === card.answer) return card;
+  return { ...card, question, answer };
 }
 
 /**
