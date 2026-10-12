@@ -1,0 +1,172 @@
+/**
+ * One dash rule, on every screen that draws a model's prose.
+ *
+ * `plainProse` turned a dash between two thoughts into the comma it stood in
+ * for, and nothing else did. The quiz's explanation read `the cell, it adds a
+ * phosphate, so` while the tutor bubble beside it, /solve, a deep dive, a card
+ * and a study plan drew the same sentence with both em dashes in it: the mark
+ * the owner names first when asked how AI text is told from a person's.
+ *
+ * The rule is lib/prose-dashes.ts now, and each cleaner is held to it here
+ * with one set of lines: an aside loses its dashes, and a minus, a range and
+ * a line of code keep theirs.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { articleBlocks } from "../lib/article-blocks";
+import { codeLineAsProse, lineAsProse, proseLine } from "../lib/markdown-inline";
+import { plainProse } from "../lib/model-json";
+import { proseLinesOf } from "../lib/model-prose";
+import { proseDashes } from "../lib/prose-dashes";
+import { replyLines } from "../lib/reply-lines";
+import { solveHintText } from "../lib/solve-hint-text";
+import { isPlanDayHeading, plainPlan } from "../lib/study-plan-text";
+
+/** Every cleaner as text in, lines out. */
+const CLEANERS: [string, (text: string) => string[]][] = [
+  ["proseLinesOf", (text) => proseLinesOf(text)],
+  ["replyLines", (text) => replyLines(text).flatMap((line) => (line.kind === "space" ? [] : line.text.split("\n")))],
+  [
+    "articleBlocks",
+    (text) =>
+      articleBlocks(text).flatMap((block) =>
+        block.kind === "paragraph" || block.kind === "heading" ? block.text.split("\n") : [],
+      ),
+  ],
+  ["plainPlan", (text) => plainPlan(text).split("\n").filter((line) => line !== "")],
+  ["solveHintText", (text) => solveHintText(text).split("\n").filter((line) => line !== "")],
+  ["plainProse", (text) => plainProse(text).split("\n").filter((line) => line !== "")],
+];
+
+const ASIDE = "Hexokinase traps glucose in the cell — it adds a phosphate — so it cannot leave.";
+const ASIDE_READ = "Hexokinase traps glucose in the cell, it adds a phosphate, so it cannot leave.";
+
+for (const [name, lines] of CLEANERS) {
+  test(`${name} reads an aside's dashes as commas`, () => {
+    assert.deepEqual(lines(ASIDE), [ASIDE_READ]);
+    assert.deepEqual(lines("Mitosis makes two cells—meiosis makes four."), ["Mitosis makes two cells, meiosis makes four."]);
+    assert.deepEqual(lines("It is fast – really fast – and cheap."), ["It is fast, really fast, and cheap."]);
+  });
+
+  test(`${name} reads a Korean aside's dash as a comma`, () => {
+    assert.deepEqual(lines("유사분열은 세포 두 개를 만들어요 — 감수분열은 네 개를 만들죠."), [
+      "유사분열은 세포 두 개를 만들어요, 감수분열은 네 개를 만들죠.",
+    ]);
+  });
+
+  test(`${name} keeps a minus, a range and a bond`, () => {
+    for (const kept of ["ΔG = ΔH − TΔS", "ΔG = ΔH – TΔS", "The run is 10–20 km long.", "The C—H bond is short.", "x - 3 = 7"]) {
+      assert.deepEqual(lines(kept), [kept]);
+    }
+  });
+
+  // A plan's fences were always taken off with its other backticks, and the
+  // stored copy is cleaned again on every read: see the test below.
+  if (name !== "plainPlan") test(`${name} leaves a line of code its dashes`, () => {
+    const out = lines(["The loop counts down — slowly.", "```", "a -- b — c", "```", "It ends at zero."].join("\n"));
+    assert.deepEqual(out, ["The loop counts down, slowly.", "a -- b — c", "It ends at zero."]);
+  });
+}
+
+test("a study plan's day is still a day, and the dashes after its label are read", () => {
+  assert.equal(plainPlan("Day 1 — Glycolysis"), "Day 1: Glycolysis");
+  assert.equal(plainPlan("## Day 1 — Glycolysis — the ten steps"), "Day 1: Glycolysis, the ten steps");
+  assert.equal(plainPlan("Day 1: Glycolysis — the ten steps"), "Day 1: Glycolysis, the ten steps");
+  for (const day of ["Day 1 — Glycolysis", "## Day 1 — Glycolysis — the ten steps", "**Day 2 – Krebs cycle**", "Day 1-2 — Review"]) {
+    const out = plainPlan(day);
+    assert.ok(isPlanDayHeading(out), `${day} came out ${out}, which is not a day`);
+    assert.ok(!/[—–]/.test(out), `${day} came out ${out}`);
+  }
+});
+
+test("a study plan's task loses its aside's dashes and does not become a day", () => {
+  const plan = ["Day 1 — Glycolysis", "- Recall the ten steps — out loud — twice", "- Step 2: recall — then rest"].join("\n");
+  const out = plainPlan(plan).split("\n");
+  assert.deepEqual(out, ["Day 1: Glycolysis", "Recall the ten steps, out loud, twice", "- Step 2: recall, then rest"]);
+  assert.deepEqual(out.map(isPlanDayHeading), [true, false, false]);
+});
+
+test("a study plan read twice is the plan read once", () => {
+  const plan = [
+    "## Day 1 — Glycolysis — the ten steps",
+    "- Recall the cycle — out loud",
+    "Day 2 – Krebs cycle",
+    "ΔG = ΔH − TΔS and 10–20 km",
+    "```",
+    "left -- right — done",
+    "```",
+  ].join("\n");
+  const once = plainPlan(plan);
+  assert.equal(plainPlan(once), once);
+  assert.ok(once.endsWith("ΔG = ΔH − TΔS and 10–20 km\n\nleft, right, done"), once);
+});
+
+test("a heading, a bullet, a numbered step and a table cell are read by the same rule", () => {
+  const reply = ["## Why — in short", "1. Bind — then split", "* one — two", "* three", "| Step | What — why |", "|---|---|", "| 1 | trap — hold |"].join("\n");
+  const texts = replyLines(reply).map((line) => (line.kind === "space" ? "" : line.text));
+  assert.deepEqual(texts, ["Why, in short", "1. Bind, then split", "one, two", "three", "Step · What, why", "1 · trap, hold"]);
+  assert.equal(lineAsProse("## Why — in short"), "Why, in short");
+});
+
+test("a line with no long dash comes back byte for byte", () => {
+  for (const line of ["  x - 3 = 7", "a - b", "well-known", "i-- and --i", "2 --> 3", "\tindented  twice"]) {
+    assert.equal(proseLine(line), line);
+  }
+});
+
+test("a line that ends on a dash after a word loses it, and a dash that is the whole cell stays", () => {
+  // What a reply drawn while it streams ends on for a moment.
+  assert.equal(proseLine("Hexokinase traps glucose in the cell —"), "Hexokinase traps glucose in the cell");
+  assert.equal(proseLine("Hexokinase traps glucose in the cell — "), "Hexokinase traps glucose in the cell");
+  assert.equal(proseLine("—"), "—");
+  assert.equal(proseLine("x = 5 —"), "x = 5 —");
+});
+
+test("a line of code on a card keeps its dashes and still loses its marks", () => {
+  assert.equal(codeLineAsProse("**left** -- right — done"), "left -- right — done");
+  assert.equal(proseLine("**left** -- right — done"), "left, right, done");
+});
+
+test("proseDashes is the rule plainProse always had", () => {
+  assert.equal(proseDashes("CO2 — carbon dioxide — is a gas"), "CO2, carbon dioxide, is a gas");
+  assert.equal(proseDashes("a 10—fold increase"), "a 10-fold increase");
+  assert.equal(proseDashes("fell to — 40 °C"), "fell to — 40 °C");
+  assert.equal(plainProse("CO2 — carbon dioxide — is a gas"), "CO2, carbon dioxide, is a gas");
+});
+
+/**
+ * A long line is still read once. Session 58's tests fail in seconds when the
+ * rule turns quadratic inside `plainProse`; these ask the same of the path
+ * the tutor, /solve, a deep dive and a card now take. A tenth of each line is
+ * read first, so a broken rule fails here and does not hang the suite.
+ */
+const QUICK_MS = 250;
+const LONG_LINES: [string, (tenths: number) => string][] = [
+  ["20,000 characters of spaced asides", (tenths) => "the cell — a unit ".repeat(111 * tenths)],
+  ["20,000 characters of a— pairs", (tenths) => "a—".repeat(1000 * tenths)],
+  ["one 20,000 character token with 40 dashes", (tenths) => ("a".repeat(50 * tenths) + "—").repeat(40)],
+  ["a dash, 20,000 spaces and a dash", (tenths) => "a —" + " ".repeat(2000 * tenths) + "— b" + " ".repeat(2000 * tenths)],
+];
+function bestMs(run: () => void): number {
+  let best = Infinity;
+  let spent = 0;
+  for (let i = 0; i < 3 && best >= QUICK_MS && spent < 2000; i++) {
+    const from = performance.now();
+    run();
+    const ms = performance.now() - from;
+    best = Math.min(best, ms);
+    spent += ms;
+  }
+  return best;
+}
+for (const [name, build] of LONG_LINES) {
+  test(`lineAsProse and replyLines read ${name} in milliseconds`, () => {
+    const small = build(1);
+    const smallMs = bestMs(() => { lineAsProse(small); replyLines(small); });
+    assert.ok(smallMs < QUICK_MS, `${name}: a tenth of it took ${Math.round(smallMs)} ms, so the whole line was not read`);
+    const whole = build(10);
+    assert.ok(whole.length >= 19_000);
+    const ms = bestMs(() => { lineAsProse(whole); replyLines(whole); });
+    assert.ok(ms < QUICK_MS, `${name}: ${Math.round(ms)} ms`);
+  });
+}

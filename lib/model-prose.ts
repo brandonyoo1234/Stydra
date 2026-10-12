@@ -1,5 +1,5 @@
 import { bulletLength, holdsAList } from "./list-marker";
-import { fenceParts, lineAsProse } from "./markdown-inline";
+import { codeLineAsProse, fenceParts, lineAsProse } from "./markdown-inline";
 import { rowText, tableLines } from "./table-row";
 
 /**
@@ -55,13 +55,16 @@ export function proseLinesOf(text: unknown): string[] {
   }
   const sent = text.split("\n");
   const table = text.includes("|") ? tableLines(tableCandidates(sent)) : null;
+  // A line between two code fences keeps its dashes: `i -- 1` is a program.
+  const parts = /`{3}|~{3}/.test(text) ? fenceParts(sent) : null;
   const bullets = sent.map((line, i) => (table?.[i] ? 0 : bulletLength(line)));
   const isList = holdsAList(bullets);
   const lines: string[] = [];
   sent.forEach((line, i) => {
     const at = table?.[i] ?? null;
     if (at?.kind === "separator") return;
-    const drawn = at ? rowText(at.cells, lineAsProse) : lineAsProse(isList ? line.slice(bullets[i]) : line).trim();
+    const words = parts?.[i] === "code" ? codeLineAsProse : lineAsProse;
+    const drawn = at ? rowText(at.cells, lineAsProse) : words(isList ? line.slice(bullets[i]) : line).trim();
     if (drawn !== "") lines.push(drawn);
   });
   if (lines.length > 0) return lines;

@@ -379,7 +379,8 @@ test("a plan already clean is read back exactly as it was stored", () => {
     "D\u00eda 1: lunes 18 de agosto\nRepasa las 7 tarjetas.\n\nD\u00eda 2: martes 19 de agosto\nAprende 10 nuevas.",
     "1\u65e5\u76ee\uff1a8\u670818\u65e5(\u6708)\n\u30ab\u30fc\u30c9\u30927\u679a\u5fa9\u7fd2\u3059\u308b\u3002",
     "Day 1-2: the forgotten cards\n- Step 2: free recall on the key terms\n3 * 4 = 12 is the one to remember",
-    "Day 1: Monday \u2014 the forgotten cards\nDia 2: segunda-feira",
+    "Day 1: Monday, the forgotten cards\nDia 2: segunda-feira",
+    "\u0394G = \u0394H \u2212 T\u0394S over 10\u201320 km\nThe C\u2014H bond",
   ];
   const examDate = dayAfter(MONDAY, 5);
   for (const plan of clean) {

@@ -48,6 +48,7 @@
 
 import { stripEmphasis } from "./markdown-inline";
 import { mathToPlain } from "./math-plain";
+import { proseDashes } from "./prose-dashes";
 import { rowText, tableLines, tableRow } from "./table-row";
 
 /**
@@ -278,7 +279,22 @@ function settled(raw: string): string | null {
   return line;
 }
 
-/** One pass over one line. */
+/**
+ * One pass over one line.
+ *
+ * Its dashes are read last (`proseDashes` in lib/prose-dashes.ts, the rule
+ * the quiz's explanation and the tutor are read by), after the dash a day
+ * label ends on has become its colon: `Day 1 — Glycolysis — the ten steps`
+ * reads `Day 1: Glycolysis, the ten steps`, and is still a day. A task read
+ * `Recall the cycle — out loud — twice` on a plan the student opens every day.
+ * Which lines are days does not change here either: where the comma would
+ * make a day of a task or a task of a day, the line keeps its dash.
+ *
+ * A plan has no code block to spare: the fences round one were always taken
+ * off here with every other backtick, and the stored copy is cleaned again on
+ * each read, when nothing says which lines they stood round. So every line is
+ * read, the first time and each time after, and the answer does not move.
+ */
 function cleaned(raw: string): string {
   const wasDay = isPlanDayHeading(raw);
   let line = plainLine(raw, false);
@@ -288,5 +304,6 @@ function cleaned(raw: string): string {
   } else if (isPlanDayHeading(line)) {
     line = plainLine(raw, true);
   }
-  return line;
+  const read = proseDashes(line);
+  return read === line || isPlanDayHeading(read) !== isPlanDayHeading(line) ? line : read;
 }

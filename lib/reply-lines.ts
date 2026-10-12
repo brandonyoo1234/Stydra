@@ -44,10 +44,18 @@
  * list, two lines or more that open with one, and never in front of a bare
  * number or a line of working. Otherwise the line is text, hyphen and all.
  * `* ` is a bullet on any line, as it was: a star and a space is not a sign.
+ *
+ * And a fifth, read off the whole reply before any line: the sentence it
+ * opens on and the one it signs off with, when they are "Great question!" and
+ * "I hope this helps!" (lib/prose-chatter.ts, which says what a reply drawn
+ * while it streams sees: the opener once, alone, and never again once the
+ * answer has begun). Every line's dashes are read by `proseLine`; a code
+ * block's are not, because it never goes through it.
  */
 
 import { bulletLength, holdsAList } from "./list-marker";
 import { fenceParts, headingOf, isRuleLine, proseLine, withoutQuoteMark } from "./markdown-inline";
+import { withoutChatter } from "./prose-chatter";
 import { rowText, tableLines } from "./table-row";
 
 export type ReplyLine =
@@ -65,7 +73,7 @@ export type ReplyLine =
   | { kind: "text"; text: string };
 
 export function replyLines(content: string): ReplyLine[] {
-  const lines = content.split("\n");
+  const lines = withoutChatter(content).split("\n");
   const parts = fenceParts(lines);
   // The quote mark comes off before the shape is asked: a quoted bullet is a
   // bullet. `withoutQuoteMark` keeps the `>` of an inequality.

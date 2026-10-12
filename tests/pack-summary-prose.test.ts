@@ -63,7 +63,9 @@ test("a field that is not text draws what it did before and does not throw", () 
 
 test("the cleaning is lib/markdown-inline's, not a second copy", () => {
   assert.match(LIB, /import \{ [^}]*\blineAsProse\b[^}]*\} from "\.\/markdown-inline";/);
-  assert.match(LIB, /lineAsProse\(isList \? line\.slice\(bullets\[i\]\) : line\)/);
+  // A line inside a code fence takes the same cleaner without its dash step.
+  assert.match(LIB, /const words = parts\?\.\[i\] === "code" \? codeLineAsProse : lineAsProse;/);
+  assert.match(LIB, /words\(isList \? line\.slice\(bullets\[i\]\) : line\)/);
   assert.match(LIB, /rowText\(at\.cells, lineAsProse\)/, "a table's cells are cleaned by the same call");
   // The one thing read here and not there is the list marker a line opens with.
   // It is measured and sliced off, so nothing in this file rewrites a line.

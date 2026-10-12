@@ -259,8 +259,8 @@ test("a hyphen that is a range or part of a word is not the heading's dash", () 
   assert.equal(plainPlan("Day 1-2: the forgotten cards"), "Day 1-2: the forgotten cards");
   assert.equal(plainPlan("Dia 1: segunda-feira"), "Dia 1: segunda-feira");
   assert.equal(
-    plainPlan("Day 1: Monday — the forgotten cards"), "Day 1: Monday — the forgotten cards",
-    "only the dash after the label is the format's; one further along is the model's sentence",
+    plainPlan("Day 1: Monday — the forgotten cards"), "Day 1: Monday, the forgotten cards",
+    "only the dash after the label is the format's; one further along joins two thoughts, and is read as every other screen reads it",
   );
 });
 

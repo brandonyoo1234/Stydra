@@ -42,6 +42,7 @@
  * about asterisks because that is what was being deleted.
  */
 import { mathToPlain } from "./math-plain";
+import { proseDashes } from "./prose-dashes";
 
 /**
  * `**strong**`, and it runs first so that the two-star form is claimed before
@@ -301,11 +302,57 @@ export function fenceParts(lines: readonly string[]): FencePart[] {
  * draws it and a student would read the backslashes. A caller never passes a
  * line of code inside a fence, so a program keeps its `$` and its `\n`.
  *
- * No dash is turned into anything here. These screens draw working, where
- * `x - 3 = 7` has a minus in it, and a line that needed nothing comes back
- * byte for byte.
+ * Last, a dash that joins two thoughts becomes the comma it stood in for
+ * (`proseDashes` in lib/prose-dashes.ts, the rule the quiz's explanation was
+ * already read by). The tutor, /solve, a deep dive and a card all come through
+ * here and drew `the cell — it adds a phosphate — so` with both dashes while
+ * the quiz beside them had none. These screens draw working too, and the rule
+ * is the one that keeps it: a lone hyphen is never read (`x - 3 = 7`), and a
+ * minus, a range and a bond written with a longer dash stay (`ΔH − TΔS`,
+ * `10–20 km`, `C—H`). A line with no long dash in it comes back byte for byte.
  */
 export function proseLine(line: string): string {
+  return dashesAsProse(marksOff(line));
+}
+
+/**
+ * `proseLine` for a line between two code fences on a screen that draws only
+ * words (a card face, a pack's summary): the marks come off as they always
+ * did there, and its dashes are left as typed. `a -- b` in a program is a
+ * decrement or a comment, never an aside.
+ */
+export function codeLineAsProse(line: string): string {
+  if (isRuleLine(line)) return "";
+  return marksOff(headingOf(line)?.text ?? line);
+}
+
+/**
+ * The dash rule, and the dash a line is left ending on. A reply drawn while
+ * it streams ends on `the cell —` for a moment, and so does a line the model
+ * broke after its dash: an em dash after a word with nothing behind it joins
+ * nothing, and goes. Read from the end by hand, so a long run of spaces is
+ * walked once.
+ */
+function dashesAsProse(line: string): string {
+  if (!line.includes("\u2014") && !line.includes("\u2013") && !line.includes("--")) return line;
+  const out = proseDashes(line);
+  let end = out.length;
+  while (end > 0 && isBlank(out.charCodeAt(end - 1))) end--;
+  if (end < 2 || out.charCodeAt(end - 1) !== 0x2014) return out;
+  let word = end - 1;
+  while (word > 0 && isBlank(out.charCodeAt(word - 1))) word--;
+  return word > 0 && ENDS_A_WORD.test(out[word - 1]) ? out.slice(0, word) : out;
+}
+
+function isBlank(code: number): boolean {
+  return code === 32 || code === 9 || code === 13 || code === 0xa0;
+}
+
+/** A letter, a mark on one, or what closes a bracket or a quote. */
+const ENDS_A_WORD = /[\p{L}\p{M}\p{Pe}\p{Pf}]/u;
+
+/** `proseLine` before its dashes are read. */
+function marksOff(line: string): string {
   if (isFenceLine(line)) return "";
   const unwrapped = stripEmphasis(mathToPlain(withoutQuoteMark(line)))
     .replace(BOLD_BEFORE_A_PARTICLE, "$1")
