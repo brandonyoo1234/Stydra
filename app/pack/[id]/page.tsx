@@ -2298,6 +2298,15 @@ function PackScreen({ id }: { id: string }) {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState<Armed<"leave">>(null);
   const [leaving, setLeaving] = useState(false);
+  // The three presses that kill a link somebody may be holding. Each used to
+  // act on the first press: Stop sharing took the public link down, New link
+  // and Cancel this link deleted the invite a classmate had been sent, and
+  // none of the three can be put back, because the next link is a different
+  // address. They arm first now, as Remove and Leave do, with Cancel beside
+  // them. Making the first invite link is not one of them: nothing is lost.
+  const [confirmStopShare, setConfirmStopShare] = useState<Armed<"stop">>(null);
+  const [confirmNewLink, setConfirmNewLink] = useState<Armed<"new">>(null);
+  const [confirmRevoke, setConfirmRevoke] = useState<Armed<"revoke">>(null);
   const [confirmDeletePack, setConfirmDeletePack] = useState(false);
   const [deletingPack, setDeletingPack] = useState(false);
   // The link and the moment it stops working, in one value rather than two
@@ -3220,6 +3229,11 @@ function PackScreen({ id }: { id: string }) {
     setGoneSlots(removedSlots(shown.flashcards));
     setConfirmCancel(false);
     setWriteError(null);
+    // The share banner and the invite panel are not drawn while editing. A
+    // question armed on either is not waiting, red, when they come back.
+    setConfirmStopShare(null);
+    setConfirmNewLink(null);
+    setConfirmRevoke(null);
     setEditMode(true);
   }
 
@@ -3450,6 +3464,9 @@ function PackScreen({ id }: { id: string }) {
       reportCopy(copyTimer, setCopied, "idle");
     } finally {
       setUnsharing(false);
+      // Done or refused, the question has been answered: a failure leaves the
+      // button reading Stop sharing, to be asked again from the start.
+      setConfirmStopShare(null);
     }
   }
 
@@ -3511,6 +3528,8 @@ function PackScreen({ id }: { id: string }) {
       }
     } finally {
       setInviteLoading(false);
+      setConfirmNewLink(null);
+      setConfirmRevoke(null);
     }
   }
 
@@ -3538,6 +3557,8 @@ function PackScreen({ id }: { id: string }) {
       setInviteFailed(false);
     } finally {
       setRevoking(false);
+      setConfirmRevoke(null);
+      setConfirmNewLink(null);
     }
   }
 
@@ -4301,6 +4322,8 @@ function PackScreen({ id }: { id: string }) {
                           // intention any more, and it would be waiting, red,
                           // the next time the panel is opened.
                           setConfirmRemove(null);
+                          setConfirmNewLink(null);
+                          setConfirmRevoke(null);
                           setShowInvite((v) => !v);
                         }}
                           aria-label={badge.kind === "count"
@@ -4553,10 +4576,32 @@ function PackScreen({ id }: { id: string }) {
                     them the button would only produce a confusing failure. */}
                 {isOwner && (
                   <>
-                    <button onClick={() => void stopSharing()} disabled={unsharing}
-                      className="btn-ghost px-3 py-1.5 mt-3 text-xs disabled:opacity-50">
-                      {unsharing ? t("common.loading") : t("pack.stopSharing")}
-                    </button>
+                    {/* Asked twice. The first press only arms it: the button
+                        reads Confirm, in the colour Remove and Leave turn,
+                        with Cancel beside it, and the link is still up. The
+                        second, after CONFIRM_SETTLE_MS, takes it down. One
+                        slip of a thumb used to break the link in every chat
+                        it had been pasted into, for good: sharing again makes
+                        a different address. */}
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button
+                        onClick={() => {
+                          const press = pressConfirm(confirmStopShare, "stop");
+                          setConfirmStopShare(press.armed);
+                          if (press.act) void stopSharing();
+                        }}
+                        disabled={unsharing}
+                        className="btn-ghost px-3 py-1.5 text-xs disabled:opacity-50"
+                        style={isArmed(confirmStopShare, "stop") ? { color: "#F87171" } : undefined}>
+                        {unsharing ? t("common.loading") : isArmed(confirmStopShare, "stop") ? t("common.confirm") : t("pack.stopSharing")}
+                      </button>
+                      {isArmed(confirmStopShare, "stop") && !unsharing && (
+                        <button onClick={() => setConfirmStopShare(null)}
+                          className="btn-ghost px-3 py-1.5 text-xs">
+                          {t("common.cancel")}
+                        </button>
+                      )}
+                    </div>
                     <p className="mt-2 text-xs" style={{ color: S.muted }}>{t("pack.stopSharingBlurb")}</p>
                   </>
                 )}
@@ -4687,24 +4732,61 @@ function PackScreen({ id }: { id: string }) {
                       className="w-full rounded-lg px-3 py-2.5 text-sm"
                       style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}
                     />
-                    <div className="flex gap-2">
+                    {/* New link and Cancel this link each end the link above,
+                        which a classmate may be holding unopened, so each is
+                        asked twice: armed by the first press, with Cancel
+                        beside it, done by the second. Arming one puts the
+                        other back, so there is one question on screen and one
+                        Cancel. The row may wrap: three buttons do not fit a
+                        320px phone in every language. */}
+                    <div className="flex flex-wrap gap-2">
                       <button onClick={() => void copyInviteLink()}
                         className={`${inviteCopied === "ok" ? "btn-ghost" : "btn-glow"} flex-1 py-2.5 text-sm`}>
                         {inviteCopied === "ok" && <Icon name="check" size={16} weight={2.25} />}
                         {inviteCopied === "ok" ? t("pack.copied") : inviteCopied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
                       </button>
-                      <button onClick={generateInviteLink} disabled={inviteLoading || revoking}
-                        className="btn-ghost px-4 py-2 text-sm disabled:opacity-50">
-                        {t("pack.newLink")}
+                      <button
+                        onClick={() => {
+                          const press = pressConfirm(confirmNewLink, "new");
+                          setConfirmNewLink(press.armed);
+                          setConfirmRevoke(null);
+                          if (press.act) void generateInviteLink();
+                        }}
+                        disabled={inviteLoading || revoking}
+                        className="btn-ghost px-4 py-2 text-sm disabled:opacity-50"
+                        style={isArmed(confirmNewLink, "new") ? { color: "#F87171" } : undefined}>
+                        {isArmed(confirmNewLink, "new") ? t("common.confirm") : t("pack.newLink")}
                       </button>
+                      {isArmed(confirmNewLink, "new") && !inviteLoading && (
+                        <button onClick={() => setConfirmNewLink(null)}
+                          className="btn-ghost px-4 py-2 text-sm">
+                          {t("common.cancel")}
+                        </button>
+                      )}
                     </div>
                     {/* Beside "New link", because they are the same decision
                         asked two ways: this link should stop working, and I do
                         or don't want another one in its place. */}
-                    <button onClick={() => void revokeInviteLink()} disabled={revoking || inviteLoading}
-                      className="btn-ghost px-4 py-2 w-full text-sm disabled:opacity-50">
-                      {revoking ? t("common.loading") : t("pack.revokeInvite")}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => {
+                          const press = pressConfirm(confirmRevoke, "revoke");
+                          setConfirmRevoke(press.armed);
+                          setConfirmNewLink(null);
+                          if (press.act) void revokeInviteLink();
+                        }}
+                        disabled={revoking || inviteLoading}
+                        className="btn-ghost flex-1 px-4 py-2 text-sm disabled:opacity-50"
+                        style={isArmed(confirmRevoke, "revoke") ? { color: "#F87171" } : undefined}>
+                        {revoking ? t("common.loading") : isArmed(confirmRevoke, "revoke") ? t("common.confirm") : t("pack.revokeInvite")}
+                      </button>
+                      {isArmed(confirmRevoke, "revoke") && !revoking && (
+                        <button onClick={() => setConfirmRevoke(null)}
+                          className="btn-ghost px-4 py-2 text-sm">
+                          {t("common.cancel")}
+                        </button>
+                      )}
+                    </div>
                     {/* Read off the row this link came from, so the sentence
                         is about the link above it. It said "Link expires in 7
                         days" under every link, on day one and on day six.

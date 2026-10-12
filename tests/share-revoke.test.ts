@@ -185,3 +185,88 @@ test("every character of a share id is equally likely", () => {
     assert.ok(Math.abs(n - expected) < expected * 0.25, `'${c}' appeared ${n} times, expected about ${expected}`);
   }
 });
+
+/**
+ * The three presses that kill a link somebody may be holding are asked twice.
+ *
+ * Stop sharing, New link and Cancel this link each acted on the first press,
+ * and none can be put back: the next link is a different address, and the one
+ * in the group chat is dead. Each now arms on the first press and acts on the
+ * second (lib/confirm-press.ts, whose timing tests/confirm-press.test.ts
+ * holds). These read the screen for the wiring: the destructive call is only
+ * reachable through `press.act`, and nothing stays armed once it has run or
+ * its panel has left the screen.
+ */
+const CODE = withoutComments(PAGE);
+
+/** The `onClick={…}` handler that contains `call`, brace-balanced. */
+function handlerOf(call: string): string {
+  const at = CODE.indexOf(call);
+  assert.ok(at > 0, `nothing on the screen reads ${call}`);
+  const open = CODE.lastIndexOf("onClick={", at) + "onClick=".length;
+  let depth = 0;
+  for (let i = open; i < CODE.length; i++) {
+    if (CODE[i] === "{") depth++;
+    else if (CODE[i] === "}" && --depth === 0) {
+      assert.ok(i > at, `${call} is not inside the onClick before it`);
+      return CODE.slice(open, i + 1);
+    }
+  }
+  throw new Error(`the handler holding ${call} never closes`);
+}
+
+const count = (needle: string) => CODE.split(needle).length - 1;
+
+const ASKED_TWICE = [
+  { what: "Stop sharing", call: "void stopSharing()", fn: "stopSharing", state: "confirmStopShare", set: "setConfirmStopShare", target: '"stop"' },
+  { what: "New link", call: "void generateInviteLink()", fn: "generateInviteLink", state: "confirmNewLink", set: "setConfirmNewLink", target: '"new"' },
+  { what: "Cancel this link", call: "void revokeInviteLink()", fn: "revokeInviteLink", state: "confirmRevoke", set: "setConfirmRevoke", target: '"revoke"' },
+] as const;
+
+for (const { what, call, fn, state, set, target } of ASKED_TWICE) {
+  test(`${what} arms on the first press and only acts on the second`, () => {
+    const handler = handlerOf(call);
+    const press = `const press = pressConfirm(${state}, ${target});`;
+    assert.ok(handler.includes(press), `${what} does not go through pressConfirm`);
+    assert.ok(handler.includes(`${set}(press.armed);`), `${what} never arms`);
+    assert.ok(handler.includes(`if (press.act) ${call};`), `${what} reaches ${fn} without the second press`);
+    assert.ok(handler.indexOf(press) < handler.indexOf(call));
+    // One way in. A second call site would be a second, unasked, button.
+    assert.equal(count(`${fn}()`), 2, `${fn} is declared once and called from one place`);
+  });
+
+  test(`${what} reads Confirm in red while armed, with Cancel beside it`, () => {
+    const armed = `isArmed(${state}, ${target})`;
+    assert.ok(CODE.includes(`style={${armed} ? { color: "#F87171" } : undefined}`), "the armed button is not the colour Remove and Leave turn");
+    assert.ok(CODE.includes(`${armed} ? t("common.confirm") : `), "the armed button does not read Confirm");
+    assert.ok(CODE.includes(`<button onClick={() => ${set}(null)}`), "there is no way back out of the armed state");
+  });
+
+  test(`${what} is not left armed once it has run, whether it worked or not`, () => {
+    const fin = body(CODE, fn);
+    assert.ok(fin.slice(fin.lastIndexOf("} finally {")).includes(`${set}(null);`));
+  });
+}
+
+test("making the first invite link is still one press", () => {
+  // Nothing is lost by it: there is no link yet for it to replace.
+  assert.equal(count("onClick={generateInviteLink}"), 1);
+  const at = CODE.indexOf("onClick={generateInviteLink}");
+  assert.match(CODE.slice(at, at + 400), /t\("pack\.generateInviteLink"\)/);
+  assert.doesNotMatch(CODE.slice(at, at + 400), /pack\.newLink/);
+});
+
+test("a question armed on a panel that leaves the screen is not waiting when it comes back", () => {
+  // The invite panel's one toggle.
+  const toggle = handlerOf("setShowInvite((v) => !v)");
+  assert.match(toggle, /setConfirmNewLink\(null\);/);
+  assert.match(toggle, /setConfirmRevoke\(null\);/);
+  // Editing hides the share banner and the invite panel both.
+  const tail = CODE.slice(0, CODE.indexOf("setEditMode(true);")).slice(-260);
+  for (const set of ["setConfirmStopShare", "setConfirmNewLink", "setConfirmRevoke"]) {
+    assert.ok(tail.includes(`${set}(null);`), `${set} is not put back when the editor opens`);
+  }
+  // And the two invite questions are one question: arming one puts the other back.
+  assert.match(handlerOf("void generateInviteLink()"), /setConfirmRevoke\(null\);/);
+  assert.match(handlerOf("void revokeInviteLink()"), /setConfirmNewLink\(null\);/);
+});
