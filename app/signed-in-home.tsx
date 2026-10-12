@@ -55,7 +55,8 @@ import { isOwnPack } from "@/lib/own-pack-count";
 import { momentumLineKey } from "@/lib/momentum-line";
 import { nearestExam, type ExamRow, type NextExam } from "@/lib/exam-countdown";
 import { ExamPill } from "@/components/ExamPill";
-import { storedCardCount } from "@/lib/pack-shape";
+import { coerceStoredCards, storedCardCount } from "@/lib/pack-shape";
+import { cardsLeft } from "@/lib/pack-edit";
 import { buildReviewQueue, scheduledToday, type QueuePack, type QueueProgress } from "@/lib/review-queue";
 import { nextReviewAcross, reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
 import { calendarFileHref, googleCalendarUrl, offersCalendarFile } from "@/lib/calendar-link";
@@ -410,6 +411,15 @@ export default function SignedInHome({
    * with it. See the read below.
    */
   const [nextExam, setNextExam] = useState<NextExam | null>(null);
+  /**
+   * How many cards the pack of `nextExam` holds, or null with no exam.
+   *
+   * Counted from the library read that named the exam's pack, so it costs no
+   * request. It is here for `quizPackId`: an exam date outlives the cards of
+   * its pack, and the bright button under the countdown opened a quiz of a
+   * pack with nothing in it.
+   */
+  const [examPackCards, setExamPackCards] = useState<number | null>(null);
   // See the dashboard's copy of this: `null` is "we could not read it", and
   // an empty set is "you have not studied", and only one of them is a thing to
   // tell a returning student.
@@ -515,7 +525,10 @@ export default function SignedInHome({
         // `rows` is newest-first by `created_at`, so this is the newest pack
         // the student made — not the one they last had open, which nothing
         // here can know. See the state declaration.
-        if (packs[0]) setNewestPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });
+        // `cardsLeft`, as the pack page and the dashboard count it: a removed
+        // card is an emptied slot that stays in the list, and a pack with every
+        // card removed read here as a pack of twenty, quiz button and all.
+        if (packs[0]) setNewestPack({ id: packs[0].id, title: packs[0].title, cards: cardsLeft(coerceStoredCards(packs[0].flashcards)) });
 
         // Deliberately absent from the `readSettled` call above, and read over
         // every pack the student studies rather than only the ones they built:
@@ -530,11 +543,14 @@ export default function SignedInHome({
         // titles instead, and `nearestExam` drops a row it cannot name, which
         // silently promotes the same wrong date. No chip says nothing; a
         // confident countdown to the wrong exam is worse than no countdown.
-        setNextExam(
-          examRes.complete && packsRes.complete && !packsRes.error
-            ? nearestExam(examRes.rows, packsRes.rows)
-            : null,
-        );
+        const exam = examRes.complete && packsRes.complete && !packsRes.error
+          ? nearestExam(examRes.rows, packsRes.rows)
+          : null;
+        setNextExam(exam);
+        // The same rows `nearestExam` took the title from, so the pack is in
+        // them. Counted like `newestPack.cards`, removed cards left out.
+        const examPack = exam ? packsRes.rows.find((p) => p.id === exam.packId) : undefined;
+        setExamPackCards(examPack ? cardsLeft(coerceStoredCards(examPack.flashcards)) : null);
 
         // The same builder the review screen runs, so the number on this button
         // is the length of the session it opens. Counting only rows with a due
@@ -708,13 +724,32 @@ export default function SignedInHome({
    * On the pack the exam is for when there is one — the chip above the
    * heading names it — and on the newest otherwise. `packsCount > 0` because
    * `newestPack` can be the sample, and a sample-only student keeps the
-   * first-pack row; `cards > 0` because a quiz of an emptied pack has nothing
-   * to ask; `loadFailed` because none of this is known when it is set.
+   * first-pack row; `loadFailed` because none of this is known when it is set.
+   *
+   * And only on a pack with a card in it, asked of the pack the quiz would be
+   * on. It was asked of the newest pack alone, so an exam set on a pack that
+   * was empty, or had every card removed since, got the bright "Take a quiz"
+   * under its countdown and a quiz that cannot be made. That exam's quiz is
+   * now on the newest pack if it has cards, and nowhere if it has none; an
+   * exam pack whose count is not known is treated as empty.
    */
   const quizPackId: number | null =
-    !loadFailed && packsCount !== null && packsCount > 0 && newestPack && newestPack.cards > 0
-      ? nextExam?.packId ?? newestPack.id
-      : null;
+    loadFailed || packsCount === null || packsCount <= 0
+      ? null
+      : nextExam && examPackCards !== null && examPackCards > 0
+        ? nextExam.packId
+        : newestPack && newestPack.cards > 0
+          ? newestPack.id
+          : null;
+  /**
+   * Whether that quiz is on the pack the exam's countdown names.
+   *
+   * It is what makes the quiz the bright button. With the exam's own pack
+   * empty the quiz is on some other pack, and a glow under "Exam in 9 days ·
+   * Organic chemistry" that opens a quiz on cell biology says the wrong thing
+   * about both; "+ New pack" keeps the glow then, as it does with no exam.
+   */
+  const quizIsForExam = nextExam !== null && quizPackId === nextExam.packId;
   /**
    * Whether the Today panel is asking for something: cards due, or a streak
    * that ends tonight.
@@ -970,10 +1005,13 @@ export default function SignedInHome({
             due, gets it under the hero, the second site below. */}
         {hintSlot === "top" && <BrowserHint variant="return" />}
 
-        {/* Greeting */}
+        {/* Greeting. 24px under 360 wide and 30px from there: at 30px a
+            Sinhala "Good evening, Minji" is two lines on a 320 px phone, 72px
+            of heading, and on a 320x568 screen that put the end of "Start
+            review" at 584, under the fold. At 24px it is one line of 32. */}
         <div className="mb-8">
           <p className="text-sm mb-1.5" style={{ color: S.muted }}>{dateStr}</p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight" style={{ color: S.text }}>
+          <h1 className="font-display text-2xl min-[360px]:text-3xl sm:text-4xl font-bold tracking-tight" style={{ color: S.text }}>
             {greeting}{username ? `, ${username}` : ""}
           </h1>
         </div>
@@ -1197,14 +1235,16 @@ export default function SignedInHome({
                      `quizPackId`. Two buttons, and the exam decides their
                      order. With a date set, the quiz on that pack is the
                      bright one — the countdown is three lines up — and
-                     "+ New pack" is the ghost; with none, making the next pack
-                     keeps the glow it had and the quiz stands beside it.
+                     "+ New pack" is the ghost; with none, or with the exam's
+                     pack empty and the quiz on another (`quizIsForExam`),
+                     making the next pack keeps the glow it had and the quiz
+                     stands beside it.
 
                      "Browse packs" is not here: the library is one tap away
                      in the nav and in the newest-pack row under this panel.
                      The arrow goes with the glow that leads somewhere, never
                      with the label that opens with a typed plus. */
-                  nextExam ? (
+                  quizIsForExam ? (
                     <>
                       <Link href={`/quiz/${quizPackId}`} className="btn-glow inline-flex items-center gap-2 px-5 py-2.5 text-sm">
                         {t("upload.takeQuiz")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
