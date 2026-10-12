@@ -46,9 +46,10 @@ function tagWith(source: string, needle: string): string {
 }
 
 test("Write mode's progress bar eases to its new width", () => {
-  const bar = tagWith(RECALL, "(settled / total) * 100");
+  // The width itself is tests/quiz-progress.test.ts's: a card counts the
+  // moment it has a verdict. This is only that the bar travels there.
+  const bar = tagWith(RECALL, "((current + (result ? 1 : 0)) / total) * 100");
   assert.match(bar, /className="[^"]*\bstudy-fx-fill\b/, "the bar jumps: it has no study-fx-fill");
-  assert.match(RECALL, /const settled = current \+ \(result \? 1 : 0\)/, "the bar counts a card the moment it has a verdict");
 });
 
 test("each Write-mode card rises in, on the wrapper keyed by the card", () => {
@@ -99,6 +100,7 @@ test("Write mode's finish icon lands as the study screen's does", () => {
 });
 
 test("halfway and the last card are said in the tally's slot, which is sized for all three", () => {
+  assert.match(RECALL, /const settled = current \+ \(result \? 1 : 0\);/, "the lines count a card the moment it has a verdict, as the bar does");
   assert.match(RECALL, /const milestone = showSummary \? null : deckMilestone\(\{ done: settled, total \}\)/);
   const slot = RECALL.slice(RECALL.indexOf('<span className="tnum grid'), RECALL.indexOf("study-fx-fill"));
   assert.equal(slot.split('aria-hidden="true" className="invisible col-start-1 row-start-1"').length - 1, 3, "three sizers share the cell");

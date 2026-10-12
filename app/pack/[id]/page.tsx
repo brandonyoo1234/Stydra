@@ -983,7 +983,7 @@ function StudyMode({
             replaces does not, so the header is still on every other card. On
             the summary there is no card to be the last one, and the count is
             what the words under it are about. */}
-        <span className="tnum grid shrink-0 justify-items-end whitespace-nowrap text-right text-xs" style={{ color: S.muted }}>
+        <span className="tnum grid justify-items-end text-right text-xs shrink-0 whitespace-nowrap" style={{ color: S.muted }}>
           <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("pack.rated", { done: total, total })}</span>
           <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-medium">{t("pack.halfway")}</span>
           <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-medium">{t("pack.lastCard")}</span>
@@ -1597,8 +1597,9 @@ function RecallMode({
   }
 
   if (!card) return null;
-  // Cards with an answer behind them: the bar's width, and what the header's
-  // two lines are read off. A card nothing graded is still a card passed.
+  // Cards with an answer behind them, counted as the bar counts them: what the
+  // header's two lines are read off. A card nothing graded is still a card
+  // passed.
   const settled = current + (result ? 1 : 0);
   // Halfway and the last card, in place of the tally. Not on the summary.
   const milestone = showSummary ? null : deckMilestone({ done: settled, total });
@@ -1642,7 +1643,7 @@ function RecallMode({
       {/* The bar eases to its new width, as the study screen's does. */}
       <div className="h-1 w-full" style={{ background: S.border }}>
         <div className="study-fx-fill h-full"
-          style={{ width: `${(settled / total) * 100}%`, background: S.primary }} />
+          style={{ width: `${((current + (result ? 1 : 0)) / total) * 100}%`, background: S.primary }} />
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center-safe px-4 sm:px-6 py-8 overflow-y-auto">

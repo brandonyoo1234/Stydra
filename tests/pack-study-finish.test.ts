@@ -219,7 +219,10 @@ test("the study card wears the review's badge, fed by every press, beside the ca
   // One badge on this screen, with the review's sentence ("cards known", not
   // "questions answered correctly"), after the card's button has closed: the
   // card's name stays its question and the badge does not turn over with it.
-  assert.equal((PACK.match(/<StreakBadge\b/g) ?? []).length, 1);
+  // The file's other badge is Write mode's, fed its verdicts
+  // (tests/recall-feedback.test.ts); the two modes are never on screen at once.
+  assert.equal((PACK.match(/<StreakBadge\b/g) ?? []).length, 2);
+  assert.equal((PACK.match(/<StreakBadge run=\{ratingRun\(/g) ?? []).length, 1);
   assert.match(PACK, /<\/button>\s*<span data-run-anchor className="([^"]*)">\s*<StreakBadge run=\{ratingRun\(runEases\(run\)\)\} live=\{run\.live\} labelKey="review\.inARow" \/>\s*<\/span>/);
   // The anchor takes no room and no taps, so the badge arriving moves nothing
   // and a tap on it still turns the card.
