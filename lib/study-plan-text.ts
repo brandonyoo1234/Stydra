@@ -48,7 +48,7 @@
 
 import { stripEmphasis } from "./markdown-inline";
 import { mathToPlain } from "./math-plain";
-import { proseDashes } from "./prose-dashes";
+import { proseDashesKeepingEn } from "./prose-dashes";
 import { rowText, tableLines, tableRow } from "./table-row";
 
 /**
@@ -282,8 +282,9 @@ function settled(raw: string): string | null {
 /**
  * One pass over one line.
  *
- * Its dashes are read last (`proseDashes` in lib/prose-dashes.ts, the rule
- * the quiz's explanation and the tutor are read by), after the dash a day
+ * Its em dashes and `--` are read last (`proseDashesKeepingEn` in
+ * lib/prose-dashes.ts, the rule the tutor is read by: an en dash in a task is
+ * as often a range, `Mon – Wed: review cards`, and stays), after the dash a day
  * label ends on has become its colon: `Day 1 — Glycolysis — the ten steps`
  * reads `Day 1: Glycolysis, the ten steps`, and is still a day. A task read
  * `Recall the cycle — out loud — twice` on a plan the student opens every day.
@@ -304,6 +305,6 @@ function cleaned(raw: string): string {
   } else if (isPlanDayHeading(line)) {
     line = plainLine(raw, true);
   }
-  const read = proseDashes(line);
+  const read = proseDashesKeepingEn(line);
   return read === line || isPlanDayHeading(read) !== isPlanDayHeading(line) ? line : read;
 }

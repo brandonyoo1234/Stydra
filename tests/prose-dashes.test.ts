@@ -17,7 +17,7 @@ import { articleBlocks } from "../lib/article-blocks";
 import { codeLineAsProse, lineAsProse, proseLine } from "../lib/markdown-inline";
 import { plainProse } from "../lib/model-json";
 import { proseLinesOf } from "../lib/model-prose";
-import { proseDashes } from "../lib/prose-dashes";
+import { proseDashes, proseDashesKeepingEn } from "../lib/prose-dashes";
 import { replyLines } from "../lib/reply-lines";
 import { solveHintText } from "../lib/solve-hint-text";
 import { isPlanDayHeading, plainPlan } from "../lib/study-plan-text";
@@ -45,7 +45,7 @@ for (const [name, lines] of CLEANERS) {
   test(`${name} reads an aside's dashes as commas`, () => {
     assert.deepEqual(lines(ASIDE), [ASIDE_READ]);
     assert.deepEqual(lines("Mitosis makes two cells—meiosis makes four."), ["Mitosis makes two cells, meiosis makes four."]);
-    assert.deepEqual(lines("It is fast – really fast – and cheap."), ["It is fast, really fast, and cheap."]);
+    assert.deepEqual(lines("It is fast -- really fast -- and cheap."), ["It is fast, really fast, and cheap."]);
   });
 
   test(`${name} reads a Korean aside's dash as a comma`, () => {
@@ -58,6 +58,29 @@ for (const [name, lines] of CLEANERS) {
     for (const kept of ["ΔG = ΔH − TΔS", "ΔG = ΔH – TΔS", "The run is 10–20 km long.", "The C—H bond is short.", "x - 3 = 7"]) {
       assert.deepEqual(lines(kept), [kept]);
     }
+  });
+
+  // The quiz's explanation always read a spaced en dash as an aside, and still
+  // does. No screen that draws working reads one: between two words it is as
+  // often the minus of a difference or the dash of a range, and on main these
+  // screens left every dash alone.
+  if (name !== "plainProse") test(`${name} leaves every en dash as typed, the minus and the range between two words`, () => {
+    for (const kept of [
+      "sin A – sin B",
+      "cos θ – sin θ",
+      "Subtract: a – b",
+      "the difference a – b is 3",
+      "revenue – cost",
+      "final – initial",
+      "AB – CD",
+      "Monday – Friday",
+      "Mon – Wed: review cards",
+      "It is fast – really fast – and cheap.",
+    ]) {
+      assert.deepEqual(lines(kept), [kept]);
+    }
+    // Beside an em dash on the same line, the aside is read and the minus is not.
+    assert.deepEqual(lines("Take revenue – cost — that is profit."), ["Take revenue – cost, that is profit."]);
   });
 
   // A plan's fences were always taken off with its other backticks, and the
@@ -125,6 +148,14 @@ test("a line that ends on a dash after a word loses it, and a dash that is the w
 test("a line of code on a card keeps its dashes and still loses its marks", () => {
   assert.equal(codeLineAsProse("**left** -- right — done"), "left -- right — done");
   assert.equal(proseLine("**left** -- right — done"), "left, right, done");
+});
+
+test("the quiz's explanation still reads a spaced en dash as an aside, and the rule without it reads the rest", () => {
+  assert.equal(plainProse("It is fast – really fast – and cheap."), "It is fast, really fast, and cheap.");
+  assert.equal(proseDashes("It is fast – really fast – and cheap."), "It is fast, really fast, and cheap.");
+  assert.equal(proseDashesKeepingEn("It is fast – really fast – and cheap."), "It is fast – really fast – and cheap.");
+  assert.equal(proseDashesKeepingEn("fast — really fast -- and cheap"), "fast, really fast, and cheap");
+  assert.equal(proseDashesKeepingEn("a 10—fold increase in revenue – cost"), "a 10-fold increase in revenue – cost");
 });
 
 test("proseDashes is the rule plainProse always had", () => {
