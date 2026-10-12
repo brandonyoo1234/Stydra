@@ -34,6 +34,8 @@ import {
   rivalNamed,
   type Capability,
 } from "../lib/comparison";
+import { checkedMonth } from "../lib/comparison-date";
+import { OG_CARDS } from "../lib/og-copy";
 import { LOCALES, type Locale } from "../lib/i18n/config";
 import de from "../lib/i18n/dictionaries/de";
 import en, { type Dictionary } from "../lib/i18n/dictionaries/en";
@@ -221,6 +223,120 @@ test("the parity list on every comparison page comes from the same file", () => 
   for (const r of RIVALS) {
     assert.ok(VS_PAGES[r.name], `${r.name} is in the table with no page comparing us to it`);
   }
+});
+
+// ── /vs/turbolearn: the matrix's name and the matrix's date ───────────
+//
+// The page said "TurboLearn" in its title, h1, description and social card and
+// never once "Turbo AI", which is what the matrix, the landing table's column
+// and the product's own site call it; and it said "July 2026" in three places
+// while the matrix it reads its parity list from was checked on 2026-08-31. A
+// visitor from the landing table arrived at a differently named product with
+// an older date, on the page whose job is being believed about a competitor.
+
+const VS_CODE = withoutComments(VS);
+const MONTH = /\b(?:January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d\b/;
+
+test("/vs/turbolearn names the rival as the matrix does, in the title, the h1 and the first paragraph", () => {
+  const turbo = rival("Turbo AI");
+  assert.match(VS_CODE, /const TURBO = rivalNamed\("Turbo AI"\);/);
+  const heading = /const HEADING = `([^`]+)`;/.exec(VS_CODE)?.[1];
+  const title = /const TITLE = `([^`]+)`;/.exec(VS_CODE)?.[1];
+  assert.ok(heading && title, "the page no longer builds its heading and title from the matrix");
+  assert.ok(heading.includes("${TURBO.name}"), "the heading does not take the rival's name from the matrix");
+  assert.ok(title.startsWith("${HEADING}"), "the title does not start with the heading");
+
+  // What a search result shows: the root layout appends " · Stydra".
+  const written = (template: string): string =>
+    template
+      .replace("${HEADING}", heading)
+      .replace("${TURBO.name}", turbo.name)
+      .replace("${SEARCHED_AS}", /const SEARCHED_AS = "([^"]+)";/.exec(VS_CODE)?.[1] ?? "");
+  const shown = `${written(title)} · Stydra`;
+  assert.ok(shown.includes(turbo.name), shown);
+  assert.ok(shown.includes("TurboLearn"), "the name people still search for left the title");
+  assert.equal(shown.includes("$"), false, `a placeholder is left in "${shown}"`);
+  assert.ok(shown.length <= 60, `"${shown}" is ${shown.length} characters`);
+  for (const other of ["anki", "quizlet", "solvely"]) {
+    const src = readFileSync(join(ROOT, `app/vs/${other}/page.tsx`), "utf8");
+    assert.equal(src.includes(`"${written(title)}"`), false, `/vs/${other} has the same title`);
+  }
+
+  // Both titles (the tab's and the share card's), the h1 and the JSON-LD name.
+  assert.equal(VS_CODE.match(/\btitle: TITLE,/g)?.length, 2);
+  assert.match(VS_CODE, /<h1[^>]*>\s*\{HEADING\}\s*<\/h1>/);
+  assert.match(VS_CODE, /"@type": "WebPage",\s*name: HEADING,/);
+  assert.match(VS_CODE, /name: TURBO\.name, alternateName: SEARCHED_AS,/);
+  assert.match(VS_CODE, /const DESCRIPTION =\s*`[^`]*\$\{TURBO\.name\} \(\$\{SEARCHED_AS\}\)/);
+  const firstParagraph = /<\/h1>\s*<p[^>]*>([\s\S]*?)<\/p>/.exec(VS_CODE)?.[1] ?? "";
+  assert.ok(firstParagraph.includes(`${turbo.name} is a good product`), "the first paragraph does not name the rival");
+  // Written out there, not interpolated: the built page drew
+  // `{TURBO.name} is a good product` as "Turbo AIis a good product". So no
+  // expression in the page's prose may be followed by a space…
+  assert.equal(
+    /(?<!\$)\{(?:TURBO\.name|SEARCHED_AS|HEADING|CHECKED_MONTH)\} /.test(VS_CODE),
+    false,
+    "an interpolated name or date is followed by a space the build drops",
+  );
+  // …and every "Turbo…" the page writes out is the matrix's name or the one searched for.
+  const writtenNames = VS_CODE.match(/\bTurbo ?[A-Z][A-Za-z]*/g) ?? [];
+  assert.ok(writtenNames.length >= 6, "the page's prose no longer names the rival");
+  assert.deepEqual(
+    [...new Set(writtenNames)].sort(),
+    ["TurboLearn", turbo.name].sort(),
+    "the page calls the rival something the matrix does not",
+  );
+
+  // The old name is written once, as the thing people search for, and never as
+  // the product's name: "TurboLearn AI" is neither name.
+  assert.equal(VS_CODE.match(/TurboLearn/g)?.length, 1, "the old name is written out again in the page");
+  // And nothing claims how the two names are related; the repo sources no such thing.
+  assert.equal(/formerly|renamed|rebrand|used to be|now called|previously/i.test(VS_CODE), false);
+});
+
+test("/vs/turbolearn takes its date from the matrix and writes no month by hand", () => {
+  assert.equal(MONTH.test(VS_CODE), false, `a month is hardcoded: ${MONTH.exec(VS_CODE)?.[0]}`);
+  assert.match(VS_CODE, /const CHECKED_MONTH = checkedMonth\(TURBO\.checked\);/);
+  assert.match(VS_CODE, /<p className="label">Comparison · \{CHECKED_MONTH\}<\/p>/);
+  assert.match(VS_CODE, /Checked \{CHECKED_MONTH\}, based on features each product lists publicly/);
+  assert.match(VS_CODE, /public product pages as of \$\{CHECKED_MONTH\}/);
+  // Published when it was written; modified when the matrix was last checked.
+  assert.match(VS_CODE, /datePublished: "2026-07-01",\s*dateModified: TURBO\.checked,/);
+});
+
+test("the month a rival was checked is read off its date, in UTC", () => {
+  assert.equal(checkedMonth("2026-08-31"), "August 2026");
+  // The first of a month is the previous month anywhere west of Greenwich
+  // unless both the parse and the format are UTC, and the last of one is the
+  // next month far enough east. Node re-reads TZ when it is assigned, so the
+  // check does not depend on where the suite happens to run.
+  const tz = process.env.TZ;
+  try {
+    for (const zone of ["America/Los_Angeles", "Pacific/Kiritimati", "UTC"]) {
+      process.env.TZ = zone;
+      assert.equal(checkedMonth("2026-09-01"), "September 2026", zone);
+      assert.equal(checkedMonth("2026-08-31"), "August 2026", zone);
+      assert.equal(checkedMonth("2027-01-01"), "January 2027", zone);
+    }
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
+  for (const r of RIVALS) {
+    assert.match(checkedMonth(r.checked), MONTH, r.name);
+    assert.ok(checkedMonth(r.checked).endsWith(r.checked.slice(0, 4)), r.name);
+  }
+  for (const bad of ["", "August 2026", "2026-13-01", "2026-8-31", "2026-08-31T00:00:00Z"]) {
+    assert.throws(() => checkedMonth(bad), /not a YYYY-MM-DD date/, JSON.stringify(bad));
+  }
+});
+
+test("the social card for /vs/turbolearn names the rival as the matrix does", () => {
+  const turbo = rival("Turbo AI");
+  const card = OG_CARDS["/vs/turbolearn"];
+  assert.ok(card.alt.includes(turbo.name), card.alt);
+  assert.ok(card.headline.join(" ").includes(turbo.name), card.headline.join(" "));
+  assert.equal(/TurboLearn AI/.test(JSON.stringify(card)), false, "the card says a name neither product has");
 });
 
 test("every comparison page on disk is one the checks above read", () => {

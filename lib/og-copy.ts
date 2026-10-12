@@ -129,9 +129,9 @@ export const OG_CARDS = {
     chips: ["Up to 5 photos", "Read with vision", "Free"],
   },
   "/vs/turbolearn": {
-    alt: "Stydra vs TurboLearn AI — an honest, dated comparison",
+    alt: "Stydra vs Turbo AI (TurboLearn) — an honest, dated comparison",
     eyebrow: "Comparison",
-    headline: ["Stydra vs TurboLearn:", "an honest comparison."],
+    headline: ["Stydra vs Turbo AI:", "an honest comparison."],
     chips: ["What both do", "Where they differ", "Checked and dated"],
   },
   // The Anki card leads with the concession, not the pitch. An Anki user is

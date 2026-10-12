@@ -3,7 +3,8 @@ import { SITE_ORIGIN, canonicalUrl, shareMeta } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/support";
 import { MarketingNav, SiblingLinks } from "@/components/UseCasePage";
-import { TURBO_PARITY } from "@/lib/comparison";
+import { TURBO_PARITY, rivalNamed } from "@/lib/comparison";
+import { checkedMonth } from "@/lib/comparison-date";
 import { PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { Icon } from "@/components/Icon";
 
@@ -14,10 +15,30 @@ import { Icon } from "@/components/Icon";
  * additional traffic.
  *
  * Every claim here is checkable against both products' public pages as of
- * July 2026. Do NOT add a row claiming TurboLearn lacks something without
- * checking their site first — they ship fast, and one false claim discredits
- * the whole table (and is a legal problem).
+ * the matrix's `checked` date. Do NOT add a row claiming Turbo AI lacks
+ * something without checking their site first — they ship fast, and one false
+ * claim discredits the whole table (and is a legal problem).
  */
+/**
+ * The rival's name and the date it was checked both come from the matrix. This
+ * page said only "TurboLearn" and named a month by hand while the landing table
+ * two clicks away had a "Turbo AI" column checked a month later, so a visitor
+ * arrived at a differently named product with an older date. The name people
+ * still search for sits beside the matrix's in the title, the h1, the
+ * description and one question; the URL keeps it too. Nothing here says how
+ * the two names are related, because nothing in this repo sources that.
+ *
+ * In running prose the name is written out rather than interpolated: the built
+ * page rendered `{TURBO.name} is a good product` as "Turbo AIis a good
+ * product", the space after the expression gone. tests/comparison.test.ts
+ * holds the written name to the matrix's instead.
+ */
+const TURBO = rivalNamed("Turbo AI");
+const SEARCHED_AS = "TurboLearn";
+const HEADING = `Stydra vs ${TURBO.name} (${SEARCHED_AS})`;
+const TITLE = `${HEADING} — honest comparison`;
+const CHECKED_MONTH = checkedMonth(TURBO.checked);
+
 /**
  * Named rather than inlined so the `WebPage` node below can read the same
  * string the `<meta name="description">` carries — `metadata` is untyped here,
@@ -25,17 +46,17 @@ import { Icon } from "@/components/Icon";
  * `string`.
  */
 const DESCRIPTION =
-  "An honest, dated comparison of Stydra and TurboLearn AI: what both tools do, where they actually differ, and which one fits how you study.";
+  `An honest, dated comparison of Stydra and ${TURBO.name} (${SEARCHED_AS}): what both tools do, where they actually differ, and which one fits how you study.`;
 
 export const metadata = {
-  title: "Stydra vs TurboLearn AI — an honest comparison",
+  title: TITLE,
   description: DESCRIPTION,
   // See the note in app/free-flashcard-maker/page.tsx: a child's `openGraph` and
   // `twitter` blocks replace the root layout's rather than merging with them,
   // which is why both come off the one path through `shareMeta`.
   ...shareMeta({
     path: "/vs/turbolearn",
-    title: "Stydra vs TurboLearn AI — an honest comparison",
+    title: TITLE,
     description:
       "What both tools do, where they actually differ, and which one fits how you study.",
   }),
@@ -50,7 +71,7 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 // was the one that was wrong.
 const SAME = TURBO_PARITY.map((p) => p.text);
 
-// Things Stydra does that TurboLearn does not advertise. Each one maps to a
+// Things Stydra does that Turbo AI does not advertise. Each one maps to a
 // route that actually exists in this app.
 const DIFFERENT: { title: string; body: string }[] = [
   {
@@ -90,16 +111,16 @@ const QA: { q: string; a: string }[] = [
     a: `There is a free plan, and it isn’t a trial — it doesn’t expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, ${PLAN_CHAT_QUOTA.free} AI tutor replies a month — typed or spoken — and the social side in full: shared packs, study groups, friends and the XP leaderboard. Unlimited tutor replies and deep-dive articles are on Pro; the audio recap is on Max. The demo needs no account at all.`,
   },
   {
-    q: "Can I move my TurboLearn notes into Stydra?",
+    q: "Can I move my Turbo AI notes into Stydra?",
     a: "Not directly — there’s no importer between the two. What you do instead is re-upload the source material: the PDF, slide deck or notes you made the original from, or paste the lecture’s YouTube link — there’s no audio or video upload. That takes a couple of minutes per subject and gives you a cleaner pack than a converted one would.",
   },
   {
-    q: "What does Stydra do that TurboLearn doesn’t?",
+    q: "What does Stydra do that Turbo AI doesn’t?",
     a: "The short version: Stydra tests you rather than only producing material. Recall Mode makes you type the answer from memory and grades what you wrote, wrong quiz answers come back with an explanation of the specific misconception, a weak-spots pool builds sessions from just the cards you keep missing, the photo solver hints before it solves, and a study plan works backwards from your exam date.",
   },
   {
-    q: "Is Stydra affiliated with TurboLearn AI?",
-    a: "No. We make Stydra, TurboLearn is a separate company, and there is no partnership between them. Nothing on this page is written or approved by TurboLearn — it’s our reading of their public product pages as of July 2026, and we’ll correct anything that’s out of date if you tell us.",
+    q: `Is Stydra affiliated with ${TURBO.name} (${SEARCHED_AS})?`,
+    a: `No. We make Stydra, ${TURBO.name} is a separate company, and there is no partnership between them. Nothing on this page is written or approved by ${TURBO.name} — it’s our reading of their public product pages as of ${CHECKED_MONTH}, and we’ll correct anything that’s out of date if you tell us.`,
   },
   {
     q: "Which one should I actually pick?",
@@ -112,14 +133,15 @@ const jsonLd = {
   "@graph": [
     {
       "@type": "WebPage",
-      name: "Stydra vs TurboLearn AI",
+      name: HEADING,
       url: canonicalUrl("/vs/turbolearn"),
       description: DESCRIPTION,
       datePublished: "2026-07-01",
+      dateModified: TURBO.checked,
       isPartOf: { "@type": "WebSite", name: "Stydra", url: SITE_ORIGIN },
       about: [
         { "@type": "SoftwareApplication", name: "Stydra", applicationCategory: "EducationalApplication" },
-        { "@type": "SoftwareApplication", name: "TurboLearn AI", applicationCategory: "EducationalApplication" },
+        { "@type": "SoftwareApplication", name: TURBO.name, alternateName: SEARCHED_AS, applicationCategory: "EducationalApplication" },
       ],
     },
     {
@@ -147,16 +169,16 @@ export default function VsTurbolearnPage() {
 
       <main id="main" tabIndex={-1}>
         <div className="mx-auto max-w-6xl px-6 pb-16 pt-12 sm:pb-20 sm:pt-20">
-          <p className="label">Comparison · July 2026</p>
+          <p className="label">Comparison · {CHECKED_MONTH}</p>
           <h1
             className="font-display mt-3 max-w-[14.5em] text-[2.5rem] font-bold leading-[1.04] sm:text-5xl lg:text-[3.5rem]"
             style={{ color: S.text }}
           >
-            Stydra vs TurboLearn AI
+            {HEADING}
           </h1>
           <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
             We make one of these two, so read this with that in mind. What follows is
-            still the comparison we&rsquo;d want to read: TurboLearn is a good product and
+            still the comparison we&rsquo;d want to read: Turbo AI is a good product and
             most of what it does, Stydra does too. The honest question isn&rsquo;t which
             one has more features — it&rsquo;s whether you want a tool that turns your
             notes into study material, or one that also forces you to prove you&rsquo;ve
@@ -193,7 +215,7 @@ export default function VsTurbolearnPage() {
                 Where Stydra is actually different
               </h2>
               <p className="mt-4 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
-                These are the parts TurboLearn doesn&rsquo;t advertise. They all come from the
+                These are the parts Turbo AI doesn&rsquo;t advertise. They all come from the
                 same idea: generating material is the easy half, and testing yourself
                 against it is the half that moves a grade.
               </p>
@@ -220,7 +242,7 @@ export default function VsTurbolearnPage() {
           <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="pt-5 lg:col-span-5" style={{ borderTop: LINE }}>
               <h2 className="text-lg font-semibold" style={{ color: S.text }}>
-                Stick with TurboLearn if…
+                Stick with Turbo AI if…
               </h2>
               <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed" style={{ color: S.prose }}>
                 <li>You mainly want clean notes and summaries out of long lectures.</li>
@@ -285,9 +307,9 @@ export default function VsTurbolearnPage() {
           </div>
 
           <p className="mt-12 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
-            Written July 2026, based on features each product lists publicly. Both tools
-            ship often — check TurboLearn&rsquo;s own site for their current feature set. Stydra
-            is not affiliated with, endorsed by, or connected to TurboLearn AI; product
+            Checked {CHECKED_MONTH}, based on features each product lists publicly. Both tools
+            ship often — check Turbo AI&rsquo;s own site for their current feature set. Stydra
+            is not affiliated with, endorsed by, or connected to Turbo AI; product
             names and trademarks belong to their respective owners. Something out of date
             or unfair here? Tell us at{" "}
             <a href={SUPPORT_MAILTO} className="underline underline-offset-4" style={{ color: S.text }}>{SUPPORT_EMAIL}</a>{" "}
