@@ -607,6 +607,9 @@ const pt: Dictionary = {
     statBadges: "Medalhas",
     achievements: "Conquistas",
     viewAll: "Ver tudo →",
+    // badge-moment (w59)
+    badgeUnlocked: "Medalha desbloqueada: {title}",
+    nextBadge: "Próxima: {title} · {have} de {goal}",
     studyActivity: "Atividade de estudo",
     dontBreakChain: "🔗 Não quebre a corrente",
     less: "Menos",

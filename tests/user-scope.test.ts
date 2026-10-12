@@ -71,6 +71,9 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // One student's own state.
   "stydra-reviewed-": "PER_USER",
   "stydra-milestone-": "PER_USER",
+  // Which badges this account has been told about (lib/badge-seen.ts): shared,
+  // one student's "Badge unlocked" is swallowed by another's.
+  "stydra-badges-seen": "PER_USER",
   "stydra-live-transcript": "PER_USER",
   "stydra-study-plan-": "PER_USER",
   "stydra-podcast-recap-": "PER_USER",

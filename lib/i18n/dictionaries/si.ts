@@ -613,6 +613,9 @@ const si: Dictionary = {
     statBadges: "ලාංඡන",
     achievements: "ජයග්‍රහණ",
     viewAll: "සියල්ල බලන්න →",
+    // badge-moment (w59)
+    badgeUnlocked: "ලාංඡනයක් ලැබුණා: {title}",
+    nextBadge: "ඊළඟ: {title} · {have}/{goal}",
     studyActivity: "අධ්‍යයන ක්‍රියාකාරකම්",
     dontBreakChain: "🔗 දාමය කඩන්න එපා",
     less: "අඩු",

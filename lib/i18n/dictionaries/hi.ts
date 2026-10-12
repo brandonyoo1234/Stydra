@@ -604,6 +604,9 @@ const hi: Dictionary = {
     statBadges: "बैज",
     achievements: "उपलब्धियाँ",
     viewAll: "सभी देखें →",
+    // badge-moment (w59)
+    badgeUnlocked: "बैज अनलॉक हुआ: {title}",
+    nextBadge: "अगला: {title} · {goal} में से {have}",
     studyActivity: "अध्ययन गतिविधि",
     dontBreakChain: "🔗 शृंखला मत तोड़िए",
     less: "कम",

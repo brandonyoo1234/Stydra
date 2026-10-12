@@ -33,7 +33,8 @@ import {
 import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack, scheduledToday } from "@/lib/review-queue";
 import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
-import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
+import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, nextAchievement, unlockedCount, type AchievementStats } from "@/lib/achievements";
+import { claimNewBadges } from "@/lib/badge-seen";
 import { S } from "@/lib/theme-tokens";
 import { ExamPill } from "@/components/ExamPill";
 import { NavLogo } from "@/components/NavLogo";
@@ -58,6 +59,9 @@ import { isInAppBrowser } from "@/lib/webview";
 import { useNewDay } from "@/lib/use-new-day";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { isShareCancel, streakShareUrl } from "@/lib/streak-share";
+
+// How long the badge strip is on screen before a newly earned badge is said.
+const BADGE_BEAT_MS = 400;
 
 /**
  * The day the next cards come back, and the ways to be brought back on it.
@@ -340,6 +344,16 @@ export default function Dashboard() {
   const [reviewedToday, setReviewedToday] = useState(0);
   const [confetti, setConfetti] = useState(false);
   const [milestone, setMilestone] = useState<number | null>(null);
+  // The account whose last read landed whole, and null from the moment a run
+  // starts writing until it has said so. It is what the badge claim below
+  // waits on: lib/badge-seen.ts writes down everything lit on its first call
+  // and says nothing, so a first call made over a read that stopped short
+  // would write down a prefix and the next whole read would announce the rest
+  // of an old account's badges as new.
+  const [wholeReadFor, setWholeReadFor] = useState<string | null>(null);
+  // The badge this visit found newly earned, and whose it is.
+  const [badgeMoment, setBadgeMoment] = useState<{ user: string; id: string } | null>(null);
+  const badgeStrip = useRef<HTMLDivElement | null>(null);
   // `null` until the read comes back, and again if it comes back short — the
   // starting value is "nobody has looked", which is what the calendar has to
   // draw before it can honestly draw anything else.
@@ -623,6 +637,9 @@ export default function Dashboard() {
       // otherwise; the banner says the screen may be behind. A first load, a
       // Retry and another account have nothing to keep and write as before.
       const kept = libraryOf.current === userData.user.id;
+      // Nothing is whole while it is being written: a throw below leaves this
+      // standing, and the run's last line is the only one that names a student.
+      setWholeReadFor(null);
       const keepPacks = kept && (!!packsRes.error || !packsRes.complete);
       const keepProgress = kept && (!!progressRes.error || !progressRes.complete);
       const keepExams = kept && (!!examRes.error || !examRes.complete);
@@ -727,6 +744,9 @@ export default function Dashboard() {
         setMilestone(streakVal);
         setConfetti(true);
       }
+      // Badges are claimed from the render these writes produce (the effect
+      // under `achStats`), and only when every read above landed whole.
+      setWholeReadFor(verdict === null ? me : null);
 
       setLoading(false);
     }
@@ -1176,6 +1196,49 @@ export default function Dashboard() {
     sharedJoined: sharedPacks.length,
   };
   const achUnlocked = unlockedCount(achStats);
+  const nextBadge = nextAchievement(achStats);
+
+  // Said once when a badge is earned (lib/badge-seen.ts). As a string so the
+  // effect below runs when the set of lit badges changes and not on every
+  // render that rebuilds the array.
+  const unlockedKey = ACHIEVEMENTS.filter((a) => isUnlocked(a, achStats)).map((a) => a.id).join(",");
+  // The strip is where the moment is drawn, so a library with no pack to draw
+  // it for waits, except to write down that nothing is lit yet, which is what
+  // lets the first pack's badge be said on the visit after it is made.
+  const badgeStripDrawn = studyPacks.length > 0;
+  useEffect(() => {
+    if (!wholeReadFor || loading || loadError !== null) return;
+    if (!badgeStripDrawn && unlockedKey !== "") return;
+    // A beat after the row is drawn, and the claim inside it: the status line
+    // has to be in the page, empty, before its words arrive or a screen reader
+    // says nothing, and a student who leaves inside the beat has been told
+    // nothing, so nothing is written down and the next visit says it.
+    const beat = window.setTimeout(() => {
+      const fresh = claimNewBadges(wholeReadFor, unlockedKey === "" ? [] : unlockedKey.split(","));
+      // One moment, for the first. The rest are written down with it and are
+      // lit in the row; five lines at once is a list, not a moment.
+      if (fresh.length === 0) return;
+      setBadgeMoment({ user: wholeReadFor, id: fresh[0] });
+      // One celebration at a time, and the streak milestone's modal wins.
+      if (milestone === null) setConfetti(true);
+    }, BADGE_BEAT_MS);
+    return () => window.clearTimeout(beat);
+  }, [wholeReadFor, loading, loadError, badgeStripDrawn, unlockedKey, milestone]);
+  const badgeNow = badgeMoment && badgeMoment.user === userId
+    ? ACHIEVEMENTS.find((a) => a.id === badgeMoment.id) ?? null
+    : null;
+  const badgeNowId = badgeNow?.id ?? null;
+  // The row is wider than a phone and the new tile may be off its right edge.
+  // The row is scrolled, never the page: `scrollIntoView` would move both.
+  useEffect(() => {
+    const strip = badgeStrip.current;
+    if (!badgeNowId || !strip) return;
+    const tile = strip.querySelector<HTMLElement>(`[data-badge="${badgeNowId}"]`);
+    if (!tile) return;
+    const box = strip.getBoundingClientRect();
+    const at = tile.getBoundingClientRect();
+    strip.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
+  }, [badgeNowId]);
 
   const greeting = (() => {
     const h = new Date().getHours();
@@ -1483,7 +1546,7 @@ export default function Dashboard() {
                 announces nothing is its own problem; the name is the same one
                 the <h2> above carries, which is what a reader tabbing in is
                 looking for. */}
-            <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"
+            <div ref={badgeStrip} className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"
               tabIndex={0} role="group" aria-label={t("dashboard.achievements")}>
               {ACHIEVEMENTS.map((a) => {
                 const unlocked = isUnlocked(a, achStats);
@@ -1509,8 +1572,9 @@ export default function Dashboard() {
                   // components/StudyHeatmap.tsx does the same thing correctly
                   // for its month labels; this is that idiom, applied here.
                   <div key={a.id}
+                    data-badge={a.id}
                     title={`${title} — ${desc}`}
-                    className="relative shrink-0 w-16 sm:w-20 rounded-lg p-2.5 flex flex-col items-center gap-1 text-center"
+                    className={`relative shrink-0 w-16 sm:w-20 rounded-lg p-2.5 flex flex-col items-center gap-1 text-center${badgeNowId === a.id ? " badge-ring" : ""}`}
                     style={{
                       background: unlocked ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
                       border: `1px solid ${unlocked ? S.primary : S.border}`,
@@ -1545,6 +1609,27 @@ export default function Dashboard() {
                 );
               })}
             </div>
+            {/* Always in the panel and empty until there is something to say:
+                a status region that arrives already holding its words is not
+                read out, one that is filled later is. The margin is on the
+                span so the empty region has no height. */}
+            <p role="status" className="text-sm font-medium" style={{ color: S.accent }}>
+              {badgeNow && (
+                <span className="block mt-3">{t("dashboard.badgeUnlocked", { title: t(achievementTitleKey(badgeNow)) })}</span>
+              )}
+            </p>
+            {/* Drawn with the row, from the stats the row is drawn from, so
+                nothing under the panel moves when it arrives. Absent when
+                every badge is lit. */}
+            {nextBadge && (
+              <p className="mt-3 text-xs" style={{ color: S.muted }}>
+                {t("dashboard.nextBadge", {
+                  title: t(achievementTitleKey(nextBadge.achievement)),
+                  have: nextBadge.have,
+                  goal: nextBadge.goal,
+                })}
+              </p>
+            )}
           </div>
         )}
 

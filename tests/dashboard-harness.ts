@@ -160,7 +160,7 @@ const LOAD_ALL = (() => {
 const SETTERS = [
   "setLoadError", "setLoading", "setUserId", "setPacks", "setSharedPacks", "setPackTotal", "setQueueWhole",
   "setExamDates", "setCardProgress", "setStreak", "setFirstName", "setPlan", "setUserEmail",
-  "setStudiedDates", "setReviewedToday", "setMilestone", "setConfetti",
+  "setStudiedDates", "setReviewedToday", "setMilestone", "setConfetti", "setWholeReadFor",
 ];
 const NAMES = [
   "alive", "supabase", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console", "readStudyPacks", "fetchAllRows",

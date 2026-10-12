@@ -25,6 +25,7 @@ import {
   achievementProgress,
   achievementTitleKey,
   isUnlocked,
+  nextAchievement,
   unlockedCount,
   type AchievementStats,
 } from "../lib/achievements";
@@ -100,7 +101,7 @@ test("the functions a badge screen is recognised by are the ones that read the s
   // The control on the signature scan, not a design decision: a regex that
   // stops matching finds no readers, no readers finds no screens, and every
   // test below then passes over an empty list.
-  assert.deepEqual(STATS_READERS, ["achievementProgress", "isUnlocked", "unlockedCount"]);
+  assert.deepEqual(STATS_READERS, ["achievementProgress", "isUnlocked", "nextAchievement", "unlockedCount"]);
 
   // And the same for the import parser, which has to survive the two things the
   // real import lines do to a name: `type` in front of one, and `as` after it.
@@ -494,4 +495,109 @@ test("no two badges share an id", () => {
   // The id is the dictionary key; a duplicate silently gives two badges one name.
   const ids = ACHIEVEMENTS.map((a) => a.id);
   assert.equal(new Set(ids).size, ids.length);
+});
+
+// ── The one to aim at ──────────────────────────────────────────────────────
+//
+// Under the row the dashboard names one badge and its count, "Next: Bookworm ·
+// 4 of 5". Which one is the whole of it: fourteen badges are a list, the one
+// nearest is a reason to make one more pack.
+
+const ALL: AchievementStats = { packs: 10, totalCards: 1000, mastered: 100, streak: 100, xp: 600, sharedJoined: 1 };
+
+test("the next badge is the locked one that is nearest done", () => {
+  const next = nextAchievement({ ...NONE, packs: 4, totalCards: 60 });
+  assert.equal(next?.achievement.id, "five_packs");
+  assert.equal(next?.have, 4);
+  assert.equal(next?.goal, 5);
+});
+
+test("nearest is the share done, not the count left", () => {
+  // 20 of 25 is further along than 2 of 3, though it has five to go and not one.
+  const next = nextAchievement({ ...NONE, packs: 10, totalCards: 1000, mastered: 20, streak: 2 });
+  assert.equal(next?.achievement.id, "master_25");
+  assert.deepEqual([next?.have, next?.goal], [20, 25]);
+});
+
+test("a tie goes to the badge that comes first in the row", () => {
+  // Nothing started: every badge is at nought, and the first is the first pack.
+  assert.equal(nextAchievement(NONE)?.achievement.id, "first_pack");
+  assert.deepEqual([nextAchievement(NONE)?.have, nextAchievement(NONE)?.goal], [0, 1]);
+  // 2 of 5 packs, 100 of 250 cards and 10 of 25 mastered are all two fifths.
+  const tied = nextAchievement({ ...NONE, packs: 2, totalCards: 100, mastered: 10 });
+  assert.equal(tied?.achievement.id, "five_packs");
+  // And it is the row's order, not the order the stats were filled in.
+  const later = nextAchievement({ ...NONE, packs: 10, totalCards: 100, mastered: 10 });
+  assert.equal(later?.achievement.id, "cards_250");
+});
+
+test("an unlocked badge is never the next one, however full", () => {
+  const next = nextAchievement({ ...NONE, packs: 1, totalCards: 55 });
+  assert.ok(next);
+  assert.equal(isUnlocked(next.achievement, { ...NONE, packs: 1, totalCards: 55 }), false);
+  assert.equal(next.achievement.id, "cards_250");
+});
+
+test("there is no next badge when every one is lit", () => {
+  assert.equal(unlockedCount(ALL), ACHIEVEMENTS.length);
+  assert.equal(nextAchievement(ALL), null);
+  assert.equal(nextAchievement({ ...ALL, xp: 99999, streak: 400 }), null);
+  // One short of everything is the one that is short.
+  assert.equal(nextAchievement({ ...ALL, sharedJoined: 0 })?.achievement.id, "collab");
+  assert.deepEqual([nextAchievement({ ...ALL, xp: 599 })?.have, nextAchievement({ ...ALL, xp: 599 })?.goal], [599, 600]);
+});
+
+test("the count beside the next badge is a whole number below its goal", () => {
+  // "600 of 600" beside a badge still drawn locked is the screen disagreeing
+  // with itself, and so is "599.5 of 600".
+  const steps = [0, 0.4, 0.999, 1, 2, 2.9, 4, 4.99, 9, 24, 24.5, 49, 99, 99.9, 249, 599, 599.5, 999, 999.99, 5000];
+  let seen = 0;
+  for (const packs of [0, 1, 4.99, 9.5, 10])
+    for (const n of steps)
+      for (const m of steps) {
+        const s: AchievementStats = { packs, totalCards: n, mastered: m, streak: m, xp: n, sharedJoined: n > 2 ? 1 : 0 };
+        const next = nextAchievement(s);
+        if (!next) { assert.equal(unlockedCount(s), ACHIEVEMENTS.length); continue; }
+        seen += 1;
+        assert.ok(Number.isInteger(next.have), `have ${next.have}`);
+        assert.ok(next.have >= 0 && next.have < next.goal, `${next.achievement.id}: ${next.have} of ${next.goal}`);
+        assert.equal(next.goal, next.achievement.goal);
+        assert.equal(isUnlocked(next.achievement, s), false);
+      }
+  assert.ok(seen > 1000);
+});
+
+test("a stat that isn't a number counts as nothing done", () => {
+  const next = nextAchievement({ ...ALL, xp: Number.NaN });
+  assert.equal(next?.achievement.id, "scholar");
+  assert.deepEqual([next?.have, next?.goal], [0, 600]);
+  assert.equal(nextAchievement({ ...NONE, packs: -3 })?.have, 0);
+});
+
+test("every locale has the unlocked line and the next line, with the same blanks", async () => {
+  await Promise.all(LOCALES.map((l) => loadDictionary(l)));
+  for (const locale of LOCALES) {
+    const said = translate(locale, "dashboard.badgeUnlocked", { title: "TITLE" });
+    assert.ok(said.includes("TITLE") && !said.includes("{"), `${locale}: ${said}`);
+    const next = translate(locale, "dashboard.nextBadge", { title: "TITLE", have: 41, goal: 97 });
+    assert.ok(next.includes("TITLE") && next.includes("41") && next.includes("97") && !next.includes("{"), `${locale}: ${next}`);
+    assert.ok(next.indexOf("TITLE") < next.indexOf("41"), `${locale}: the badge is named before its count`);
+    for (const line of [said, next]) assert.ok(!line.includes("\u2014"), `${locale}: an em dash in "${line}"`);
+    if (locale !== "en") {
+      assert.notEqual(said, translate("en", "dashboard.badgeUnlocked", { title: "TITLE" }), `${locale}: English copied over`);
+    }
+  }
+});
+
+test("the dashboard draws the next line from the same stats as the row", () => {
+  const page = withoutComments(src("app/dashboard/page.tsx"));
+  assert.match(page, /const nextBadge = nextAchievement\(achStats\);/);
+  assert.match(page, /unlockedCount\(achStats\)/);
+  const at = page.indexOf('t("dashboard.nextBadge"');
+  assert.ok(at > 0);
+  // Absent, not blank, when every badge is lit.
+  assert.match(page.slice(at - 200, at), /\{nextBadge && \(/);
+  const call = page.slice(at, closeParen(page, page.indexOf("(", at)));
+  assert.match(call, /have: nextBadge\.have/);
+  assert.match(call, /goal: nextBadge\.goal/);
 });

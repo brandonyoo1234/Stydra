@@ -828,6 +828,9 @@ const en = {
     // Achievements strip
     achievements: "Achievements",
     viewAll: "View all →",
+    // badge-moment (w59)
+    badgeUnlocked: "Badge unlocked: {title}",
+    nextBadge: "Next: {title} · {have} of {goal}",
     // Study activity calendar
     studyActivity: "Study activity",
     dontBreakChain: "🔗 Don’t break the chain",

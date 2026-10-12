@@ -935,6 +935,19 @@ html[data-auth="in"] [data-anon-home] { display: none; }
 .payer-reserve { display: none; }
 html[data-auth="in"] .payer-reserve { display: block; visibility: hidden; }
 
+/* The dashboard's newly earned badge (lib/badge-seen.ts): a ring that rests
+   drawn, and pulses three times only for a reader who has not asked for less
+   motion. No comments inside the blocks: Lightning CSS drops the declarations
+   that follow one. */
+.badge-ring { box-shadow: inset 0 0 0 2px var(--primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .badge-ring { animation: badge-ring-pulse 900ms ease-in-out 3; }
+}
+@keyframes badge-ring-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 2px var(--primary); }
+  50% { box-shadow: inset 0 0 0 4px var(--accent); }
+}
+
 /* ── Study feedback ───────────────────────────────────────────
    What a quiz answer and a review rating do on screen: the right pick pops and
    its check draws in, a wrong pick shakes once, the explanation and the next

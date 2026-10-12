@@ -607,6 +607,9 @@ const es: Dictionary = {
     statBadges: "Insignias",
     achievements: "Logros",
     viewAll: "Ver todo →",
+    // badge-moment (w59)
+    badgeUnlocked: "Insignia desbloqueada: {title}",
+    nextBadge: "Siguiente: {title} · {have} de {goal}",
     studyActivity: "Actividad de estudio",
     dontBreakChain: "🔗 No rompas la cadena",
     less: "Menos",

@@ -95,3 +95,30 @@ export function achievementProgress(a: Achievement, s: AchievementStats): number
 export function unlockedCount(s: AchievementStats): number {
   return ACHIEVEMENTS.filter((a) => isUnlocked(a, s)).length;
 }
+
+/**
+ * The badge a student is nearest to, with the count that says how near.
+ *
+ * Nearest by fraction of the goal, not by what is left: two cards short of
+ * fifty is nearer than one pack short of five in the only sense a student
+ * feels. Compared by cross-multiplying, since both sides are whole counts and
+ * a divide would put 2/6 and 1/3 a rounding error apart. A tie goes to the
+ * badge that comes first in the list, which is also what an account with
+ * nothing yet gets: the first pack.
+ *
+ * `have` is always below `goal`: only a locked badge is a candidate, and
+ * locked is `value < goal` (`isUnlocked`, the call the padlock is drawn from).
+ * Null when every badge is lit.
+ */
+export function nextAchievement(
+  s: AchievementStats,
+): { achievement: Achievement; have: number; goal: number } | null {
+  let best: { achievement: Achievement; have: number; goal: number } | null = null;
+  for (const a of ACHIEVEMENTS) {
+    if (isUnlocked(a, s)) continue;
+    const value = a.value(s);
+    const have = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+    if (!best || have * best.goal > best.have * a.goal) best = { achievement: a, have, goal: a.goal };
+  }
+  return best;
+}

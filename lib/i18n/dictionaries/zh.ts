@@ -587,6 +587,9 @@ const zh: Dictionary = {
     statBadges: "徽章",
     achievements: "成就",
     viewAll: "查看全部 →",
+    // badge-moment (w59)
+    badgeUnlocked: "已解锁徽章：{title}",
+    nextBadge: "下一个：{title} · {have}/{goal}",
     studyActivity: "学习活跃度",
     dontBreakChain: "🔗 别断了这条链",
     less: "少",

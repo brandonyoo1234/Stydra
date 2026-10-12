@@ -636,6 +636,9 @@ const ko: Dictionary = {
     // Achievements strip
     achievements: "업적",
     viewAll: "전체 보기 →",
+    // badge-moment (w59)
+    badgeUnlocked: "배지 획득: {title}",
+    nextBadge: "다음 배지: {title} · {have}/{goal}",
     // Study activity calendar
     studyActivity: "학습 기록",
     dontBreakChain: "🔗 사슬을 끊지 마세요",

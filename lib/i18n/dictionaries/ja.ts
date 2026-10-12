@@ -588,6 +588,9 @@ const ja: Dictionary = {
     statBadges: "バッジ",
     achievements: "実績",
     viewAll: "すべて見る →",
+    // badge-moment (w59)
+    badgeUnlocked: "バッジを獲得：{title}",
+    nextBadge: "次のバッジ：{title} · {have}/{goal}",
     studyActivity: "学習の記録",
     dontBreakChain: "🔗 鎖を断ち切らないで",
     less: "少ない",
