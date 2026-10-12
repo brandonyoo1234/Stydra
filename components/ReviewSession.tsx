@@ -1085,10 +1085,27 @@ export function ReviewSession({
       {banner}
       {/* Header + progress */}
       <div className="mb-6">
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <div className="min-w-0 [overflow-wrap:anywhere]">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold">{title}</h1>
-            <p className="text-xs mt-0.5 flex flex-wrap items-center gap-2" style={{ color: S.muted }}>
+        {/* The heading keeps its words whole. `[overflow-wrap:anywhere]` sat
+            on the title's column for the pack name's sake, and it also tells
+            the browser the column may be as narrow as one letter: beside the
+            Exit slot and the counter a 320 px phone left it 107 px, and
+            "Tägliche Wiederholung" was drawn "Wiederh" / "olung" over three
+            lines (German and Sinhala at 320 and 360, French at 320). It is on
+            the pack line alone now, which is the one a student typed.
+
+            The column asks for the width of its longest word
+            (`basis-[min-content]`) and grows from there. Where that word and
+            the Exit slot fit side by side the row is as it was, the title
+            wrapping between words; where they do not, the row wraps and the
+            slot and the counter take a line of their own at the right edge
+            (`ml-auto`). The slot is there either way, so Exit arriving still
+            moves nothing. `text-xl` under `sm` is what lets "Wiederholung" sit
+            beside the slot on a 360 px phone. `break-words` is for a word
+            wider than the whole screen, and never narrows the column. */}
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="min-w-0 flex-1 basis-[min-content]">
+            <h1 className="font-display text-xl sm:text-3xl font-bold break-words">{title}</h1>
+            <p className="text-xs mt-0.5 flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]" style={{ color: S.muted }}>
               <span>{t("review.from")} <span style={{ color: S.accent }}>{card.packTitle}</span></span>
               {/* Said out loud, because otherwise the three rating buttons ask
                   how well you remembered something nobody has shown you yet,
@@ -1110,7 +1127,7 @@ export function ReviewSession({
               )}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {/* Once something is rated: before that there is nothing for a
                 pause to say, and the page's own link already leaves. A link,
                 so a new tab still works; the first press stops on the pause.
@@ -1193,19 +1210,26 @@ export function ReviewSession({
           ratings sat on a 375x667 phone, so every card was a tap and a scroll.
           From md up there is no bar and the row sits where it always did. The
           page's background, so the card's text does not show through; the
-          negative margin takes it to the page's edges. */}
+          negative margin takes it to the page's edges.
+
+          `px-1` under `sm`: three buttons share 288 px on a 320 px phone, and
+          at `px-4` each had 54 px for its word, 67 on a 360 px phone.
+          "Vergessen" is 71 px wide and was drawn "Verges" / "sen" on both, in
+          a row grown to 56 px to hold it. The word has 78 px now and the row
+          is 44 px in every language. The label is centred, so the padding is
+          only ever seen beside the longest word. */}
       <div ref={ratingRow}
         className="mt-6 max-md:sticky max-md:bottom-[calc(4rem+1px+var(--safe-bottom))] max-md:z-10 max-md:-mx-4 max-md:px-4 max-md:py-3"
         style={{ background: S.bg }}>
         {flipped ? (
           <div className="study-fx-ratings flex gap-3">
-            <button onClick={() => rate("hard")} aria-keyshortcuts="1" className="btn-ghost min-h-11 flex-1 px-4 py-2.5 text-sm">
+            <button onClick={() => rate("hard")} aria-keyshortcuts="1" className="btn-ghost min-h-11 flex-1 px-1 py-2.5 text-sm sm:px-4">
               {t("review.hard")} <span className="key-hint text-xs" aria-hidden>1</span>
             </button>
-            <button onClick={() => rate("medium")} aria-keyshortcuts="2" className="btn-ghost min-h-11 flex-1 px-4 py-2.5 text-sm">
+            <button onClick={() => rate("medium")} aria-keyshortcuts="2" className="btn-ghost min-h-11 flex-1 px-1 py-2.5 text-sm sm:px-4">
               {t("review.medium")} <span className="key-hint text-xs" aria-hidden>2</span>
             </button>
-            <button onClick={() => rate("easy")} aria-keyshortcuts="3" className="btn-glow min-h-11 flex-1 px-4 py-2.5 text-sm">
+            <button onClick={() => rate("easy")} aria-keyshortcuts="3" className="btn-glow min-h-11 flex-1 px-1 py-2.5 text-sm sm:px-4">
               {t("review.easy")} <span className="key-hint text-xs" aria-hidden>3</span>
             </button>
           </div>
