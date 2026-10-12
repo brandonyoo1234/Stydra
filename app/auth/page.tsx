@@ -39,7 +39,7 @@ import { useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
 import { BrowserHint } from "@/components/BrowserHint";
 import { authWarmTargets, warmRoutes } from "@/lib/route-warm";
-import { HINT_CLEAR_ATTR, hintPrepaintScript } from "@/lib/webview-prepaint";
+import { HINT_CLEAR_ATTR, PENDING_PACK_KEY, hintPrepaintScript } from "@/lib/webview-prepaint";
 import { SITE_NAME } from "@/lib/public-pages";
 import { FP_GLOBAL, fpLang, fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 import { withReadersLanguage } from "@/lib/i18n/account-language";
@@ -342,23 +342,48 @@ function AuthForm() {
    * `BrowserHint` decides on `useInAppBrowser`, which is an effect too.
    */
   const [stashedCards, setStashedCards] = useState<number | null>(null);
+  /**
+   * The two halves of the stash question, which arrive at different times.
+   *
+   * `stashKey` is "is anything under the key", asked of localStorage in the
+   * effect itself, so it is answered in the same flush that tells
+   * `BrowserHint` it is in Instagram's browser. `stashRead` is "the reader
+   * below has had its look". Until it has, the key's presence is the answer:
+   * the reader is fetched, and for the length of that fetch the hint was being
+   * drawn to the one visitor it must never be drawn to, then taken away again
+   * under their thumb. The bare key is broader than the reader — it says yes
+   * to a stale pack and a malformed one — and that is the side to be wrong on
+   * for one fetch: a hint that turns up a moment late costs nothing, and it
+   * is the same test lib/webview-prepaint.ts makes for the HTML's copy. Once
+   * the reader has answered, its answer stands, as it did before. A reader
+   * that never arrives leaves the key's answer in place.
+   */
+  const [stashKey, setStashKey] = useState(false);
+  const [stashRead, setStashRead] = useState(false);
   useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads localStorage once on mount, the same way components/PendingPackBanner.tsx does; there is no other place a client may ask
+      if (localStorage.getItem(PENDING_PACK_KEY) !== null) setStashKey(true);
+    } catch {
+      // Storage that throws holds nothing this page could lose.
+    }
     // Fetched, not imported at the top of the file: the reader of the stash
     // brings the pack-shape validator and the LaTeX cleaner with it (about
     // 9 kB over the wire), and this page wants one number from it, after the
-    // form is already on the screen. A fetch that fails leaves the strip
-    // absent, which is what "no stash" already draws.
+    // form is already on the screen. A fetch that fails leaves the count
+    // unknown, which the subtitle already has a fallback for.
     let cancelled = false;
     void import("@/lib/pending-pack")
       .then(({ readStashedPack }) => {
         if (cancelled) return;
         const stash = readStashedPack();
         if (stash) setStashedCards(stash.flashcards.length);
+        setStashRead(true);
       })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
-  const holdsStash = stashedCards !== null;
+  const holdsStash = stashRead ? stashedCards !== null : stashKey;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState<"login" | "signup" | "google" | "reset" | null>(null);

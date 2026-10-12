@@ -38,6 +38,7 @@ import { join } from "node:path";
 import { sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { THEMES } from "../lib/themes";
+import { PENDING_PACK_KEY } from "../lib/webview-prepaint";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -156,6 +157,79 @@ test("/auth fetches the stash reader in its effect and draws nothing when the fe
   assert.match(effect, /return \(\) => \{ cancelled = true; \};/);
   // The module it fetches is still the reader that has no account-age rule.
   assert.match(src("lib/pending-pack.ts"), /export function readStashedPack\(/);
+});
+
+/**
+ * /auth's stash effect and the line under it, run rather than read: the
+ * effect's own source with its setters, its storage and its fetch handed in.
+ * `land` is the fetch arriving; until it is called the reader has not run.
+ */
+function stashEffect(stored: string | null, opts: { throws?: boolean; reader?: () => { flashcards: unknown[] } | null } = {}) {
+  const AUTH = withoutComments(src("app/auth/page.tsx"));
+  const at = AUTH.indexOf('import("@/lib/pending-pack")');
+  const from = AUTH.lastIndexOf("useEffect(() => {", at);
+  const body = AUTH.slice(from + "useEffect(() => {".length, AUTH.indexOf("}, []);", at));
+  assert.equal(body.split('import("@/lib/pending-pack")').length, 2);
+  const verdict = /const holdsStash = ([^;]+);/.exec(AUTH)?.[1] ?? "";
+  assert.ok(verdict, "/auth no longer says what holding a stash is");
+
+  const state = { stashKey: false, stashRead: false, stashedCards: null as number | null };
+  let land: () => void = () => {};
+  const load = () => new Promise<{ readStashedPack: () => { flashcards: unknown[] } | null }>((resolve) => {
+    land = () => resolve({ readStashedPack: opts.reader ?? (() => null) });
+  });
+  const localStorage = {
+    getItem(key: string) {
+      if (opts.throws) throw new Error("SecurityError");
+      return key === PENDING_PACK_KEY ? stored : null;
+    },
+  };
+  new Function("localStorage", "PENDING_PACK_KEY", "setStashKey", "setStashRead", "setStashedCards", "load",
+    body.replace('import("@/lib/pending-pack")', "load()"))(
+    localStorage, PENDING_PACK_KEY,
+    (v: boolean) => { state.stashKey = v; },
+    (v: boolean) => { state.stashRead = v; },
+    (v: number | null) => { state.stashedCards = v; },
+    load,
+  );
+  const holds = () => new Function("stashKey", "stashRead", "stashedCards", `return (${verdict});`)(
+    state.stashKey, state.stashRead, state.stashedCards) as boolean;
+  const landed = async () => { land(); await new Promise((r) => setImmediate(r)); };
+  return { holds, landed };
+}
+
+test("/auth withholds the open-in-your-browser line from a stash holder before the reader has been fetched", async () => {
+  // The reviewer's case: a pack in storage, the chunk still on the wire. The
+  // line is drawn on `!holdsStash`, so this is what must already be true when
+  // the effect returns — the flush BrowserHint learns it is in a webview in.
+  const pack = stashEffect('{"title":"Cells","flashcards":[{}],"savedAt":1}', { reader: () => ({ flashcards: [{}, {}, {}, {}] }) });
+  assert.equal(pack.holds(), true, "the line is drawn to a stash holder until the chunk arrives");
+  await pack.landed();
+  assert.equal(pack.holds(), true);
+
+  // No stash: the line is not held back, before or after.
+  const none = stashEffect(null);
+  assert.equal(none.holds(), false);
+  await none.landed();
+  assert.equal(none.holds(), false);
+
+  // Something under the key the reader refuses (stale, malformed): withheld
+  // for the fetch, and then the reader's answer stands, as it did on main.
+  const stale = stashEffect("not json", { reader: () => null });
+  assert.equal(stale.holds(), true);
+  await stale.landed();
+  assert.equal(stale.holds(), false, "a pack the reader refused is still hiding the line");
+
+  // Storage that throws: nothing to lose, and the fetch is still made.
+  const refused = stashEffect(null, { throws: true });
+  assert.equal(refused.holds(), false);
+  await refused.landed();
+  assert.equal(refused.holds(), false);
+
+  // And the line is drawn on that verdict, with the key the rest of the app writes.
+  const AUTH = withoutComments(src("app/auth/page.tsx"));
+  assert.match(AUTH, /\{!midClaim && !holdsStash && <BrowserHint variant="line" prepaint \/>\}/);
+  assert.equal(/\bconst KEY = "([^"]+)";/.exec(withoutComments(src("lib/pending-pack.ts")))?.[1], PENDING_PACK_KEY);
 });
 
 // ---- The build ----
