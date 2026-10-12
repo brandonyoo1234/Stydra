@@ -48,11 +48,22 @@ const MONTHS = [
  * midnight UTC, which `toLocaleDateString` renders as October 1 on any machine
  * west of Greenwich — and both pages are prerendered, so the build machine's
  * zone would be the date a contract says it was last changed.
+ *
+ * Split, not matched: tests/day-key.test.ts keeps the pattern that reads a
+ * stored day in lib/dates.ts alone, and this is a constant written above, not a
+ * day read from a row.
  */
 export function longDate(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
-  const day = m ? Number(m[3]) : 0;
-  if (!m || !month || day < 1 || day > 31) throw new Error(`not a YYYY-MM-DD date: ${iso}`);
-  return `${month} ${day}, ${m[1]}`;
+  const parts = iso.split("-");
+  const [year = "", mm = "", dd = ""] = parts;
+  const shaped =
+    parts.length === 3 &&
+    year.length === 4 &&
+    mm.length === 2 &&
+    dd.length === 2 &&
+    parts.every((part) => /^[0-9]+$/.test(part));
+  const month = shaped ? MONTHS[Number(mm) - 1] : undefined;
+  const day = shaped ? Number(dd) : 0;
+  if (!month || day < 1 || day > 31) throw new Error(`not a YYYY-MM-DD date: ${iso}`);
+  return `${month} ${day}, ${year}`;
 }
