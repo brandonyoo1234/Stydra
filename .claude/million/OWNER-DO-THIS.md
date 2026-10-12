@@ -481,6 +481,64 @@ without guessing at it, which is not something I have been able to do before.
 
 ---
 
+## 9b. Find out what spent the AI credit, then fence the next top-up — ~15 minutes
+
+The Anthropic balance ran out and nobody can say whether a student, a script or
+our own laptop experiments emptied it. If it was an account, it empties the next
+top-up too. So look before you pay. From the project folder:
+
+```
+npm run ai-spend
+npm run ai-spend -- --days 7
+```
+
+It only reads. It prints calls and estimated dollars by day and by route, the
+ten accounts that cost the most (user ids, never emails), and any day whose paid
+calls stop dead, which is what an empty balance looks like from our side. Each
+line has two figures: every call priced as an ordinary one, and every call
+priced at the most the route allows. No row records its tokens, so the truth is
+between them.
+
+The same question in the Supabase SQL editor, without the prices:
+
+```sql
+select date_trunc('day',created_at) d, route, user_id, count(*)
+from api_usage
+where created_at > now() - interval '30 days'
+group by 1,2,3 order by 4 desc;
+```
+
+How to read it:
+
+- **One user id far above the rest** is an account. Paste me the id and I will
+  look at what it did; you can find the person under Authentication, Users.
+- **`generate:void` rows in a pile** are packs that were paid for and never
+  delivered, which is what a loop looks like.
+- **The Anthropic console shows more spend than the report's larger figure.**
+  The difference is not a student. Experiments and evals run from this laptop
+  use the same key and write no row, so the ledger cannot see them. That is the
+  2026-09-24 outage again.
+
+Then, before or with the top-up:
+
+1. **Anthropic console, Billing.** Turn on auto-reload with a small amount and a
+   threshold, and turn on the low-balance email. An empty balance takes every AI
+   screen down at once and tells nobody.
+2. **Anthropic console, Workspaces.** Make a second workspace for local work,
+   give it its own spend limit, create a key in it and put that key in
+   `.env.local` in place of the production one. Then an experiment can only
+   empty its own allowance. Leave the Vercel key alone.
+3. **Supabase, Authentication.** Check that "Confirm email" is on and that
+   anonymous sign-ins are off, and set the sign-up rate limit low (a handful an
+   hour per address is plenty at today's traffic). Every free account comes
+   with its own monthly allowance of model calls, so the bound on a script is
+   how many accounts it can make.
+4. **CAPTCHA on sign-up: ask me first.** Supabase can require one, but the
+   sign-up form has to send its token, and today it does not. Switched on by
+   itself it would refuse every new account.
+
+---
+
 ## 10. Things to know, no action
 
 - **`REMINDERS_AI` is dead code now.** The reminder subject line used to be a

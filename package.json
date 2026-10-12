@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test tests/*.test.ts",
-    "indexnow": "tsx scripts/indexnow.ts"
+    "indexnow": "tsx scripts/indexnow.ts",
+    "ai-spend": "tsx scripts/ai-spend.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
