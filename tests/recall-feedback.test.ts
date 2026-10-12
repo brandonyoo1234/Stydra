@@ -107,6 +107,35 @@ test("halfway and the last card are said in the tally's slot, which is sized for
   assert.match(slot, /<span className="sr-only">\{t\("pack\.correct"\)\}<\/span>/);
 });
 
+/**
+ * Both session headers on a 320px phone. The row had no gap and nothing in it
+ * was allowed to give, so French's Exit broke onto two lines, 52px tall, with
+ * the mode label touching it. Measured in a browser for the commit; pinned
+ * here so the four classes that fixed it are not tidied away on one row.
+ */
+for (const [name, source] of [["StudyMode", component("StudyMode")], ["RecallMode", RECALL]] as const) {
+  test(`${name}'s header keeps Exit on one line and a gap either side of the mode label`, () => {
+    const exit = tagWith(source, 'onClick={exit} className="btn-ghost');
+    assert.match(exit, /\bwhitespace-nowrap\b/, "Exit wraps in the longer languages");
+    assert.match(exit, /\bshrink-0\b/, "Exit is squeezed by the label beside it");
+    assert.match(exit, /\bpx-3\b.*\bsm:px-4\b/, "Exit pays for the gap on a phone and is as it was from sm up");
+
+    const row = source.slice(0, source.indexOf(exit)).trimEnd();
+    const rowTag = row.slice(row.lastIndexOf("<div"));
+    assert.match(rowTag, /className="flex items-center justify-between gap-3 px-6 py-4"/, "the row's gap is its own, 12px");
+
+    const after = source.slice(source.indexOf(exit) + exit.length);
+    const middle = after.slice(after.indexOf("<div"), after.indexOf(">", after.indexOf("<div")) + 1);
+    assert.match(middle, /\bmin-w-0\b/, "the middle column is the part that gives");
+    assert.match(middle, /\btext-center\b/, "and stays centred when its label wraps");
+
+    const slot = tagWith(after, 'className="tnum grid');
+    assert.match(slot, /\bshrink-0\b/);
+    assert.match(slot, /\bwhitespace-nowrap\b/);
+    assert.match(slot, /\bjustify-items-end\b/, "the sizer grid is as it was");
+  });
+}
+
 test("none of the feedback is something Next waits for", () => {
   const next = RECALL.slice(RECALL.indexOf("function next() {"), RECALL.indexOf("function restart() {"));
   assert.ok(next.length > 0);

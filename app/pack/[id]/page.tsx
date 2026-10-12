@@ -945,9 +945,17 @@ function StudyMode({
       {/* A fixed canvas that takes no taps and no room: nothing under it moves,
           and the offer's links stay pressable through it. */}
       <Confetti fire={confetti} onDone={() => setConfetti(false)} />
-      <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
-        <button onClick={exit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
-        <div className="flex flex-col items-center">
+      {/* Three things on one row of a 320px phone, in ten languages. The row
+          used to have no gap and nothing that could give, so French's
+          "← Quitter" broke onto two lines against a mode label touching it
+          and a count wrapped to two lines on the other side. Now the gap is
+          the row's own, Exit and the right-hand slot keep their one line and
+          their width, and the middle is the part that gives: it may wrap,
+          centred, and nothing else moves when it does. Exit is a little
+          narrower on a phone to pay for the gap. */}
+      <div className="flex items-center justify-between gap-3 px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
+        <button onClick={exit} className="btn-ghost shrink-0 whitespace-nowrap px-3 py-2 text-sm sm:px-4">{t("pack.exit")}</button>
+        <div className="flex min-w-0 flex-col items-center text-center">
           <span className="text-xs font-medium" style={{ color: S.primary }}>{modeLabel}</span>
           {/* On the summary the deck is behind the student: the last card
               on screen was a second look from the middle of it, and "4 / 6"
@@ -975,7 +983,7 @@ function StudyMode({
             replaces does not, so the header is still on every other card. On
             the summary there is no card to be the last one, and the count is
             what the words under it are about. */}
-        <span className="tnum grid justify-items-end text-right text-xs" style={{ color: S.muted }}>
+        <span className="tnum grid shrink-0 justify-items-end whitespace-nowrap text-right text-xs" style={{ color: S.muted }}>
           <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("pack.rated", { done: total, total })}</span>
           <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-medium">{t("pack.halfway")}</span>
           <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-medium">{t("pack.lastCard")}</span>
@@ -1599,9 +1607,10 @@ function RecallMode({
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("pack.recallMode")}
       className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
       <Confetti fire={confetti} onDone={() => setConfetti(false)} />
-      <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
-        <button onClick={exit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
-        <div className="flex flex-col items-center">
+      {/* The same row as the study screen's, with the same four promises. */}
+      <div className="flex items-center justify-between gap-3 px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
+        <button onClick={exit} className="btn-ghost shrink-0 whitespace-nowrap px-3 py-2 text-sm sm:px-4">{t("pack.exit")}</button>
+        <div className="flex min-w-0 flex-col items-center text-center">
           <span className="text-xs font-medium" style={{ color: S.primary }}><Icon name="pencil" size={16} /> {t("pack.recallMode")}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{Math.min(current + 1, total)} / {total}</span>
         </div>
@@ -1612,7 +1621,7 @@ function RecallMode({
             when the line arrives. The tally's sizer is the whole deck
             correct, its widest. The line rises in; the tally it replaces
             comes back on the next card and does not. */}
-        <span className="tnum grid items-center justify-items-end text-right text-xs font-medium" style={{ color: S.primary }}>
+        <span className="tnum grid shrink-0 items-center justify-items-end whitespace-nowrap text-right text-xs font-medium" style={{ color: S.primary }}>
           <span aria-hidden="true" className="invisible col-start-1 row-start-1">{total} <Icon name="check" size={16} weight={2.25} /></span>
           <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("pack.halfway")}</span>
           <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("pack.lastCard")}</span>
