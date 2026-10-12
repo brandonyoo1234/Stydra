@@ -316,7 +316,9 @@ test("the headroom is enough time to act, and still leaves a usable window", () 
 
 test("the lecture screen reads the rule instead of having one", () => {
   const page = withoutComments(src(LIVE));
-  assert.match(page, /import \{ notesHint, canGenerate, nearingNotesLimit \} from "@\/lib\/notes-limits";/);
+  // The cut and the ceiling came in with the "Use the first 80,000 characters"
+  // button (tests/notes-too-long-button.test.ts): still the rule's, not the page's.
+  assert.match(page, /import \{ notesHint, canGenerate, nearingNotesLimit, cutAtBoundary, MAX_NOTES_CHARS \} from "@\/lib\/notes-limits";/);
   assert.match(page, /const hint = notesHint\(transcript\);/);
   assert.match(page, /const nearing = nearingNotesLimit\(transcript\);/);
   // The same gate /upload's button has. `!transcript.trim()` inside the handler

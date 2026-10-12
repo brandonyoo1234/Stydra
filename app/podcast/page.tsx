@@ -32,6 +32,7 @@ import UsageMeter from "@/components/UsageMeter";
 import { Icon } from "@/components/Icon";
 import { readRecaps, saveRecap, type StoredRecap } from "@/lib/podcast-store";
 import { recapParagraphs, recapScript } from "@/lib/recap-script";
+import { holdAwake } from "@/lib/wake-lock";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -147,6 +148,16 @@ export default function PodcastPage() {
   // distinction the player calls silence "Paused" before it starts, after it
   // ends, and beside the notice that says no audio could be played at all.
   const [playbackStarted, setPlaybackStarted] = useState(false);
+  // A recap is listened to on the walk to class, with the phone untouched. A
+  // phone left alone locks, and a locked phone stops reading aloud. So the
+  // screen is asked to stay on for exactly as long as a playback is
+  // outstanding: pause, stop, the end, an engine error and leaving the page
+  // all take `playing` down or run this cleanup, and each lets the screen
+  // sleep again. See lib/wake-lock.ts for why the hold re-asks on return.
+  useEffect(() => {
+    if (!playing) return;
+    return holdAwake();
+  }, [playing]);
   // Why the recap cannot be read aloud on this device, once the engine has
   // said so — and null while it still might be.
   //

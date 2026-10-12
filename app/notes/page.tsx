@@ -30,7 +30,8 @@ import { readDraft, persistDraft } from "@/lib/notes-draft";
 import { saveSourceText } from "@/lib/pack-source";
 import { writePack, type HeldHalf } from "@/lib/notes-half-pack";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
-import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
+import { notesHint, canGenerate, nearingNotesLimit, cutAtBoundary, MAX_NOTES_CHARS } from "@/lib/notes-limits";
+import { holdAwake } from "@/lib/wake-lock";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
 import { arrivalWall } from "@/lib/free-cap";
@@ -245,6 +246,12 @@ export default function LiveNotesPage() {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  // The way to stop asking the phone to stay awake, while a recording holds
+  // it. See `startRecording` and lib/wake-lock.ts.
+  const awakeRef = useRef<(() => void) | null>(null);
+  // The lecture as it was before "Use the first 80,000 characters" cut it,
+  // beside what the cut left. See `keepFirstPart`.
+  const [cutFrom, setCutFrom] = useState<{ whole: string; kept: string } | null>(null);
   const transcriptRef = useRef("");
   // The library row a cut-off pack went into, so Try again writes over it
   // rather than beside it: see lib/notes-half-pack.ts. A ref, because it is
@@ -377,6 +384,9 @@ export default function LiveNotesPage() {
       recognitionRef.current = null;
       if (timerRef.current) clearInterval(timerRef.current);
       if (watchdogRef.current) clearInterval(watchdogRef.current);
+      // Leaving mid-lecture ends the recording, so it ends the hold too.
+      awakeRef.current?.();
+      awakeRef.current = null;
     };
   }, []);
 
@@ -597,6 +607,12 @@ export default function LiveNotesPage() {
 
   function startRecording() {
     if (!supported) return;
+    // The phone is about to be put on a desk and left alone for a lecture. A
+    // phone left alone locks, a locked phone hides this page, and a hidden
+    // page stops being transcribed. See lib/wake-lock.ts. Any hold left over
+    // is let go first, so there is never more than one.
+    awakeRef.current?.();
+    awakeRef.current = holdAwake();
     wantRecordingRef.current = true;
     lastResultAtRef.current = Date.now();
     setRecording(true);
@@ -644,6 +660,31 @@ export default function LiveNotesPage() {
     setInterimTranscript("");
     if (timerRef.current) clearInterval(timerRef.current);
     if (watchdogRef.current) clearInterval(watchdogRef.current);
+    // Every way a recording ends comes through here (the button, a refused
+    // microphone, no microphone), so this is where the screen may sleep again.
+    awakeRef.current?.();
+    awakeRef.current = null;
+  }
+
+  /**
+   * Take the first part of an over-long lecture that fits.
+   *
+   * Over the ceiling Generate is disabled, and the only way on used to be
+   * deleting thousands of characters by hand in a textarea on a phone. It
+   * starts near ninety minutes of speech, so it is rare, and each time it is a
+   * whole lecture. The cut ends where a paragraph or a sentence does, and goes
+   * through `editTranscript`, so the screen, the ref and the kept draft agree
+   * and a reload brings back the version that fits.
+   *
+   * What was there is remembered for this visit, under a button that puts it
+   * back: a lecture cannot be recorded twice, and one press should not be
+   * able to throw away its last ten minutes for good.
+   */
+  function keepFirstPart() {
+    const whole = transcriptRef.current;
+    const kept = cutAtBoundary(whole, MAX_NOTES_CHARS);
+    setCutFrom({ whole, kept });
+    editTranscript(kept);
   }
 
   // One at a time — see lib/single-flight.ts. A lecture can't be recorded
@@ -1295,6 +1336,27 @@ export default function LiveNotesPage() {
                         ? null
                         : t("live.autosaved")}
                 </p>
+                {/* Over the ceiling: the same one-press cut /upload offers,
+                    in the same words. See `keepFirstPart`. A 20px line of
+                    text, so `.tap-tall`: 12px each way makes the region that
+                    answers a thumb 44px without moving anything. The two
+                    buttons here are never drawn together. */}
+                {!recording && hint?.kind === "long" && (
+                  <button type="button" onClick={keepFirstPart}
+                    className="tap tap-tall relative mt-2 block text-left text-sm underline underline-offset-4"
+                    style={{ color: S.primary }}>
+                    {t("upload.useFirstChars", { count: MAX_NOTES_CHARS })}
+                  </button>
+                )}
+                {/* Only while the box still holds exactly what the cut left:
+                    an edit or a new phrase makes "back" mean losing that. */}
+                {!recording && cutFrom !== null && transcript === cutFrom.kept && (
+                  <button type="button" data-put-back onClick={() => { editTranscript(cutFrom.whole); setCutFrom(null); }}
+                    className="tap tap-tall relative mt-2 block text-left text-sm underline underline-offset-4"
+                    style={{ color: S.primary }}>
+                    {t("upload.restoreNotes")}
+                  </button>
+                )}
               </div>
             )}
 
