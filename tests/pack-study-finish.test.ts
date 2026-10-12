@@ -226,7 +226,7 @@ test("the study card wears the review's badge, fed by every press, beside the ca
   const anchor = /<span data-run-anchor className="([^"]*)">/.exec(PACK)![1].split(/\s+/);
   for (const c of ["absolute", "h-0", "pointer-events-none"]) assert.ok(anchor.includes(c), `the badge's anchor lost ${c}`);
   // And what it is placed against is the card's own column.
-  const column = /<div className="([^"]*)">\s*(?:\{\s*\}\s*)?<button key=\{current\} type="button" onClick=\{\(\) => setFlipped\(\(f\) => !f\)\} aria-expanded=\{flipped\}/.exec(PACK);
+  const column = /<div className="([^"]*)">\s*(?:\{\s*\}\s*)?<button ref=\{cardRef\} key=\{current\} type="button" onClick=\{\(\) => setFlipped\(\(f\) => !f\)\} aria-expanded=\{flipped\}/.exec(PACK);
   assert.ok(column, "the card's button lost the column it sits in");
   const columnClasses = column[1].split(/\s+/);
   for (const c of ["relative", "flex", "w-full", "max-w-xl"]) assert.ok(columnClasses.includes(c), `the card's column lost ${c}`);

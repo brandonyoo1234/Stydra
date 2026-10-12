@@ -225,7 +225,7 @@ test("the grader's fallback is the sentence the screen already had in nine langu
   assert.match(pack, /apiTextOr\(r\.data\.feedback,[^;]*t\("pack\.gradeFailed"\)/);
   assert.equal(
     (pack.match(/pack\.gradeFailed/g) ?? []).length,
-    3,
-    "all three grading failures should read the same key",
+    4,
+    "all four grading failures should read the same key",
   );
 });

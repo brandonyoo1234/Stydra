@@ -374,14 +374,14 @@ test("the pack page's own study screen wears the review's feedback, and the same
     /<div className="study-fx-under relative h-1 w-full"[^>]*>\s*<div className="study-fx-fill h-full"[\s\S]{0,90}\/>\s*<RatingFlourish rated=\{deck\.done\} easy=\{tally\.easy\} hard=\{tally\.hard\} at=\{deck\.percent\} \/>/,
   );
   assert.match(study, /className="study-fx-card-in w-full max-w-xl \[perspective:1200px\] text-left"/);
-  assert.match(study, /<div className="study-fx-ratings flex gap-2 sm:gap-3 w-full max-w-xl">/);
+  assert.match(study, /<div key="ratings" className="study-fx-ratings flex gap-2 sm:gap-3 w-full max-w-xl">/);
   assert.match(study, /className="study-fx-land mx-auto mb-3"/);
   // Under the bar, not over the header's Exit button, and low enough that
   // the 14px and 18px rises end below the bar.
   const under = /\.study-fx-under > \.study-fx-flourish \{([^}]*)\}/.exec(OUTSIDE)?.[1] ?? "";
   assert.match(under, /top: 100%;\s*bottom: auto;\s*margin-top: 1\.25rem;/);
   // The rating buttons are direct children, which is what the press rule selects.
-  assert.match(study, /<div className="study-fx-ratings [^"]*">\s*<button onClick=\{\(\) => handleRate\("hard"\)\}/);
+  assert.match(study, /<div key="ratings" className="study-fx-ratings [^"]*">\s*<button onClick=\{\(\) => handleRate\("hard"\)\}/);
 });
 
 test("the finish has a line of its own for day one of a student who has been here before", () => {

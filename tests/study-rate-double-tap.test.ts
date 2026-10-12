@@ -47,7 +47,7 @@ test("the Prev and Next buttons ignore a press that lands right after a rating",
   assert.ok(hold, "nothing asks nextPressTaken before Prev or Next hears a click");
   // The row that holds the two buttons, and nothing else that can be pressed,
   // stops the click on its way down to them.
-  const row = /<div className="[^"]*" onClickCapture=\{holdSecondTap\}>([\s\S]*?)\n              <\/div>/.exec(PAGE);
+  const row = /<div key="nav" className="[^"]*" onClickCapture=\{holdSecondTap\}>([\s\S]*?)\n              <\/div>/.exec(PAGE);
   assert.ok(row, "the Prev and Next row does not hold a second tap back");
   const pressed = [...row[1].matchAll(/onClick=\{([^}]*)\}/g)].map((m) => m[1]);
   assert.deepEqual(pressed, ["goPrev", "goNext"]);

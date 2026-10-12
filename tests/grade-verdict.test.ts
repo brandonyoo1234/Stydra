@@ -274,7 +274,7 @@ test("the recall screen keeps 'not graded' out of the value it spends", () => {
   const page = withoutComments(src("app/pack/[id]/page.tsx"));
   assert.match(
     page,
-    /useState<\{ verdict: Verdict \| null; feedback: string \} \| null>/,
+    /useState<\{ verdict: Verdict \| null; feedback: string; outage\?: boolean \} \| null>/,
     "a grade the screen never got has nowhere to be — something is standing in for it again",
   );
   assert.match(

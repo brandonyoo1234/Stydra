@@ -83,7 +83,7 @@ test("a card the student self-grades leaves the ungraded pile", () => {
   // would leave the caveat on screen for a card the student had just graded.
   assert.match(
     PACK,
-    /onClick=\{\(\) => \{ record\(v\); setResult\(\{ verdict: v, feedback: result\.feedback \}\); \}\}/,
+    /onClick=\{\(\) => \{ record\(v\); setResult\(\{ \.\.\.result, verdict: v \}\); \}\}/,
     "the self-grade buttons no longer record the verdict they claim to set",
   );
 });

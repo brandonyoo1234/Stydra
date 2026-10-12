@@ -472,13 +472,17 @@ test("the dashboard's nudge is not drawn or counted until the route has answered
 });
 
 test("the pack page's Pro offer is not drawn or counted until the route has answered, nor while the AI is down, in any of its shapes", () => {
-  assert.match(packPage, /import \{ useOfferClear \} from "@\/lib\/use-ai-health";/);
+  assert.match(packPage, /import \{ isAiOutageCode, useAiDown, useOfferClear \} from "@\/lib\/use-ai-health";/);
   assert.equal(packPage.split("useOfferClear(").length - 1, 1);
-  assert.doesNotMatch(packPage, /useAiVerdict|useAiDown/);
+  assert.doesNotMatch(packPage, /useAiVerdict/);
   // Inside the panel, so both of its mounts and all three of its shapes obey.
   const at = packPage.indexOf("\nfunction ProOffer(");
   const offer = packPage.slice(at, packPage.indexOf("\nfunction ", at + 1));
   assert.ok(at > 0 && offer.length > 500);
+  // The page's two `useAiDown` are Write mode's and the plan pane's, each
+  // asked after a failure (tests/pack-grade-outage.test.ts); the offer has none.
+  assert.doesNotMatch(offer, /useAiDown/);
+  assert.equal(packPage.split("useAiDown(").length - 1, 2);
   assert.match(offer, /const clear = useOfferClear\(true\);/);
   // Before the first thing it draws: nothing of the panel is above this line.
   const gone = offer.indexOf("if (!clear) return null;");

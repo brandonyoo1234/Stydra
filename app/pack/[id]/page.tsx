@@ -81,7 +81,9 @@ import { SharePromptCard } from "@/components/SharePromptCard";
 import { isSamplePackTitle, ownsPackBesides } from "@/lib/demo-packs/titles";
 import { nextReview } from "@/lib/next-review";
 import { useFunnelOnce } from "@/lib/use-funnel";
-import { useOfferClear } from "@/lib/use-ai-health";
+import { isAiOutageCode, useAiDown, useOfferClear } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
+import { focusIsLost } from "@/lib/review-session";
 import {
   coerceConcepts,
   coerceSteps,
@@ -817,6 +819,42 @@ function StudyMode({
   // on the press of Exit that pauses it.
   const doneRef = useFocusOnArrival<HTMLHeadingElement>(showSummary);
 
+  // The card, focused after every rating, as /review does it
+  // (components/ReviewSession.tsx). The rating that was pressed goes with its
+  // row, so a student rating with Tab and Enter was left nowhere useful: on
+  // <body>, outside a modal dialog, after Got it, and after Forgot and Easy
+  // on Prev and Next, which React drew into the buttons the ratings had been
+  // (the two rows have keys of their own now, below, so that cannot happen).
+  // From Next, Space, the key the card advertises, pressed Next again: cards
+  // went by unrated and nothing was read out.
+  //
+  // Keyed on the deal and not on `current`: a deck's only card rated Forgot
+  // comes back for its second look as the same position, and Study again
+  // starts a new deal on the card the last one ended on. Not on mount (the
+  // dialog takes focus as it opens) and not while the summary is up, whose
+  // heading has it. Back from a pause counts: Keep studying went with the
+  // summary. Only when nothing else holds focus (`focusIsLost`), so Exit, the
+  // tutor's field and a Next the student pressed themselves keep it, and
+  // without scrolling: the card is where the last one was. Nothing is added
+  // to say it; the card's name is its question.
+  const cardRef = useRef<HTMLButtonElement>(null);
+  const focusedFor = useRef({ deal, showSummary });
+  useEffect(() => {
+    const was = focusedFor.current;
+    if (was.deal === deal && was.showSummary === showSummary) return;
+    focusedFor.current = { deal, showSummary };
+    if (showSummary) return;
+    if (focusIsLost(document.activeElement, document.body)) cardRef.current?.focus({ preventScroll: true });
+  }, [deal, showSummary]);
+  // And when the card turns over with focus nowhere, which is what a press of
+  // Space leaves after a click on the page behind the card's column: the
+  // answer face is the card's name now, and the three ratings are the next
+  // tab stops. A press on the card itself already holds focus there.
+  useEffect(() => {
+    if (!flipped) return;
+    if (focusIsLost(document.activeElement, document.body)) cardRef.current?.focus({ preventScroll: true });
+  }, [flipped]);
+
   // The streak line under the finished summary's sub-heading. Its room is
   // there whenever the finish is (`streakRoom`), so the sentence arrives into
   // a row that was already as tall as it; the paused panel has neither.
@@ -1190,7 +1228,7 @@ function StudyMode({
                 on a phone held sideways. A margin, not padding on the
                 column, so the summary keeps the top it has. */}
             <div className="relative mt-4 flex w-full max-w-xl">
-            <button key={current} type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped}
+            <button ref={cardRef} key={current} type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped}
               className="study-fx-card-in w-full max-w-xl [perspective:1200px] text-left">
               {/* One column no wider than the card, faces that may shrink
                   to it and words that break inside it: a 200-character URL
@@ -1247,7 +1285,14 @@ function StudyMode({
               // `min-h-11` is the row's height when the card is face up: Prev
               // and Next are 44 px and these were 42, so the card above moved
               // a pixel on every flip.
-              <div className="study-fx-ratings flex gap-2 sm:gap-3 w-full max-w-xl">
+              //
+              // `key`: this row and the Prev and Next row are both a <div> of
+              // buttons in one slot, so without keys React kept the nodes and
+              // a rating pressed from the keyboard handed its focus to
+              // whatever was drawn into its button: Forgot to Prev, Easy to
+              // Next. Two keys make them two rows, the pressed rating goes,
+              // and the card takes the focus it left (see `cardRef`).
+              <div key="ratings" className="study-fx-ratings flex gap-2 sm:gap-3 w-full max-w-xl">
                 <button onClick={() => handleRate("hard")} aria-keyshortcuts="1"
                   className="relative tap tap-y min-h-11 rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
                   style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")} <span className="key-hint text-xs" aria-hidden>1</span></button>
@@ -1259,7 +1304,7 @@ function StudyMode({
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")} <span className="key-hint text-xs" aria-hidden>3</span></button>
               </div>
             ) : (
-              <div className="flex items-center gap-6 w-full max-w-xl justify-between" onClickCapture={holdSecondTap}>
+              <div key="nav" className="flex items-center gap-6 w-full max-w-xl justify-between" onClickCapture={holdSecondTap}>
                 <button onClick={goPrev} disabled={secondLook || current === 0}
                   className="relative tap btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.prev")}</button>
                 {lastRated && (
@@ -1342,7 +1387,12 @@ function RecallMode({
   const [grading, setGrading] = useState(false);
   // `verdict: null` is an answer that was never graded — the auto-grader stood
   // aside. It is not a verdict and must not be spent like one; see `record`.
-  const [result, setResult] = useState<{ verdict: Verdict | null; feedback: string } | null>(null);
+  const [result, setResult] = useState<{ verdict: Verdict | null; feedback: string; outage?: boolean } | null>(null);
+  // "This is on our side", under an answer the grader never saw because the
+  // AI did not answer us. Health is asked only then: a session that grades
+  // costs no request, and a refusal that is the student's own (a quota, a
+  // long answer) is not an outage.
+  const aiDown = useAiDown(result?.outage === true);
   const [tally, setTally] = useState({ correct: 0, partial: 0, incorrect: 0 });
   const [done, setDone] = useState(false);
   // The study overlay's burst, on the Next that finishes the deck — see
@@ -1450,6 +1500,7 @@ function RecallMode({
       // the grading instead.
       let verdict: Verdict | null = null;
       let feedback = "";
+      let outage = false;
       try {
         const res = await fetchWithDeadline("/api/grade", {
           method: "POST",
@@ -1478,6 +1529,14 @@ function RecallMode({
           // grader was terse. The badge is the answer, and the model answer
           // below is the comparison the fallback was inviting anyway.
           feedback = apiTextOr(r.data.feedback, verdict ? "" : t("pack.gradeFailed"));
+        } else if (isAiOutageCode(r.code)) {
+          // The outage sentence is "Try again in a moment", and there is no
+          // again here: Check is gone once there is a result. What this
+          // screen can still do is what it says for every other answer
+          // nothing graded: compare with the model answer and mark it
+          // yourself, which needs no AI and still schedules the card.
+          outage = true;
+          feedback = t("pack.gradeFailed");
         } else {
           feedback = apiErrorMessage(r, t, "pack.gradeFailed");
         }
@@ -1485,7 +1544,7 @@ function RecallMode({
         feedback = userMessage(err, t("pack.gradeFailed"));
       }
 
-      setResult({ verdict, feedback });
+      setResult({ verdict, feedback, outage });
       if (verdict) record(verdict);
     } finally {
       // `onRate` writes the card's schedule, so it reaches past this component
@@ -1683,7 +1742,7 @@ function RecallMode({
                         {VERDICTS.map((v) => {
                           const own = verdictStyle(v);
                           return (
-                            <button key={v} onClick={() => { record(v); setResult({ verdict: v, feedback: result.feedback }); }}
+                            <button key={v} onClick={() => { record(v); setResult({ ...result, verdict: v }); }}
                               className="rounded-lg px-3 py-1.5 flex-1 text-xs font-semibold"
                               style={{ border: `1px solid ${own.border}`, color: own.color }}>
                               {v === "correct" ? t("pack.correct") : v === "partial" ? t("pack.almost") : t("pack.missed")}
@@ -1697,6 +1756,10 @@ function RecallMode({
               );
             })()}
             </div>
+            {/* Under the panel and outside its live region, which is atomic:
+                inside it, the note arriving a moment after the feedback would
+                have the whole panel read out a second time. */}
+            {aiDown && <AiDownNote className="mt-3" text={t("errors.aiDownShort")} />}
 
             <div className="mt-4 flex gap-3">
               {!result ? (
@@ -2114,6 +2177,11 @@ function PackScreen({ id }: { id: string }) {
   const [examInputHere, setExamInputHere] = useState("");
   const [studyPlan, setStudyPlan] = useState<string | null>(null);
   const [planTruncated, setPlanTruncated] = useState(false);
+  // The plan pane is showing a failure, and the failure was the AI not
+  // answering us. Health is asked only then, and the line under the failure
+  // says whose side it is on and that the cards above still work.
+  const [planOutage, setPlanOutage] = useState(false);
+  const planAiDown = useAiDown(planOutage && studyPlan !== null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
   // Which day of the plan today is, and how many days it covers. Worth saying
@@ -2960,6 +3028,7 @@ function PackScreen({ id }: { id: string }) {
     // message, telling the student which day of a plan they no longer have.
     setPlanTruncated(false);
     setPlanDay(null);
+    setPlanOutage(false);
 
     const daysLeft = getDaysUntilExam(examDate);
 
@@ -2999,6 +3068,9 @@ function PackScreen({ id }: { id: string }) {
       // plan. Preferred over the generic line because a 429 from the fair-use
       // limiter explains itself far better than "couldn't build a plan".
       setStudyPlan(plan || (r.ok ? t("pack.planFailed") : apiErrorMessage(r, t, "pack.planFailed")));
+      // The code is kept, the sentence is not stored: only `plan` is written
+      // down below, so an outage is never what tomorrow's visit opens on.
+      setPlanOutage(!r.ok && isAiOutageCode(r.code));
       // A plan cut by the ceiling ends on day 4 of 7 and reads like a plan that
       // meant to.
       const truncated = Boolean(r.ok && r.data.truncated);
@@ -4954,6 +5026,7 @@ function PackScreen({ id }: { id: string }) {
                           </p>
                         )}
                         <StudyPlanText plan={studyPlan} />
+                        {planAiDown && <AiDownNote className="mt-3" text={t("errors.aiDownShort")} />}
                         {planTruncated && <PartialAnswer />}
                         {/* The plan itself stays — it was paid for and it is
                             still readable — but the button that buys another
