@@ -516,7 +516,7 @@ test("the pill over the pack list counts the pack list", () => {
     // built from them, and the shared ones arrive as a number because nothing
     // here opens them. Both say "N cards"; see lib/pack-counts.ts.
     "flashcardsCount = cardCount(pack)",
-    "flashcardsCount = pack.flashcards.length",
+    "flashcardsCount = cardsLeft(pack.flashcards)",
     "milestoneShareText = days",
     "milestoneTitle = days",
     "studiedOn = studiedDates.size",
@@ -571,7 +571,9 @@ test("the readiness bar is cards over cards", () => {
   // stale rows read as a deck learned rather than as a number out of range.
   assert.match(
     DASHBOARD,
-    /getReadinessScore\(\s*pack\.flashcards\.length,\s*easyByPack\.get\(pack\.id\)\?\.length \?\? 0,\s*mediumByPack\.get\(pack\.id\)\?\.length \?\? 0\s*\)/
+    // Over the cards the pack holds, not its slots: the numerator passes over
+    // a removed card, so the denominator has to (tests/removed-card-counts.test.ts).
+    /getReadinessScore\(\s*cardsLeft\(pack\.flashcards\),\s*easyByPack\.get\(pack\.id\)\?\.length \?\? 0,\s*mediumByPack\.get\(pack\.id\)\?\.length \?\? 0\s*\)/
   );
 });
 

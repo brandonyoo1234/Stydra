@@ -23,6 +23,7 @@ import { coerceStoredPacks } from "@/lib/pack-shape";
 import { matchingPacks } from "@/lib/pack-search";
 import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
 import { cardCount } from "@/lib/pack-counts";
+import { cardsLeft } from "@/lib/pack-edit";
 import { ownPackCount } from "@/lib/own-pack-count";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import {
@@ -983,7 +984,9 @@ export default function Dashboard() {
   // library with nothing scheduled — see lib/dashboard-return.ts.
   const comeBack = dashboardComeBack(studyPacks, cardProgress, today, { totalDue, queueWhole });
 
-  // Gamification — XP from total flashcards, level + progress
+  // Gamification — XP from total flashcards, level + progress. Slots, removed
+  // ones included: XP was earned when the card was made, and Remove takes
+  // nothing earned back (the note above `libraryCards` says the same of badges).
   const totalCards = packs.reduce((sum, p) => sum + p.flashcards.length, 0);
   const xp = xpFromCards(totalCards);
   // One call for the standing and one for the name, the same two every screen
@@ -1025,7 +1028,10 @@ export default function Dashboard() {
   // building a library, `sharedJoined` is the axis that credits joining one,
   // and a badge already unlocked cannot be taken back — so nothing here moves
   // XP, the level or the strip of badges.
-  const libraryCards = studyPacks.reduce((sum, p) => sum + p.flashcards.length, 0);
+  //
+  // `cardsLeft`, not the length of the list: a removed card is an emptied slot
+  // that stays in the list (lib/pack-edit.ts), and it is not a card to study.
+  const libraryCards = studyPacks.reduce((sum, p) => sum + cardsLeft(p.flashcards), 0);
   const libraryMastered = flattenCards(ratedCardsByPack(studyPacks, cardProgress, "easy")).length;
 
   // The readiness bar under a pack, beside its exam countdown — the number a
@@ -1035,9 +1041,15 @@ export default function Dashboard() {
   // that was regenerated shorter, a row for a card since edited blank. Enough
   // of them and the numerator passes the denominator, and `getReadinessScore`
   // clamps — so the bar read "100%" over a deck the student half knows.
+  //
+  // The denominator drifted the other way once a card could be removed: the
+  // numerator already passes over an emptied slot, the length of the list does
+  // not, so a deck with one card removed and every other card rated easy
+  // stopped short of 100% the week of its exam. `cardsLeft` is the count the
+  // pack page prints.
   const getReadiness = (pack: Pack) =>
     getReadinessScore(
-      pack.flashcards.length,
+      cardsLeft(pack.flashcards),
       easyByPack.get(pack.id)?.length ?? 0,
       mediumByPack.get(pack.id)?.length ?? 0
     );
@@ -1754,7 +1766,7 @@ export default function Dashboard() {
                       {pack.title}
                     </h2>
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <span className="label tnum">{t("dashboard.flashcardsCount", { count: pack.flashcards.length })}</span>
+                      <span className="label tnum">{t("dashboard.flashcardsCount", { count: cardsLeft(pack.flashcards) })}</span>
                       <span className="label tnum">{formatDate(locale, pack.created_at)}</span>
                       <ExamPill daysLeft={daysLeft} />
                       {getDueCount(pack.id) > 0 && (

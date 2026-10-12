@@ -101,7 +101,9 @@ test("the strip under the ring counts the same library the ring does", () => {
 test("the two library-wide counts are derived from the studied packs", () => {
   assert.match(
     DASH,
-    /const libraryCards = studyPacks\.reduce\(\(sum, p\) => sum \+ p\.flashcards\.length, 0\);/,
+    // The cards left, not the slots: a removed card keeps its slot and is not
+    // a card to study (tests/removed-card-counts.test.ts).
+    /const libraryCards = studyPacks\.reduce\(\(sum, p\) => sum \+ cardsLeft\(p\.flashcards\), 0\);/,
     "the total-cards stat no longer counts the packs the strip sits above",
   );
   // Through `ratedCardsByPack` like every other rating count on this screen:

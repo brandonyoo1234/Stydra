@@ -21,6 +21,7 @@
  */
 
 import { clipToUnits } from "./display-width";
+import { isRemoved } from "./pack-edit";
 
 /**
  * Excel and Sheets read a leading `=`, `+`, `-` or `@` as the start of a
@@ -78,10 +79,20 @@ export function toCsv(rows: readonly (readonly unknown[])[]): string {
  * Anki reads `#`-prefixed lines at the top of a file as instructions and does
  * not import them as a note, which is how the columns get names without the
  * first card of every export being a card that says "Question, Answer".
+ *
+ * A removed card is left out. Remove empties a card's slot and leaves the slot
+ * where it is, so that no other card's ratings move (`isRemoved`,
+ * lib/pack-edit.ts), and every slot used to be written here: the removed one
+ * as the row `,`, which Anki imports as a note with nothing on either side.
+ * The rule is `isRemoved` itself, so the file holds the cards the pack page
+ * draws and counts. A card with one side typed is still a row.
  */
 export function cardsToCsv(cards: readonly { question: string; answer: string }[]): string {
   const header = "#separator:comma\r\n#html:false\r\n#columns:Question,Answer\r\n";
-  return header + toCsv(cards.map((c) => [c.question, c.answer])) + "\r\n";
+  const rows = cards.filter((c) => !isRemoved(c)).map((c) => [c.question, c.answer]);
+  // No rows, no line: a pack with every card removed is the three header
+  // lines, not the header and an empty fourth line.
+  return rows.length === 0 ? header : header + toCsv(rows) + "\r\n";
 }
 
 /**

@@ -112,6 +112,56 @@ test("every card in the pack is in the file", () => {
   assert.equal(rows[1], '"Q2, with a comma",A2');
 });
 
+// The data rows of an export: what is left after Anki's `#` instruction lines.
+const dataRows = (csv: string) => {
+  const lines = csv.split("\r\n");
+  assert.equal(lines.pop(), "", "the file ends on a line break");
+  assert.deepEqual(lines.slice(0, 3), ["#separator:comma", "#html:false", "#columns:Question,Answer"]);
+  return lines.slice(3);
+};
+
+test("a removed card is not a row in the file", () => {
+  // Remove empties a slot and leaves it in the list so no rating moves
+  // (lib/pack-edit.ts). Every slot was written, so the removed card was the
+  // row `,` — a note with nothing on either side once Anki has imported it.
+  const rows = dataRows(cardsToCsv([
+    { question: "Q1", answer: "A1" },
+    { question: "", answer: "" },
+    { question: "Q3", answer: "A3" },
+  ]));
+  assert.deepEqual(rows, ["Q1,A1", "Q3,A3"]);
+});
+
+test("a slot holding only spaces and tabs is a removed card too", () => {
+  const rows = dataRows(cardsToCsv([
+    { question: "Q1", answer: "A1" },
+    { question: "  ", answer: " \t" },
+    { question: "Q3", answer: "A3" },
+  ]));
+  assert.deepEqual(rows, ["Q1,A1", "Q3,A3"]);
+});
+
+test("a card with one side typed is still a row, and is written as typed", () => {
+  const rows = dataRows(cardsToCsv([
+    { question: "Only a question", answer: "" },
+    { question: " ", answer: "Only an answer" },
+    { question: "", answer: "" },
+  ]));
+  assert.deepEqual(rows, ["Only a question,", " ,Only an answer"]);
+});
+
+test("a pack with every card removed is the three header lines and nothing after", () => {
+  const header = "#separator:comma\r\n#html:false\r\n#columns:Question,Answer\r\n";
+  assert.equal(cardsToCsv([{ question: "", answer: "" }, { question: " ", answer: "" }]), header);
+  assert.equal(cardsToCsv([]), header);
+});
+
+test("the export leaves out what the pack page calls removed, by the same rule", () => {
+  const EXPORT = readFileSync(join(ROOT, "lib/export.ts"), "utf8");
+  assert.match(EXPORT, /import \{ isRemoved \} from "\.\/pack-edit";/);
+  assert.match(EXPORT, /cards\.filter\(\(c\) => !isRemoved\(c\)\)/);
+});
+
 test("a Japanese card does not open as mojibake", () => {
   // Excel on Windows reads a file with no byte-order mark as the local
   // codepage, and this app is in nine languages.
