@@ -1,5 +1,5 @@
 /**
- * One origin, and the five addresses a visitor guesses.
+ * One origin, and the addresses a visitor guesses.
  *
  * Measured on main: `curl -sI https://www.stydra.xyz/auth` answered 200 with
  * the app, so www was a second origin with its own session, localStorage,
@@ -7,6 +7,11 @@
  * link names the apex. And /login, /signin, /signup, /register and /pricing
  * answered 404 with a page whose two buttons lead to neither sign-in nor
  * prices. next.config.ts now redirects all of them.
+ *
+ * Measured on main again a wave later (curl GET, production): /en, /demo,
+ * /plans, /faq, /help, /contact, /support, /about, /tos, /terms-of-service
+ * and /privacy-policy each answered 404, /en being the one hreflang code with
+ * no path while /es and the eight others answered 200. Eleven more rows.
  *
  * Resolved the way the server resolves `redirects()`: the first rule, in
  * order, whose source matches the path and whose `has` matches the request
@@ -35,8 +40,8 @@ import { matchHas } from "next/dist/shared/lib/router/utils/prepare-destination"
 import { modifyRouteRegex } from "next/dist/lib/redirect-status";
 import nextConfig, { APEX_ORIGIN, NAV_LOGOS, NAV_LOGO_CACHE, WWW_HOST } from "../next.config";
 import { loginPath, signupPath } from "../lib/auth-intent";
-import { LOCALES } from "../lib/i18n/config";
-import { SITE_ORIGIN } from "../lib/public-pages";
+import { LOCALES, localeHomePath } from "../lib/i18n/config";
+import { SITE_ORIGIN, hreflangAlternates } from "../lib/public-pages";
 import { withoutCssComments } from "./strip-comments";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -108,7 +113,7 @@ test("no other host is sent anywhere: the apex, a local server, a preview, and n
   assert.ok(routes.includes("/auth") && routes.includes("/upgrade") && routes.includes("/") && routes.some((r) => r.startsWith("/api/")), "app/ was not read");
   const hosts = [APEX_HOST, "localhost:3830", "127.0.0.1:3830", "stydra-abc123.vercel.app", "wwwxstydraxxyz", "wwwxstydra.xyz", `${WWW_HOST}.example.com`, `a.${WWW_HOST}`, `www2.${APEX_HOST}`];
   for (const host of hosts) {
-    for (const pathname of [...routes, ...LOCALES.map((locale) => `/${locale}`), "/sw.js", "/manifest.json", "/api/health/ai"]) {
+    for (const pathname of [...routes, ...LOCALES.map(localeHomePath), "/sw.js", "/manifest.json", "/api/health/ai"]) {
       assert.equal(await redirectAt(pathname, host), null, `${host}${pathname} is redirected and should not be`);
     }
   }
@@ -121,6 +126,18 @@ test("the guessed addresses lead where the app's own links lead, temporarily", a
     "/signup": signupPath(),
     "/register": signupPath(),
     "/pricing": "/upgrade",
+
+    "/en": "/",
+    "/demo": "/try",
+    "/plans": "/upgrade",
+    "/terms-of-service": "/terms",
+    "/tos": "/terms",
+    "/privacy-policy": "/privacy",
+    "/faq": "/#faq",
+    "/help": "/#faq",
+    "/contact": "/feedback",
+    "/support": "/feedback",
+    "/about": "/",
   };
   const plain = await hostless();
   assert.deepEqual(plain.map((rule) => rule.source).sort(), Object.keys(expected).sort());
@@ -149,14 +166,45 @@ test("a rule with no host condition takes no page, no locale and nothing under /
     const name = rule.source.slice(1).toLowerCase();
     assert.ok(!routes.has(rule.source.toLowerCase()), `${rule.source} is a page`);
     assert.ok(!top.has(name), `${rule.source} names something in app/`);
-    assert.ok(!(LOCALES as readonly string[]).includes(name), `${rule.source} is a locale`);
+    // The address a locale is served at, not its code: English is `/`, so /en is nobody's page.
+    assert.ok(!LOCALES.some((locale) => localeHomePath(locale).toLowerCase() === rule.source.toLowerCase()), `${rule.source} is a locale's page`);
     assert.ok(name !== "api" && name !== "_next", `${rule.source} is reserved`);
     assert.ok(!publicFiles.has(name), `${rule.source} is a file in public/`);
 
     assert.ok(rule.destination.startsWith("/") && !rule.destination.startsWith("//"), `${rule.destination} leaves the site`);
-    const target = rule.destination.split("?")[0];
+    const [target, fragment, ...rest] = rule.destination.split("?")[0].split("#");
+    assert.equal(rest.length, 0);
     assert.ok(existsSync(path.join(ROOT, "app", target, "page.tsx")), `${rule.destination} is not a page`);
     assert.ok(!sources.has(target.toLowerCase()), `${rule.source} leads to another redirect`);
+    if (fragment !== undefined) {
+      // The one fragment in the table is a section of the landing page, which `/` draws for a signed-out visitor.
+      assert.equal(target, "/", `${rule.destination}: only the landing page's sections are known here`);
+      const landing = readFileSync(path.join(ROOT, "app", "landing-page.tsx"), "utf8");
+      assert.ok(landing.includes(`id="${fragment}"`), `${rule.destination} names a section the landing page does not have`);
+    }
+  }
+});
+
+test("/en is English's address typed out: it leads to /, which is where English lives and what hreflang names", async () => {
+  assert.equal(localeHomePath("en"), "/");
+  assert.ok(!existsSync(path.join(ROOT, "app", "en")), "app/en exists; the /en redirect would replace it for everybody");
+  const alternates = hreflangAlternates();
+  assert.equal(alternates.en, SITE_ORIGIN, "English's hreflang must stay the address that answers 200, not the one that redirects");
+  for (const [code, url] of Object.entries(alternates)) assert.ok(!/\/en\/?$/.test(url), `hreflang ${code} names /en, a redirect`);
+  assert.equal((await redirectAt("/en", APEX_HOST))?.destination, "/");
+  // The nine other codes are pages and stay pages; nothing under /en is taken.
+  for (const locale of LOCALES) {
+    if (locale === "en") continue;
+    assert.equal(await redirectAt(`/${locale}`, APEX_HOST), null, `/${locale} is redirected`);
+  }
+  for (const pathname of ["/en/try", "/en/upgrade", "/en-us", "/eng"]) assert.equal(await redirectAt(pathname, APEX_HOST), null, `${pathname} is redirected`);
+});
+
+test("an address nothing here answers stays a not-found page, and no rule is a real page under another case", async () => {
+  for (const pathname of ["/blog", "/blog/", "/docs", "/careers"]) assert.equal(await redirectAt(pathname, APEX_HOST), null, `${pathname} is redirected and nothing answers it`);
+  // Sources match case-insensitively, so a row for "/Try" would answer /try itself.
+  for (const route of appRoutes()) {
+    for (const pathname of [route, route.toUpperCase()]) assert.equal(await redirectAt(pathname, APEX_HOST), null, `${pathname} is a page and a redirect answers it`);
   }
 });
 

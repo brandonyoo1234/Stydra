@@ -101,6 +101,18 @@ export const LANGUAGE_HEADERS = LOCALES.map((locale) => ({
  * to the i18n config. Temporary, so a page that one day takes one of these
  * names is not shadowed by a browser's memory of a 308.
  *
+ * The second block is the same insurance for the next addresses somebody
+ * types. /en is the one hreflang code with no path of its own — English is
+ * `/` (`localeHomePath`) — so a visitor who edits /es to /en gets the English
+ * page. /demo is /try and /plans is /upgrade; the long names of the two legal
+ * pages go to the short ones. /faq and /help go to the questions on the
+ * landing page, whose `id="faq"` Next keeps in the Location header, so it is
+ * still one hop. /contact and /support go to /feedback, the one way to write
+ * to us that works signed out and needs no mail client; /about is the landing
+ * page, there being no other page about Stydra. /blog stays a not-found page:
+ * nothing here answers it. No case variant of a real page (/Try) may ever be
+ * listed: sources match case-insensitively, so it would take the page itself.
+ *
  * Checked before the filesystem and before proxy.ts (node_modules/next/dist/
  * docs/01-app/03-api-reference/05-config/01-next-config-js/redirects.md), and
  * compiled into the route manifest like `headers()` below, so no page turns
@@ -116,6 +128,18 @@ const GUESSED_PATHS = [
   { source: "/signup", destination: "/auth?mode=signup" },
   { source: "/register", destination: "/auth?mode=signup" },
   { source: "/pricing", destination: "/upgrade" },
+
+  { source: "/en", destination: "/" },
+  { source: "/demo", destination: "/try" },
+  { source: "/plans", destination: "/upgrade" },
+  { source: "/terms-of-service", destination: "/terms" },
+  { source: "/tos", destination: "/terms" },
+  { source: "/privacy-policy", destination: "/privacy" },
+  { source: "/faq", destination: "/#faq" },
+  { source: "/help", destination: "/#faq" },
+  { source: "/contact", destination: "/feedback" },
+  { source: "/support", destination: "/feedback" },
+  { source: "/about", destination: "/" },
 ];
 
 /**
