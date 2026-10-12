@@ -13797,3 +13797,251 @@ New owner calls from w54:
      provider-in-step test is a source regex.
 5. **Import `requestConsent` from `lib/request-consent.ts` in the events
    route,** so the two cannot drift and the source test can go.
+
+## Session 65 — w55, eleven fixes on the Mac: www and the guessed paths (/login, /signup, /pricing) answer with a redirect, a held server read gives up at 8 s, an owner can remove a wrong card without moving a rating and a double tap no longer skips a card, a signed-in "Pack not found" has two ways out, a gone pack in a tutor or quiz link falls back to General and My packs, the dashboard keeps a drawn library through a failed re-read, a quiet /review return keeps its exam dates when that read fails, Try again on a Live Notes half forgets the ratings queued offline for it, the next account on a shared browser does not inherit the last one's push subscription, /auth and /upgrade paint on less script, the events route imports the one consent rule, and 25 money-and-data mutants now fail the suite — deployed onto a production whose Anthropic credit had already run out
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w55 script (`037d7473`): six audits, a plan of 11 →
+11 built and landed. Lean wave: implementers and reviewers ran no build
+and no full suite. Three reviews came back blocking and each has a fix
+commit landed with its item: push-shared-browser (a second account was
+left with a tick and no button), first-load-weight (a visitor holding a
+pack in Instagram's browser was shown "open in your browser" until a
+chunk arrived) and pack-page-editor-and-study (Remove read "Export" in
+Korean; a removed card was still counted). **The first-load fix
+`f3d21760` was left uncommitted by its fixer; the integrator checked it
+(tsc 0, eslint silent, its test file 11/0) and committed it. No reviewer
+saw that commit.** Nothing was dropped; no conflicts; no integrator
+repair.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **9363 pass
+/ 0 fail / 0 skipped** (Session 64: 9241; +122), run as `STYDRA_GATE=1 npm
+test` twice, once after the build against the harness's fake Supabase and
+once after the normal-env build, same totals · build **87/87** both
+times. The first-load budgets passed on the merged build. Main was
+`aafb7c78` + the script commit; 14 cherry-picks. No dictionary key was
+added (1,685 stands).
+- `events-consent-import` fbb05347 → 66b018f1 · `kill-tests-money-data`
+  1816f28f → a750fed6 · `notes-half-outbox` 27281440 → 23666c8c ·
+  `review-quiet-exam-dates` 212f68bd → 33ee97f7 ·
+  `host-and-path-redirects` adeb7e93 → f48d8d8f · `push-shared-browser`
+  79e23065 → fbd18a6a, fix 0ed85fb7 → 609c0c89 ·
+  `server-supabase-deadline` 2940961d → aced72b3 · `stale-pack-links`
+  77926d5c → d73ca6a1 · `dashboard-reread-keeps-library` 785ca567 →
+  8d5f8be4 · `first-load-weight` 6c2d3a44 → f5e84f38, fix f3d21760 →
+  756e7caf · `pack-page-editor-and-study` 37f75c52 → 542a2bea, fix
+  5872ee02 → 009bb296 · briefs 473f12bb
+  (`.claude/million/waves/w55-briefs/`).
+
+**Deploy.** The integrator pushed `aafb7c78..473f12bb` at 08:36:31 UTC on
+2026-10-12 (17:36 KST); `stydra-2lhax319k`
+(dpl_HU8RTHdoxx8J1kinRWJVNYKQzNob) Ready (Production) by 08:38:20. Seen
+only by curl at 08:38:30 UTC: `/`, `/try`, `/auth`, `/si`, `/upload`,
+`/upgrade`, `/dashboard` all 200; `/upgrade` has 149.99;
+`https://www.stydra.xyz/auth` 308 → `https://stydra.xyz/auth` (with
+`?redirect=%2Fpack%2Fx` carried), `www/` 308 → apex; `/login` 307 →
+`/auth`, `/signup` 307 → `/auth?mode=signup`, `/pricing` 307 →
+`/upgrade`, `/login/x` 404; `/logo-224.webp` 200; `/api/share/<no such
+id>` 404 in 1.5 s. Among the 46 scripts and sheets ten pages name, two
+carry `logo-224` and six `stydra-pending-pack`. The other items are
+server or signed-in code with no signed-out marker. `npm run indexnow`
+ran once, at 08:42 UTC: "IndexNow 200: submitted 23 URLs for stydra.xyz".
+/api/generate and /api/try were never called on production; no browser
+on production; no POST to production (the events consent rule was not
+probed there); the reminder cron was not triggered, no mail or push sent.
+
+**`/api/health/ai` answered `{"ok":false}` with a 503, three times.** The
+Vercel log has the reason: Anthropic answers 400 "Your credit balance is
+too low" to both probe models. The same error is on three `POST
+/api/chat` requests at 07:42:13–07:42:30 UTC, 54 minutes before the push,
+so it is not this deploy (the wave touches neither the health route nor
+`lib/ai-health.ts`) and the integrator made no Anthropic call. Who sent
+those three chats is not known. **Every AI route on production is down
+until the owner adds credit**; the two-hourly health workflow should
+already have mailed.
+
+**Every before/after read of w55 starts from about 08:39 UTC on 2026-10-12.**
+Evidence is under `scratchpad/w55/<item>/` and `scratchpad/w55/integrate/`
+(`d/items.out`, `d/items2.out`, `d/auth.mjs`, `d/walk.mjs`,
+`generic.mjs`, `authcount.mjs`). Traffic is about 33 visitors a week with
+no paying customer: nothing below claims a funnel effect, only what the
+screen or the route now does.
+
+### (a) What shipped
+
+"Before" is the implementer's measurement on main; "after" is the
+integrator's on the merged production build (`next start` on 3797, fake
+Supabase on 3798, kill switch, headless Chrome, /api answered in the
+page), en 390x844 unless said. 0 non-local requests left the harness.
+`/` and `/try` in en and si: `lang` right, 0 hydration warnings, 0
+console messages. A hard /dashboard and a hard /upload each made one `GET
+auth/v1/user` (plus its preflight). /upgrade signed out shows 19.99 and
+39.99.
+
+**host-and-path-redirects.** Before, on production by curl:
+`www.stydra.xyz/auth` 200 with the app, so a student who signed up on
+www had a session the apex could not see; /login, /signin, /signup,
+/register and /pricing 404. After, local and then production (above):
+the five paths 307 to /auth, /auth?mode=signup or /upgrade with the query
+carried; `Host: www.stydra.xyz` 308 to the same path on the apex,
+including /sw.js; the apex itself 200.
+
+**server-supabase-deadline.** Before: a server read through the admin
+client against a fake holding 30 s settled after 30.6 s. After, same
+hold: /api/share/abc123 503 at 8.17 s, /share/abc123 200 at 8.13 s,
+/api/invite/tok123 503 at 8.17 s; healthy and healed 0.04 s; the server
+log says "timed out after 8 s".
+
+**pack-page-editor-and-study.** Before: /pack/999999 signed in drew
+"Pack not found." and nothing else; the editor had no Remove; two taps
+120 ms apart on Easy went from card 2 to card 4. After: at 390 and 320
+the screen has an H1 and two 44 px links, "← My packs" to /dashboard and
+"Create new pack" to /upload, no overflow. Editor on a 14-card pack: 14
+Remove buttons (81x44, "Remove 2"), 13 after a press; Save is one PATCH
+on packs with 14 slots, slot 2 blank, and 0 card_progress writes; the
+stats line goes 14 → 13 flashcards. The double-tap guard was not
+re-walked on the merged build (implementer's: 2 → 3, on a dev build).
+
+**stale-pack-links.** Before: /voice-tutor?pack=999999 showed the
+connection sentence; /quiz/999999's header went back to /pack/999999.
+After: the picker reads "General — no specific pack", no connection
+sentence, 0 requests name 999999; /quiz/999999's header link is "My
+packs" → /dashboard and /quiz/4240's is still "← Back to pack".
+
+**dashboard-reread-keeps-library.** Before: a same-day return whose packs
+read answered 500 took three rows to none and drew the couldn't-load
+panel; X there drew "Let's build your first pack". After: across three
+failing returns the same three row nodes stay, the "29 cards ready" line
+stays, one banner; X closes it and a fourth failing return keeps it
+closed; a fifth that works recounts to 28.
+
+**first-load-weight.** Before (gzip of first scripts): / 243,904, /try
+256,844, /auth 246,778, /upgrade 294,505 bytes. After, implementer's: /
+238,547, /try 250,816, /auth 231,028, /upgrade 228,471; the budgets test
+passed on the merged build. Integrator: the nav logo is a plain
+`/logo-224.webp` (224x224 natural). The fix, in Instagram's user agent
+signed out on /auth?mode=signup&redirect=/upload: with a stashed pack the
+"app's browser" line was on screen in 0 of 356 frames, with none in 345
+of 352.
+
+**events-consent-import.** No behaviour change by design. After, POST
+/api/events on the harness: DE with no cookie 0 rows, US denied 0, US no
+cookie 1, DE granted 1; a GPC header beside a granted cookie 1 (the
+stored grant wins, as on main).
+
+**review-quiet-exam-dates, notes-half-outbox, push-shared-browser,
+kill-tests-money-data.** No browser. Proven by their test files in the
+merged suite: with main's files under them 9, 5 and 17 of their tests
+fail; kill-tests adds six test files (21 tests) that turn red under each
+of 25 one-line mutants of the webhook's test-mode and portal lines, the
+outbox, the error messages, the list caps and the fair-use ceiling.
+
+### (b) Unverified
+
+- **f3d21760 has had no review** (above); its proof is one test and the
+  frame count.
+- **No production item beyond the redirects was exercised on
+  production.** With the credit out, nothing that calls the model can be.
+- push-shared-browser was never in a real browser and no real
+  subscription was made or ended. Sign-out now waits up to 2.5 s for the
+  unsubscribe; on /profile and /settings the sign-in form may flash
+  before the landing page. Not looked at.
+- The double-tap guard, the tutor sending no pack for a gone subject and
+  the /share and /invite retry screen (about 16.6 s, not 8) are the
+  implementers'; the first two on a dev build.
+- /upgrade's 149.99 is absent on this Mac (no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`); production's curl has it.
+- An earlier integrator pass of the /auth line and of "/upgrade signed
+  out" ran on a profile another page had signed in; both were re-run on a
+  fresh profile and those are the numbers above.
+- Session 64's two stand: `pg_policies` for card_progress is unread, and
+  the events fallback has only met the stub.
+- Single runs, headless Chrome only; no Safari, no Firefox, no device.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided), and ahead of all of them: **add
+Anthropic credit.**
+
+Carried owner calls from Sessions 46–64, unchanged, except that w55
+closes: Session 64's "there is no delete" for a card (Remove), its (d) 5
+(the events route imports the rule) and its review notes on the
+dashboard's wiped library and "first pack" after X, the quiet re-read
+whose exam read fails, the untested `clearRatings` catch and outbox
+ratings landing on a replaced half (this browser only). Still the
+owner's, restated: Got it's 14/21-day ladder with no row migrated;
+`LS_VARIANT_PRO_YEARLY` unset; the funnel_events alter block and a
+unique index on `event_id`; `pg_policies` for card_progress.
+
+New owner calls from w55:
+- **www now answers 308 to everything, POSTs included.** Confirm the
+  Lemon Squeezy webhook URL and Supabase's Site URL and redirect list
+  name the apex; webhook senders do not follow redirects. A student
+  signed in on www lands signed out on the apex once.
+- **A removed card is a blank slot, not a shorter list,** so that no
+  other card's ratings move. The pack page counts without it;
+  `packs.card_count` and the dashboard still count it, Export CSV writes
+  an empty row, and a pack with every card removed draws a heading over
+  nothing.
+- **Sign-out keeps the student's two push keys** and ends the browser's
+  subscription instead; the next account is offered the button rather
+  than told reminders are on. Three departures from the brief, taken on
+  the reviewer's reasoning.
+- **The admin client's GoTrue calls now stop at 15 s** (delete account,
+  handoff link, the cron's listUsers); a deleteUser cut off there may
+  still have landed.
+- **A banner closed with X stays closed** over a kept library through
+  later failing returns the same day; its copy is the progress line,
+  which is not quite what failed.
+- **The nav logo revalidates on every hard load** (`max-age=0`); a long
+  Cache-Control for `/logo*-224.webp` in next.config.ts would end it.
+- **The first-load budgets sit about 3 kB over today's totals,** so the
+  next item that adds first-load script to /, /try, /auth or /upgrade
+  turns the gated build red.
+
+### (d) Next candidates
+
+1. **Credit, then the measure handoff** as Session 64 (d) 1 has it, now
+   w30–w55 (w55 10-19 from 08:39 UTC 10-12).
+2. **Session 64 (d) 2–4 stand,** minus what (c) says w55 closed.
+3. **Dropped by the w55 planner:** the exam row on the pack's first
+   screen (w56's first item); two buttons dealing the same session; the
+   next 16.2.7 → 16.3.8 bump, as a session of its own; Cache-Control on
+   /api; the Buffer polyfill alias; splitting the English dictionary; the
+   hero reel at 320x568 (dismissed); Session 63's leftovers (Edit's
+   aria-busy-only wait, the `shown = fresh` mutant).
+4. **Left non-blocking by the w55 reviews:**
+   - The wave script's guard grep (`ime-enter|strip-comments|
+     decorative-emoji` over file contents) matches 564 test files; name
+     the three files. One reviewer's unscoped `pkill -f "tsx --test"` may
+     have killed a sibling's run.
+   - events-consent-import: a second rule reading the headers directly
+     is caught only by the 84-combination test; a stale section header.
+   - kill-tests-money-data: one test reads the outbox's key shape; the
+     fair-use stub tells queries apart by month start; server-supabase-
+     deadline moved the pinned rate-limit line 530 → 533 (the suite is
+     green on the merged tree).
+   - notes-half-outbox: a replay already in flight can still land on the
+     new card; a packs UPDATE whose answer is lost clears nothing; a
+     second tab, another device and a shared member's rows as before.
+   - review-quiet-exam-dates: the held dates are not keyed by user.
+   - host-and-path-redirects: /ko/login and the like still 404; www plus
+     a guessed path is two hops; the test imports Next internals.
+   - push-shared-browser: Settings can draw the tick once before
+     `syncPush` clears stale keys.
+   - server-supabase-deadline: start /share and /invite in the failed
+     state when the server read was already unavailable (16.6 s → 8);
+     tests/fetch-deadline.test.ts exempts `lib/supabase-deadline.ts`
+     whole.
+   - stale-pack-links: the quiz header swaps label when the read lands;
+     exact-text source pins.
+   - dashboard-reread-keeps-library: dropping `|| !examRes.complete`
+     from `keepExams` survives; after a re-read that throws, the next
+     failed return still wipes the library; a line of its own for a kept
+     library in ten locales.
+   - first-load-weight: /auth with redirect=/claim reads "Your 6 cards"
+     until the chunk lands.
+   - pack-page-editor-and-study: the aria-label is "Remove 2" (word order
+     in verb-final locales, no "card"): a key with `{n}`; "← My packs" on
+     a glow button; filter Export CSV with `isRemoved`.
