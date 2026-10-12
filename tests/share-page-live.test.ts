@@ -102,6 +102,11 @@ const until = async (what: string, cond: () => boolean, ms = 4000) => {
 /** Long enough for an effect that was going to fire to have fired. */
 const settle = () => new Promise((r) => setTimeout(r, 250));
 
+/** The reader's saved copies that still exist, by id — what `packs` would say. */
+const copies = new Set<number>();
+/** `packs` answering that read with a 500. */
+let packsDown = false;
+
 async function open(url: string, opts: { session?: Storage; initialPack?: typeof INITIAL | null } = {}): Promise<Visit> {
   const win = installWindow(url, { local, session: opts.session });
   const inserts: unknown[] = [];
@@ -142,7 +147,14 @@ async function open(url: string, opts: { session?: Storage; initialPack?: typeof
     }
     if (href.includes("/rest/v1/packs") && method === "POST") {
       inserts.push(JSON.parse(String(init?.body ?? "{}")));
+      copies.add(9000 + inserts.length);
       return json(201, { id: 9000 + inserts.length });
+    }
+    // The page asking whether the copy this browser remembers is still there.
+    if (href.includes("/rest/v1/packs")) {
+      if (packsDown) return json(500, { code: "XX000", message: "boom" });
+      const id = Number(/[?&]id=eq\.(\d+)/.exec(href)?.[1]);
+      return json(200, copies.has(id) ? [{ id }] : []);
     }
     return json(200, {});
   }) as typeof fetch;
@@ -471,11 +483,14 @@ test("a session that lapsed while they read: Save leaves by the log-in door, and
   assert.equal(returned.inserts.length, 1, "once");
   returned.leave();
 
-  // Back, Back replays the same address in the same tab.
+  // Back, Back replays the same address in the same tab: the copy they have,
+  // not a button that makes another.
   const again = await open(back, { session: tab });
   again.answer(packAnswer({ signedIn: true }));
-  await until("Save", () => /share\.saveToMyPacks/.test(again.text()));
+  await until("their copy", () => /share\.openMyCopy/.test(again.text()));
   await settle();
+  assert.doesNotMatch(again.text(), /share\.saveToMyPacks/, "Save is offered over the copy they already have");
+  assert.ok(again.links(true).includes("/pack/9001"), "the link opens the copy the first save made");
   assert.equal(again.inserts.length, 0, "the round trip saved a second copy");
   assert.deepEqual(again.pushes, []);
   again.leave();
@@ -505,19 +520,48 @@ test("save=1 on a signed-in return saves once, and the same tab arriving with it
   // `?save=1` as the way back, and /auth forwards a signed-in reader there.
   const again = await open(`/share/${SHARE_ID}?save=1`, { session: tab });
   again.answer(packAnswer({ signedIn: true }));
-  await until("Save", () => /share\.saveToMyPacks/.test(again.text()));
+  await until("their copy", () => /share\.openMyCopy/.test(again.text()));
   await settle();
+  assert.doesNotMatch(again.text(), /share\.saveToMyPacks/, "Save is offered over the copy they already have");
+  assert.ok(again.links(true).includes("/pack/9001"), "the link opens the copy the first save made");
   assert.equal(again.inserts.length, 0, "Back replayed the intent and the page saved a second copy");
   assert.deepEqual(again.pushes, [], "and they stay on the pack they came back to");
   assert.equal(again.win.location.search, "");
   again.leave();
 
-  // A different tab has no such history, and no claim.
+  // A different tab has no such history and no claim, and it is the same
+  // account in the same browser: the copy, not a second one.
   const other = await open(`/share/${SHARE_ID}?save=1`, { session: fakeStorage() });
   other.answer(packAnswer({ signedIn: true }));
-  await until("the save in a fresh tab", () => other.pushes.length === 1);
-  assert.equal(other.inserts.length, 1);
+  await until("their copy in a fresh tab", () => /share\.openMyCopy/.test(other.text()));
+  await settle();
+  assert.equal(other.inserts.length, 0, "a fresh tab saved over the copy the account has");
+  assert.deepEqual(other.pushes, []);
   other.leave();
+
+  // The copy deleted, the link is theirs to save again — once.
+  copies.clear();
+  const afterDelete = await open(`/share/${SHARE_ID}?save=1`, { session: fakeStorage() });
+  afterDelete.answer(packAnswer({ signedIn: true }));
+  await until("the save after the copy was deleted", () => afterDelete.pushes.length === 1);
+  assert.equal(afterDelete.inserts.length, 1);
+  await settle();
+  assert.equal(afterDelete.inserts.length, 1, "once");
+  afterDelete.leave();
+
+  // And a copy `packs` could not be asked about is not a copy that is gone:
+  // Save comes back for this visit, and the note is kept for the next.
+  packsDown = true;
+  const unsure = await open(`/share/${SHARE_ID}`, { session: fakeStorage() });
+  unsure.answer(packAnswer({ signedIn: true }));
+  await until("Save when the copy could not be checked", () => /share\.saveToMyPacks/.test(unsure.text()));
+  assert.doesNotMatch(unsure.text(), /share\.openMyCopy/);
+  unsure.leave();
+  packsDown = false;
+  const next = await open(`/share/${SHARE_ID}`, { session: fakeStorage() });
+  next.answer(packAnswer({ signedIn: true }));
+  await until("their copy once `packs` answers again", () => /share\.openMyCopy/.test(next.text()));
+  next.leave();
 });
 
 test("never your own pack, never signed out — and arriving signed out does not spend the save", async () => {

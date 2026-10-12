@@ -16,6 +16,8 @@
  *
  * Pure, so the rule the page runs is the rule tests/share-page.test.ts reads.
  */
+import { scopedKey } from "@/lib/user-scope";
+import { sweepScoped } from "@/lib/store-sweep";
 
 export const SAVE_INTENT_PARAM = "save";
 
@@ -103,5 +105,109 @@ export function claimAutoSave(storage: () => Pick<Storage, "getItem" | "setItem"
     return store.getItem(key) === "1";
   } catch {
     return false;
+  }
+}
+
+/**
+ * "I already have this one" — which pack in this account is the copy of which
+ * link, remembered by the browser that made it.
+ *
+ * Save lands the reader on the copy at once, so the page that knew the copy's
+ * id is gone the moment it learns it. Back, or the link opened again from the
+ * chat it lives in, is a new mount that knew nothing: Save again, and a second
+ * pack with the same name, count and date, a student's ratings split between
+ * the two on the first thing they did here. `packs` has no column saying where
+ * a pack came from, and this needs none.
+ *
+ * `localStorage`, not the tab's: the chat opens the link in a new tab. One key
+ * per link per account through `scopedKey`, so the next student to sign in on
+ * a shared computer is offered Save, never a link to a pack that is somebody
+ * else's (tests/user-scope.test.ts). The value is the copy's id and nothing
+ * more, and it is a hint: the page asks `packs` whether that row is still the
+ * reader's before it says "Open my copy".
+ *
+ * None of these throws, and a browser that refuses storage is the page as
+ * it was: Save, and a second press makes a second pack.
+ */
+const SAVED_COPY = "stydra-share-copy-";
+
+type CopyStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/** The copy this account made of this link, or null. Only ever a pack id. */
+export function recallCopy(storage: () => CopyStore, shareId: string, userId: string | null | undefined): number | null {
+  try {
+    const key = scopedKey(SAVED_COPY + shareId, userId);
+    if (key === null) return null;
+    return copyId(storage().getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Digits and nothing else: this goes into a path and a query, and anything can
+ * be typed into a browser's storage.
+ */
+function copyId(raw: string | null): number | null {
+  if (raw === null || !/^[1-9]\d{0,15}$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
+/** Called where the insert answered with a row. */
+export function rememberCopy(storage: () => CopyStore, shareId: string, userId: string | null | undefined, packId: number): void {
+  try {
+    const key = scopedKey(SAVED_COPY + shareId, userId);
+    if (key === null || !Number.isSafeInteger(packId) || packId <= 0) return;
+    storage().setItem(key, String(packId));
+  } catch {
+    // Storage refused. The next visit offers Save, as every visit used to.
+  }
+  sweepCopies(userId);
+}
+
+/** How many links one account's copies are remembered for on one browser. */
+export const MAX_REMEMBERED_COPIES = 50;
+
+/**
+ * One key per link is a family of keys, and the page only ever knows the name
+ * of the link it is showing (lib/store-sweep.ts). So each save takes back this
+ * account's notes that are not a pack id, and all but the newest fifty — pack
+ * ids only go up, so the newest saves are the highest. A note that goes costs
+ * the oldest link what every link cost before: Save, offered again.
+ */
+export function sweepCopies(userId: string | null | undefined): void {
+  const ids: number[] = [];
+  sweepScoped(SAVED_COPY, userId, (_key, raw) => {
+    const id = copyId(raw);
+    if (id !== null) ids.push(id);
+    return id === null;
+  });
+  if (ids.length <= MAX_REMEMBERED_COPIES) return;
+  const oldestKept = ids.sort((a, b) => b - a)[MAX_REMEMBERED_COPIES - 1];
+  sweepScoped(SAVED_COPY, userId, (_key, raw) => (copyId(raw) ?? 0) < oldestKept);
+}
+
+/**
+ * What `packs` said about the remembered copy.
+ *
+ * Three answers, because a read that failed is not a read that found nothing.
+ * "gone" is the only one that forgets: the student deleted the copy, and the
+ * link is theirs to save again. "unknown" keeps the note and offers Save for
+ * this visit — taking a dropped connection for a deletion would throw away the
+ * one thing standing between them and a duplicate.
+ */
+export function copyAnswer(read: { failed: boolean; found: boolean }): "mine" | "gone" | "unknown" {
+  if (read.failed) return "unknown";
+  return read.found ? "mine" : "gone";
+}
+
+/** Called only when `packs` said the row is gone: the student deleted the copy. */
+export function forgetCopy(storage: () => CopyStore, shareId: string, userId: string | null | undefined): void {
+  try {
+    const key = scopedKey(SAVED_COPY + shareId, userId);
+    if (key !== null) storage().removeItem(key);
+  } catch {
+    // Nothing to do: the next visit asks again and gets the same answer.
   }
 }

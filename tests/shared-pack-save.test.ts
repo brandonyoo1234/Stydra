@@ -32,6 +32,8 @@ import { withoutComments } from "./strip-comments";
 import { GUESS_HIDDEN, doorSlot, doorSlotClass, shareReader } from "../app/share/[share_id]/first-paint";
 import { signupPath } from "../lib/auth-intent";
 import { signInHref } from "../lib/safe-path";
+import { ownsKey } from "../lib/user-scope";
+import { MAX_REMEMBERED_COPIES, copyAnswer, forgetCopy, recallCopy, rememberCopy } from "../app/share/[share_id]/save-intent";
 
 const ROOT = join(import.meta.dirname, "..");
 const VIEW = "app/share/[share_id]/SharePackView.tsx";
@@ -400,6 +402,219 @@ test("one click is one pack", () => {
   // is long enough for a double tap on a phone to make two packs.
   assert.match(code, /const savePack = useSingleFlight\(runSavePack\)/);
   assert.doesNotMatch(code, /void runSavePack\(/, "a call still bypasses the single-flight wrapper");
+});
+
+// ── One copy per link, remembered ──────────────────────────────────────────
+//
+// Save leaves for the copy at once, so the mount that knew the copy's id is
+// gone as it learns it. Back, or the link opened again from the chat, offered
+// Save again and made a second pack of the same name. The browser now keeps
+// which pack is this account's copy of which link, and the page asks `packs`
+// whether that row is still there before it says "Open my copy".
+
+const ALICE = "11111111-1111-4111-8111-111111111111";
+const BOB = "22222222-2222-4222-8222-222222222222";
+const LINK = "abc123def456";
+
+/** A Storage with nothing behind it but a Map, so a test can read what was written. */
+function memory() {
+  const kept = new Map<string, string>();
+  const store = {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  };
+  return { kept, storage: () => store };
+}
+
+test("a saved copy is recalled by the account that made it, for the link it was made from", () => {
+  const { storage } = memory();
+  assert.equal(recallCopy(storage, LINK, ALICE), null, "nothing was saved yet");
+  rememberCopy(storage, LINK, ALICE, 9000);
+  assert.equal(recallCopy(storage, LINK, ALICE), 9000);
+  // The latest save is the one remembered: a copy made after the first was
+  // deleted is the one to open.
+  rememberCopy(storage, LINK, ALICE, 9004);
+  assert.equal(recallCopy(storage, LINK, ALICE), 9004);
+});
+
+test("another account on the same browser, or another link, recalls nothing", () => {
+  const { storage, kept } = memory();
+  rememberCopy(storage, LINK, ALICE, 9000);
+  assert.equal(recallCopy(storage, LINK, BOB), null, "the next student on this computer is linked to somebody else's pack");
+  assert.equal(recallCopy(storage, "zzz999yyy888", ALICE), null, "one link's copy answers for another link");
+  assert.equal(recallCopy(storage, LINK, null), null);
+  assert.equal(recallCopy(storage, LINK, undefined), null);
+  assert.equal(recallCopy(storage, LINK, ""), null);
+  // The account is in the key itself, the way every per-student key is.
+  assert.equal(kept.size, 1);
+  const [key] = [...kept.keys()];
+  assert.ok(ownsKey(key, `stydra-share-copy-${LINK}`, ALICE), key);
+  assert.equal(ownsKey(key, `stydra-share-copy-${LINK}`, BOB), false);
+  // And each account keeps its own, side by side.
+  rememberCopy(storage, LINK, BOB, 9100);
+  assert.equal(recallCopy(storage, LINK, ALICE), 9000);
+  assert.equal(recallCopy(storage, LINK, BOB), 9100);
+});
+
+test("nobody signed in remembers nothing, under no key", () => {
+  const { storage, kept } = memory();
+  for (const nobody of [null, undefined, ""]) rememberCopy(storage, LINK, nobody, 9000);
+  assert.equal(kept.size, 0, "a copy was written under a key every account shares");
+});
+
+test("a browser that refuses storage is the page as it was, and nothing throws", () => {
+  const refuses = () => { throw new DOMException("denied", "SecurityError"); };
+  const absent = () => undefined as unknown as Storage;
+  const full = () => ({
+    getItem: () => { throw new Error("read refused"); },
+    setItem: () => { throw new DOMException("full", "QuotaExceededError"); },
+    removeItem: () => { throw new Error("remove refused"); },
+  });
+  for (const storage of [refuses, absent, full]) {
+    assert.doesNotThrow(() => rememberCopy(storage, LINK, ALICE, 9000));
+    assert.equal(recallCopy(storage, LINK, ALICE), null);
+    assert.doesNotThrow(() => forgetCopy(storage, LINK, ALICE));
+  }
+});
+
+test("only a pack id is ever recalled", () => {
+  // The value goes into `/pack/<id>` and into a query. Anything can be typed
+  // into a browser's storage, and another script's key can collide.
+  const { storage, kept } = memory();
+  rememberCopy(storage, LINK, ALICE, 9000);
+  const [key] = [...kept.keys()];
+  for (const junk of ["", " ", "abc", "12abc", "-3", "0", "007", "1e3", "9000.5", " 9000", "9000 ", "null", "NaN", "../../auth", "9".repeat(40)]) {
+    kept.set(key, junk);
+    assert.equal(recallCopy(storage, LINK, ALICE), null, JSON.stringify(junk));
+  }
+  // And only one is ever written.
+  for (const bad of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 2]) {
+    kept.clear();
+    rememberCopy(storage, LINK, ALICE, bad);
+    assert.equal(kept.size, 0, String(bad));
+  }
+});
+
+test("a deleted copy is forgotten, and only that account's", () => {
+  const { storage } = memory();
+  rememberCopy(storage, LINK, ALICE, 9000);
+  rememberCopy(storage, LINK, BOB, 9100);
+  forgetCopy(storage, LINK, ALICE);
+  assert.equal(recallCopy(storage, LINK, ALICE), null);
+  assert.equal(recallCopy(storage, LINK, BOB), 9100);
+});
+
+test("the notes are a family of keys, and each save takes back the ones past the newest fifty", () => {
+  // One key per link, and the page only knows the link it is showing: without
+  // a sweep, every link a student ever saved stays on the machine for good
+  // (tests/store-sweep.test.ts holds every such module to this).
+  const kept = new Map<string, string>();
+  const store = {
+    get length() { return kept.size; },
+    key: (i: number) => [...kept.keys()][i] ?? null,
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  };
+  const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true });
+  try {
+    const storage = () => store;
+    kept.set("another-feature", "dark");
+    rememberCopy(storage, "bobslink0001", BOB, 7);
+    kept.set(`stydra-share-copy-typedbyhand1::${ALICE}`, "not-a-pack");
+    kept.set(`stydra-share-copy-typedbyhand2::${BOB}`, "not-a-pack");
+    for (let i = 1; i <= MAX_REMEMBERED_COPIES + 5; i++) rememberCopy(storage, `link${String(i).padStart(8, "0")}`, ALICE, 1000 + i);
+    const alices = [...kept.keys()].filter((k) => k.endsWith(ALICE));
+    assert.equal(alices.length, MAX_REMEMBERED_COPIES, "the family grows by one key for every link ever saved");
+    assert.equal(recallCopy(storage, "link00000005", ALICE), null, "the oldest saves are the ones let go");
+    assert.equal(recallCopy(storage, "link00000006", ALICE), 1006, "and not one more than that");
+    assert.equal(recallCopy(storage, `link${String(MAX_REMEMBERED_COPIES + 5).padStart(8, "0")}`, ALICE), 1000 + MAX_REMEMBERED_COPIES + 5, "the save just made is kept");
+    assert.ok(!kept.has(`stydra-share-copy-typedbyhand1::${ALICE}`), "a note that is not a pack id is left on the machine");
+    // Never another account's, whatever it holds, and never another feature's.
+    assert.equal(recallCopy(storage, "bobslink0001", BOB), 7, "one student's save swept another student's copy");
+    assert.ok(kept.has(`stydra-share-copy-typedbyhand2::${BOB}`), "another account's key was taken");
+    assert.equal(kept.get("another-feature"), "dark");
+  } finally {
+    if (had) Object.defineProperty(globalThis, "localStorage", had);
+    else delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
+});
+
+test("a read that failed is not a copy that was deleted", () => {
+  assert.equal(copyAnswer({ failed: false, found: true }), "mine");
+  assert.equal(copyAnswer({ failed: false, found: false }), "gone");
+  // A dropped connection on the way in must not throw away the one note that
+  // stands between this student and a duplicate.
+  assert.equal(copyAnswer({ failed: true, found: false }), "unknown");
+  assert.equal(copyAnswer({ failed: true, found: true }), "unknown");
+});
+
+test("the copy is written down where the save lands, before the page is left", () => {
+  const body = withoutComments(saveBody());
+  const saved = body.indexOf("setSavedId(data.id);");
+  const kept = body.indexOf("rememberCopy(() => window.localStorage, share_id, userId, data.id);");
+  const left = body.indexOf("router.push(`/pack/${data.id}`)");
+  assert.ok(saved > 0 && kept > saved, "a save that landed is not remembered");
+  assert.ok(left > kept, "the page leaves for the copy before it has written down which pack that is");
+  assert.ok(kept > body.indexOf("if (error || !data) {"), "a refused insert is remembered as a copy");
+  // One save path: the pressed save and the one a door asked for (the effect
+  // that calls `savePack`) both land here, so both are remembered.
+  assert.equal(withoutComments(code).split(".insert(").length, 2, "a second insert that this test does not read");
+});
+
+/** The effect that asks whether this account already has its copy. */
+function recallEffect(): string {
+  const bare = withoutComments(code);
+  const start = bare.indexOf("async function recall() {");
+  const end = bare.indexOf("}, [hinted, share_id]);", start);
+  assert.ok(start > 0 && end > start, "the recall effect moved");
+  return bare.slice(start, end);
+}
+
+test("the page asks whether this account already has its copy, and asks `packs` one bounded question", () => {
+  const effect = recallEffect();
+  assert.match(effect, /const remembered = recallCopy\(\(\) => window\.localStorage, share_id, userId\);/);
+  // Nothing remembered, nothing asked: the reader who never saved this link
+  // costs no request.
+  assert.ok(
+    effect.indexOf("if (!userId || remembered === null) return;") < effect.indexOf('.from("packs")'),
+    "every signed-in visit to a share link reads packs",
+  );
+  // By id and by owner, one row at most, one column.
+  assert.match(effect, /\.from\("packs"\)\s*\.select\("id"\)\s*\.eq\("id", remembered\)\s*\.eq\("user_id", userId\)\s*\.maybeSingle\(\);/);
+  // The answer goes through the three-way rule, and only "gone" forgets.
+  assert.match(effect, /const said = copyAnswer\(\{ failed: Boolean\(error\), found: Boolean\(data\) \}\);/);
+  assert.match(effect, /if \(said === "mine"\) setSavedId\(/);
+  const forget = effect.indexOf("forgetCopy(");
+  assert.ok(forget > effect.indexOf('said === "gone"'), "something other than a deleted copy forgets it");
+  assert.equal(effect.split("forgetCopy(").length, 2);
+  // A slow "gone" must not erase the note a later save wrote.
+  assert.match(effect, /said === "gone" && recallCopy\(\(\) => window\.localStorage, share_id, userId\) === remembered/);
+});
+
+test("Save is not offered, and no save runs by itself, before the copy question is answered", () => {
+  const bare = withoutComments(code);
+  // Unseen and unpressable until then, in Save's own room so nothing moves.
+  const branch = withoutComments(packBranch());
+  const save = branch.slice(branch.indexOf(") : savedId === null ? ("), branch.indexOf('t("share.openMyCopy")'));
+  assert.match(save, /disabled=\{savingPack \|\| !copyKnown\}/);
+  assert.match(save, /\$\{copyKnown \? "" : "invisible"\}/);
+  assert.match(save, /<Link href=\{`\/pack\/\$\{savedId\}`\}/, "the copy has no link");
+  // The door's save waits for the same answer and never runs over a copy.
+  const auto = bare.slice(bare.lastIndexOf("useEffect(", bare.indexOf("wantsAutoSave({")), bare.indexOf("wantsAutoSave({"));
+  assert.match(auto, /if \(!copyKnown \|\| savedId !== null\) return;/);
+  // And the wait is bounded: the read that never answers gives Save back.
+  assert.match(bare, /const COPY_CHECK_MS = 2000;/);
+  assert.match(bare, /const giveUp = window\.setTimeout\(settle, COPY_CHECK_MS\);/);
+  assert.match(bare, /const settle = \(\) => \{ if \(alive\) setCopyKnown\(true\); \};/);
+  // Every way out of the question settles it — nothing remembered, an answer,
+  // a throw.
+  assert.match(bare, /recall\(\)\s*\.catch\([\s\S]*?\)\s*\.finally\(\(\) => \{\s*window\.clearTimeout\(giveUp\);\s*settle\(\);/);
+  // A different reader is a different question.
+  const reset = bare.slice(bare.indexOf("if (askedAs !== hinted) {"), bare.indexOf("const [opens, setOpens]"));
+  assert.match(reset, /setSavedId\(null\);\s*setCopyKnown\(false\);/);
 });
 
 // ── A failed save is not a silent one ──────────────────────────────────────

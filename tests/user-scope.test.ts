@@ -124,6 +124,13 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // been asked, and inheriting a "no" they never gave means the one prompt in
   // the app that asks for a second student is spent on somebody who left.
   "stydra-share-prompt": "PER_USER",
+  // Which pack in this account is the copy of which shared link, so Back from
+  // the copy, or the link reopened from the chat, offers "Open my copy" and
+  // not a second Save (app/share/[share_id]/save-intent.ts). One student's own
+  // library, and scoped for the shared-computer reason at its plainest: the
+  // next student to open the same class link would otherwise be handed a link
+  // to a pack that is somebody else's, where Save should be.
+  "stydra-share-copy-": "PER_USER",
   // The exam date given at onboarding, held until /upload has a pack to hang
   // it on — `exam_dates` is keyed (user_id, pack_id), so there is nowhere to
   // put it before the first pack exists. Written behind the sign-in gate, so

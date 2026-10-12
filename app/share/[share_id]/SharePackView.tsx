@@ -28,7 +28,9 @@ import { signInHref } from "@/lib/safe-path";
 import { packName } from "@/lib/pack-name";
 import { track } from "@/lib/pixel-boot";
 import { onConsentChange, readConsent } from "@/lib/funnel";
-import { claimAutoSave, hasSaveIntent, wantsAutoSave, withSaveIntent, withoutSaveIntent } from "./save-intent";
+import {
+  claimAutoSave, copyAnswer, forgetCopy, hasSaveIntent, recallCopy, rememberCopy, wantsAutoSave, withSaveIntent, withoutSaveIntent,
+} from "./save-intent";
 import { claimShareMark, shareArrival, shareSavedLabel } from "./share-arrival";
 import { addressCarriesSignIn, authHint, readerBeforeAsking, subscribeAuthHint } from "@/lib/auth-hint";
 import { GUESS_HIDDEN, doorSlot, doorSlotClass, shareReader, type DoorSlot } from "./first-paint";
@@ -176,6 +178,9 @@ function FlashcardItem({ question, answer }: Flashcard) {
   );
 }
 
+/** How long Save waits to hear whether this account already has its copy. */
+const COPY_CHECK_MS = 2000;
+
 /**
  * A shared pack, seen by whoever the link was sent to.
  *
@@ -235,6 +240,10 @@ export default function SharePackView({
   const [said, setSignedIn] = useState<boolean | null>(null);
   const signedIn = shareReader(hinted, said);
   const [savedId, setSavedId] = useState<number | null>(null);
+  // Whether the question "has this account already saved this link?" has been
+  // answered, or given up on. Save is not offered, and the save a door asked
+  // for is not run, until it has. See the effect under `savePack`.
+  const [copyKnown, setCopyKnown] = useState(false);
   // Whether the reader wrote this pack. Answered by the route, which is the
   // only place that has both the owner column and a verified reader id; see
   // the panel at the bottom of this file for what it changes and why.
@@ -256,6 +265,8 @@ export default function SharePackView({
     setSignedIn(null);
     setLoading(true);
     setOwnPack(false);
+    setSavedId(null);
+    setCopyKnown(false);
   }
   /**
    * How many times somebody else opened this link, when the route says.
@@ -500,11 +511,14 @@ export default function SharePackView({
    * from an older deployment has neither field, and that copy is still a
    * pack, with the empty guide the page always gave it.
    *
-   * Saving twice across two visits makes two packs. Telling them apart would
-   * need a column recording where a pack came from, and a migration is not
-   * worth it to save a student from a duplicate they can delete — but within
-   * a visit the button turns into a link to the copy, so it takes going away
-   * and coming back.
+   * One copy per link per account, as far as this browser can tell. The save
+   * leaves for the copy at once, so "the button turns into a link" was never
+   * seen: Back, or the link opened again from the chat, was a new mount with
+   * Save on it and a second pack behind it. So the copy's id is written down
+   * where the insert lands (`rememberCopy`) and read back on the way in (the
+   * effect under `savePack`). No column says where a pack came from, so
+   * another browser, or this one with its storage cleared or refused, still
+   * offers Save and a second press there still makes a second pack.
    */
   async function runSavePack() {
     if (!pack) return;
@@ -553,6 +567,10 @@ export default function SharePackView({
       }
 
       setSavedId(data.id);
+      // Written down before anything can leave the page: Back from the copy,
+      // and the link reopened from the chat, find it. The pressed save and the
+      // one a door asked for both come through here.
+      rememberCopy(() => window.localStorage, share_id, userId, data.id);
       // After the row exists, never before: a copy is the loop closing, and a
       // press that failed is not one. The sharer's side is `share_created`.
       track("share_saved", { userId });
@@ -587,12 +605,70 @@ export default function SharePackView({
   // `claimAutoSave` for the one that outlives this mount: the intent is still
   // in the tab's history on /auth's entry, and Back replays it.
   useEffect(() => {
+    // Not before the copy question is answered, and not over a copy: a reader
+    // who logged in through a door to save a pack they saved last week is
+    // shown the copy they have.
+    if (!copyKnown || savedId !== null) return;
     if (!wantsAutoSave({ intent: saveIntent.current === true, answered, signedIn, ownPack, ran: autoSaveRan.current })) return;
     autoSaveRan.current = true;
     if (!claimAutoSave(() => window.sessionStorage, share_id)) return;
     finishingIntent.current = true;
     void savePack();
-  }, [answered, signedIn, ownPack, savePack, share_id]);
+  }, [answered, signedIn, ownPack, savePack, share_id, copyKnown, savedId]);
+
+  /**
+   * Whether this account already has its copy of this link.
+   *
+   * Asked beside the route's read rather than after it, so the answer is
+   * usually in hand before the panel has anything to draw: who is reading is
+   * the stored session, and what is asked for is that account's own row. The
+   * route's answer still decides who sees the result — the panel draws it only
+   * for a verified reader who is not the owner.
+   *
+   * Storage is a hint, so `packs` is asked whether the row is still there: one
+   * row, by id and owner. "No row" is the student having deleted the copy, and
+   * only that forgets it; a failed read forgets nothing and offers Save, as
+   * does an answer that has not come in `COPY_CHECK_MS`. A late yes still
+   * turns Save into the link.
+   */
+  useEffect(() => {
+    if (hinted !== true) return;
+    let alive = true;
+    const settle = () => { if (alive) setCopyKnown(true); };
+    const giveUp = window.setTimeout(settle, COPY_CHECK_MS);
+    async function recall() {
+      const { supabase } = await loadSupabase();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user?.id;
+      const remembered = recallCopy(() => window.localStorage, share_id, userId);
+      if (!userId || remembered === null) return;
+      const { data, error } = await supabase
+        .from("packs")
+        .select("id")
+        .eq("id", remembered)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!alive) return;
+      if (error) console.error("[share] couldn't check for a saved copy:", error);
+      const said = copyAnswer({ failed: Boolean(error), found: Boolean(data) });
+      if (said === "mine") setSavedId((mine) => mine ?? remembered);
+      // Only the note that was asked about: a slow "gone" can land after Save
+      // was pressed, and by then the note names the copy that press made.
+      else if (said === "gone" && recallCopy(() => window.localStorage, share_id, userId) === remembered) {
+        forgetCopy(() => window.localStorage, share_id, userId);
+      }
+    }
+    recall()
+      .catch((e) => console.error("[share] couldn't check for a saved copy:", e))
+      .finally(() => {
+        window.clearTimeout(giveUp);
+        settle();
+      });
+    return () => {
+      alive = false;
+      window.clearTimeout(giveUp);
+    };
+  }, [hinted, share_id]);
 
   /**
    * Forward this pack, in whatever way the device in this reader's hand has.
@@ -865,8 +941,10 @@ export default function SharePackView({
                     ) : null}
                   </div>
                 ) : savedId === null ? (
-                  <button onClick={() => void savePack()} disabled={savingPack}
-                    className="btn-glow px-4 py-2 text-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-60">
+                  // Unseen, and holding Save's room, until the page knows this
+                  // account has no copy of the link already (`copyKnown`).
+                  <button onClick={() => void savePack()} disabled={savingPack || !copyKnown}
+                    className={`btn-glow px-4 py-2 text-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-60 ${copyKnown ? "" : "invisible"}`}>
                     {savingPack ? t("common.saving") : t("share.saveToMyPacks")}
                   </button>
                 ) : (

@@ -313,7 +313,9 @@ test("the page runs the save once, and takes the intent off the address when it 
   // yes (a signed-out arrival must not spend it) and before the save.
   const claim = effect.indexOf("if (!claimAutoSave(() => window.sessionStorage, share_id)) return;");
   assert.ok(claim > guard && call > claim, "the tab's claim sits between the guard and the save");
-  assert.match(effect, /\}, \[answered, signedIn, ownPack, savePack, share_id\]\);/, "the effect runs again when the route answers");
+  // …and when the page learns whether this account already has its copy of the
+  // link, which the save waits for (tests/shared-pack-save.test.ts).
+  assert.match(effect, /\}, \[answered, signedIn, ownPack, savePack, share_id, copyKnown, savedId\]\);/, "the effect runs again when the route answers");
   assert.match(viewSource, /saveIntent\.current = hasSaveIntent\(search\);/);
   assert.match(viewSource, /window\.history\.replaceState\(null, "", `\$\{pathname\}\$\{withoutSaveIntent\(search\)\}\$\{hash\}`\)/,
     "stripped at once, so a reload or a forwarded link does not save again");
