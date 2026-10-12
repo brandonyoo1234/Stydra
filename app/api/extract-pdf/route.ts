@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
 import { extractText } from "unpdf";
-import { MAX_PDF_BYTES, transcribeScannedPdf, visionBilled } from "@/lib/vision-extract";
+import { MAX_PDF_BYTES, VisionError, transcribeScannedPdf, visionBilled } from "@/lib/vision-extract";
 import { type Prose } from "@/lib/model-json";
 import { MAX_PDF_UPLOAD_BYTES, fitExtracted } from "@/lib/input-limits";
 import { megabytes } from "@/lib/upload-limits";
@@ -32,6 +32,30 @@ function unreadable(code: PdfRefusal) {
       ? "This PDF is password-protected. Open it, print or export it to a new PDF without the password, and upload that."
       : "This file isn't a readable PDF. It may be empty or damaged. Download or export it again, then upload it.";
   return NextResponse.json({ error, code }, { status: 400 });
+}
+
+/**
+ * Whether a failed scan read is one the provider answered and nobody could
+ * use, as opposed to one it refused, failed, or never came back from.
+ *
+ * The two were one sentence: "This PDF has no selectable text and we couldn't
+ * read it as images. Please try again, or paste the text directly." That is a
+ * fair thing to say about an answer that arrived and was unusable. It is not
+ * what happened when the provider was out of credit, overloaded, erroring or
+ * unreachable, and a student with scanned slides was told during an outage
+ * that the file was the problem and to retype it. /api/extract-image has
+ * always called the same failure `ai_unavailable`.
+ *
+ * The transcriber's error carries whether the read may have been billed and
+ * not the status, and "may have been billed" is true of a timeout as well. So
+ * the one case that stays the file's is told by the message
+ * lib/vision-extract.ts writes for a 2xx it could not read. Anything else,
+ * including an error that is not the transcriber's at all, is an outage: if
+ * that wording ever moves, the mistake is "try again in a moment" about a file,
+ * not "retype it" about an outage, and tests/extract-pdf-outage.test.ts fails.
+ */
+function answeredUnusable(err: unknown): boolean {
+  return err instanceof VisionError && err.billed && err.message.startsWith("unreadable ");
 }
 
 export async function POST(req: Request) {
@@ -137,11 +161,22 @@ export async function POST(req: Request) {
       billed = visionBilled(err);
       if (billed) await voidRateLimit(user.id, "extract");
       else await refundRateLimit(user.id, "extract");
+      if (answeredUnusable(err)) {
+        return NextResponse.json(
+          {
+            error:
+              "This PDF has no selectable text and we couldn't read it as images. Please try again, or paste the text directly.",
+            code: "pdf_unreadable",
+          },
+          { status: 502 },
+        );
+      }
+      // An outage, said as one. The sentence and the code are extract-image's,
+      // and nothing the provider wrote goes into either.
       return NextResponse.json(
         {
-          error:
-            "This PDF has no selectable text and we couldn't read it as images. Please try again, or paste the text directly.",
-          code: "pdf_unreadable",
+          error: "We couldn't read that PDF just now. Try again in a moment.",
+          code: "ai_unavailable",
         },
         { status: 502 },
       );

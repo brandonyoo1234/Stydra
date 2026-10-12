@@ -247,7 +247,11 @@ test("a failed read says whether the provider may have billed for it", async () 
 // ── Signed in: the monthly extract meter and the burst cap ────────────────
 
 for (const route of ["extract-image", "extract-pdf"] as const) {
-  const failed = route === "extract-image" ? "ai_unavailable" : "pdf_unreadable";
+  // Since w56 a scan the provider refused or never answered is an outage on
+  // both routes; only an answer that arrived unusable is still about the PDF
+  // (tests/extract-pdf-outage.test.ts).
+  const failed = "ai_unavailable";
+  const unusable = route === "extract-image" ? "ai_unavailable" : "pdf_unreadable";
 
   test(`${route}: a read that came back keeps the attempt counted`, async () => {
     const r = await ask(route, "ok");
@@ -265,7 +269,7 @@ for (const route of ["extract-image", "extract-pdf"] as const) {
 
   test(`${route}: a 2xx body that is not JSON is voided, not refunded`, async () => {
     const r = await ask(route, "notjson");
-    assert.deepEqual([r.status, r.code], [502, failed], "the student-facing answer moved");
+    assert.deepEqual([r.status, r.code], [502, unusable], "the student-facing answer moved");
     assert.deepEqual([r.voided, r.refunded], [1, 0]);
   });
 
