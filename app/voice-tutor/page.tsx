@@ -45,6 +45,8 @@ import { PLAN_CHAT_QUOTA, quotaFor } from "@/lib/plan";
 import { BrowserHint } from "@/components/BrowserHint";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { Icon } from "@/components/Icon";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 
 /**
  * A pack as the subject menu draws it: a name, and the id to read it by. The
@@ -65,7 +67,7 @@ type Phase = "idle" | "listening" | "thinking" | "speaking";
  * `speak` is handed the reply alone. `recentHistory` drops both on their way
  * out.
  */
-type VoiceMessage = TutorMessage & { hidden?: true; truncated?: true };
+type VoiceMessage = TutorMessage & { hidden?: true; truncated?: true; code?: string };
 /** The three things the status can say when the session is not running. */
 type IdleKey = "voiceTutor.tapToStart" | "voiceTutor.startingLecture" | "voiceTutor.lectureUnavailable";
 /**
@@ -449,6 +451,18 @@ function VoiceTutorInner() {
 
   // The transcript is the conversation minus the turns the student didn't make.
   const shownMessages = messages.filter((m) => !m.hidden);
+  /**
+   * "This is on our side", on the transcript under a turn an outage failed.
+   *
+   * The sentence above it, "Couldn't reach the AI just now. Try again in a
+   * moment.", is spoken and reads as the student's connection. This one is
+   * drawn and never spoken: it arrives after a second request, by which time
+   * the microphone is open again, and a line about plans and saved cards read
+   * aloud into a conversation is the tutor talking over the student. Asked of
+   * /api/health/ai only while such a turn is the last one shown.
+   */
+  const lastShown = shownMessages[shownMessages.length - 1];
+  const aiDown = useAiDown(isAiOutageCode(lastShown?.code) && lastShown?.role === "assistant" && lastShown.failed === true);
 
   // What the subject menu may say, which is a different question from what is
   // in `packs`: an empty array is the first thing this screen has and the last
@@ -816,6 +830,10 @@ function VoiceTutorInner() {
           content: reply,
           ...(cut && { truncated: true as const }),
           ...(failed && { failed: true as const }),
+          // The route's code, kept on the turn it refused. `aiDown` reads it;
+          // it is not spoken, and lib/tutor-history.ts sends the next turn
+          // `role` and `content` and nothing else.
+          ...(!r.ok && r.code && { code: r.code }),
         }]);
         speak(reply);
       }
@@ -1464,6 +1482,7 @@ Cover these, in order: ${topics.join(", ")}`;
                 {m.truncated && <PartialAnswer />}
               </div>
             ))}
+            {aiDown && <AiDownNote className="px-1 text-left" text={t("errors.aiDownShort")} />}
           </div>
         )}
       </div>

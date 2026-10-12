@@ -25,6 +25,8 @@ import { scrollBehavior } from "@/lib/reduced-motion";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn } from "@/lib/tutor-turn";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
 import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
@@ -308,6 +310,10 @@ function useAITutor() {
   const [messages, setMessages] = useState<SidebarMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  // The route's code for the turn that last failed, or null: a turn that
+  // answered, one in flight, or a failure with no code (a dropped connection,
+  // a deadline). Read by `aiDown` below and by nothing else.
+  const [failCode, setFailCode] = useState<string | null>(null);
   const [packs, setPacks] = useState<Pack[]>([]);
   // A tutor that can't reach your material still answers, fluently, from
   // general knowledge — and the subtitle below said "Ask me anything", which
@@ -552,6 +558,9 @@ function useAITutor() {
    */
   async function runSendMessageText(text: string, retry = false) {
     if (!text.trim() || loading) return;
+    // A new turn, so whatever the last one failed with is no longer the
+    // failure on screen.
+    setFailCode(null);
     // Captured before the optimistic append below, so the turn being sent isn't
     // duplicated into its own history. A failed exchange is never in it, so a
     // retry sends the history its first attempt did.
@@ -615,6 +624,7 @@ function useAITutor() {
       const answer = r.ok ? apiTextOr(r.data.reply, "") : "";
       failed = !answer;
       retryable = r.ok || retryableFailure(r.code);
+      if (!r.ok) setFailCode(r.code ?? null);
       reply = answer || (r.ok ? t("tutor.failed") : apiErrorMessage(r, t, "tutor.failed"));
       // Only when there is a reply to be short of: an error message in the
       // bubble is a whole message, whatever the response that carried it said.
@@ -643,6 +653,18 @@ function useAITutor() {
    * a double press asks once: the second finds the first still running.
    */
   const retryText = retryQuestion(messages);
+  /**
+   * "This is on our side", under a turn the model's outage failed.
+   *
+   * The bubble above it says "Couldn't reach the AI just now. Try again in a
+   * moment.", which reads as the student's connection and asks for presses
+   * that cannot work. Asked only once such a turn is the last thing on the
+   * transcript, so a conversation that never fails never causes the request,
+   * and said only when /api/health/ai itself answers "down": a quota wall has
+   * its own code, and a dropped connection has none.
+   */
+  const lastTurn = messages[messages.length - 1];
+  const aiDown = useAiDown(isAiOutageCode(failCode) && lastTurn?.role === "assistant" && lastTurn.failed === true);
   function retryLast() {
     if (retryText === null || loading) return;
     sendMessageText(retryText, true);
@@ -654,7 +676,7 @@ function useAITutor() {
 
   const retryPacks = useCallback(() => setPacksKey((k) => k + 1), []);
 
-  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, warmPacks, sendMessage, canRetry: retryText !== null, retryLast, usage, userId, userEmail, t };
+  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, warmPacks, sendMessage, canRetry: retryText !== null, retryLast, aiDown, usage, userId, userEmail, t };
 }
 
 /** Everything the two tutor surfaces below read. One state, two renderings. */
@@ -840,7 +862,7 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
   setCollapsed: (v: boolean) => void;
 }) {
   const {
-    messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, canRetry, retryLast, t,
+    messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, canRetry, retryLast, aiDown, t,
     canHear, listening, speaking, startListening, stopListening, stopSpeaking,
   } = tutor;
   // Collapsed, the list isn't rendered at all, so there is nothing to follow.
@@ -955,6 +977,7 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
                 was cleared from the box when it was sent, so without this the
                 way forward is typing it again. Not under a plan wall, where a
                 second press gets the same sentence. See lib/tutor-turn.ts. */}
+            {aiDown && <AiDownNote className="px-1" text={t("errors.aiDownShort")} />}
             {canRetry && (
               <div className="flex justify-start">
                 <button type="button" onClick={retryLast} disabled={loading}
@@ -1106,7 +1129,7 @@ function MobileAISheet({ tutor, open, onClose }: {
   onClose: () => void;
 }) {
   const {
-    messages, input, setInput, loading, packsFailed, retryPacks, sendMessage, canRetry, retryLast, t,
+    messages, input, setInput, loading, packsFailed, retryPacks, sendMessage, canRetry, retryLast, aiDown, t,
     canHear, listening, speaking, startListening, stopListening, stopSpeaking,
   } = tutor;
   // Closed, the sheet is still mounted and merely translated off-screen, so it
@@ -1277,6 +1300,9 @@ function MobileAISheet({ tutor, open, onClose }: {
               </div>
             </div>
           ))}
+          {/* Under the failed bubble, above Try again and the composer. See
+              `aiDown` in useAITutor for when it is drawn. */}
+          {aiDown && <AiDownNote className="px-1" text={t("errors.aiDownShort")} />}
           {canRetry && (
             <div className="flex justify-start">
               <button type="button" onClick={retryLast} disabled={loading}

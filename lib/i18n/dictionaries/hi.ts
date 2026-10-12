@@ -773,6 +773,9 @@ const hi: Dictionary = {
     // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
     // /upload, and only when /api/health/ai itself has answered "down".
     aiDownNote: "यह समस्या हमारी तरफ़ है, आपके कनेक्शन की नहीं। यह कोशिश आपके प्लान में नहीं गिनी गई, आपने जो लिखा वह यहीं है, और आपके सेव किए कार्ड अब भी काम करते हैं।",
+    // w57 outage-screens: the same line for the tutor sheet, /solve and the
+    // voice tutor, where nothing was typed into a box that could be lost.
+    aiDownShort: "यह समस्या हमारी तरफ़ है, आपके कनेक्शन की नहीं। यह आपके प्लान में नहीं गिना गया, और आपके सेव किए कार्ड अब भी काम करते हैं।",
   },
   settings: {
     title: "सेटिंग्स",
@@ -1692,6 +1695,10 @@ const hi: Dictionary = {
       errDayGlobal: "मुफ़्त डेमो आज की सीमा तक पहुँच गया है। आगे बढ़ने के लिए मुफ़्त खाता बनाइए — वह भी मुफ़्त है।",
       errUnavailable: "डेमो अभी उपलब्ध नहीं है। पैक बनाने के लिए मुफ़्त खाता बनाइए।",
       failed: "यह नहीं हो पाया। थोड़ी देर में दोबारा कोशिश कीजिए।",
+      // w57 outage-screens: under that sentence when the failure is an outage
+      // and /api/health/ai has said so. The account button beside it leads to
+      // the same failure, which is what the middle sentence is for.
+      aiDownNote: "यह समस्या हमारी तरफ़ है, आपके कनेक्शन या आपके नोट्स की नहीं। पैक बनाना अभी सबके लिए रुका हुआ है, खाता होने पर भी। आपके नोट्स इसी बॉक्स में रहेंगे।",
       createAccount: "मुफ़्त खाता बनाएँ",
       saveHeading: {
         one: "मेरा {count} कार्ड सेव करें — मुफ़्त।",

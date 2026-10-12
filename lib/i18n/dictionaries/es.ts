@@ -780,6 +780,9 @@ const es: Dictionary = {
     // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
     // /upload, and only when /api/health/ai itself has answered "down".
     aiDownNote: "Esto es cosa nuestra, no de tu conexión. Este intento no se ha descontado de tu plan, lo que escribiste sigue aquí y tus tarjetas guardadas siguen funcionando.",
+    // w57 outage-screens: the same line for the tutor sheet, /solve and the
+    // voice tutor, where nothing was typed into a box that could be lost.
+    aiDownShort: "Esto es cosa nuestra, no de tu conexión. No se ha descontado de tu plan y tus tarjetas guardadas siguen funcionando.",
   },
   settings: {
     title: "Ajustes",
@@ -1699,6 +1702,10 @@ const es: Dictionary = {
       errDayGlobal: "La demo gratuita ha llegado al límite de hoy. Crea una cuenta gratis para seguir — también es gratis.",
       errUnavailable: "La demo no está disponible ahora mismo. Crea una cuenta gratis para hacer un pack.",
       failed: "No ha funcionado. Inténtalo de nuevo en un momento.",
+      // w57 outage-screens: under that sentence when the failure is an outage
+      // and /api/health/ai has said so. The account button beside it leads to
+      // the same failure, which is what the middle sentence is for.
+      aiDownNote: "Esto es cosa nuestra, no de tu conexión ni de tus apuntes. Ahora mismo la creación de packs está en pausa para todo el mundo, también con una cuenta. Tus apuntes se quedan en este cuadro.",
       createAccount: "Crear una cuenta gratis",
       saveHeading: {
         one: "Guardar mi {count} tarjeta — gratis.",

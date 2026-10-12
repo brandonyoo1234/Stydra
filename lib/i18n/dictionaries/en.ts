@@ -1090,6 +1090,9 @@ const en = {
     // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
     // /upload, and only when /api/health/ai itself has answered "down".
     aiDownNote: "This is on our side, not your connection. This try was not counted against your plan, what you entered is still here, and your saved cards still work.",
+    // w57 outage-screens: the same line for the tutor sheet, /solve and the
+    // voice tutor, where nothing was typed into a box that could be lost.
+    aiDownShort: "This is on our side, not your connection. It was not counted against your plan, and your saved cards still work.",
   },
   settings: {
     title: "Settings",
@@ -2249,6 +2252,10 @@ const en = {
       errDayGlobal: "The free demo has hit today’s limit. Create a free account to keep going — it’s still free.",
       errUnavailable: "The demo is temporarily unavailable. Create a free account to build a pack.",
       failed: "That didn’t work. Please try again in a moment.",
+      // w57 outage-screens: under that sentence when the failure is an outage
+      // and /api/health/ai has said so. The account button beside it leads to
+      // the same failure, which is what the middle sentence is for.
+      aiDownNote: "This is on our side, not your connection or your notes. Making packs is paused for everyone right now, with an account too. Your notes stay in this box.",
       createAccount: "Create a free account",
       saveHeading: {
         one: "Save my {count} card — free.",

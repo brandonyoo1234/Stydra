@@ -748,6 +748,9 @@ const ja: Dictionary = {
     // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
     // /upload, and only when /api/health/ai itself has answered "down".
     aiDownNote: "これはこちら側の問題で、お使いの接続のせいではありません。今回の試行はプランの利用回数に数えられていません。入力した内容はそのまま残っていて、保存済みのカードも引き続き使えます。",
+    // w57 outage-screens: the same line for the tutor sheet, /solve and the
+    // voice tutor, where nothing was typed into a box that could be lost.
+    aiDownShort: "これはこちら側の問題で、お使いの接続のせいではありません。プランの利用回数には数えられていません。保存済みのカードも引き続き使えます。",
   },
   settings: {
     title: "設定",
@@ -1645,6 +1648,10 @@ const ja: Dictionary = {
       errDayGlobal: "無料デモは本日の上限に達しました。続けるには無料アカウントを作成してください——こちらも無料です。",
       errUnavailable: "デモは一時的に利用できません。パックを作るには無料アカウントを作成してください。",
       failed: "うまくいきませんでした。少し待ってからもう一度お試しください。",
+      // w57 outage-screens: under that sentence when the failure is an outage
+      // and /api/health/ai has said so. The account button beside it leads to
+      // the same failure, which is what the middle sentence is for.
+      aiDownNote: "これはこちら側の問題で、お使いの接続やノートのせいではありません。現在、パックの作成はすべての方について一時停止しており、アカウントがあっても同じです。ノートはこの入力欄に残ります。",
       createAccount: "無料アカウントを作る",
       saveHeading: { other: "カード{count}枚を保存する——無料です。" },
       saveBody: "無料アカウントを作れば、このパックがライブラリに入ります。間隔反復、クイズ、そしてこのパックについて答える AI チューターつきで使えます。",

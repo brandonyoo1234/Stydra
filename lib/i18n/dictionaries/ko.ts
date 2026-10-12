@@ -859,6 +859,9 @@ const ko: Dictionary = {
     // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
     // /upload, and only when /api/health/ai itself has answered "down".
     aiDownNote: "지금은 저희 쪽 문제이며, 인터넷 연결 문제가 아닙니다. 이번 시도는 플랜 사용량에 포함되지 않았고, 입력한 내용은 그대로 있으며, 저장한 카드는 계속 공부할 수 있습니다.",
+    // w57 outage-screens: the same line for the tutor sheet, /solve and the
+    // voice tutor, where nothing was typed into a box that could be lost.
+    aiDownShort: "지금은 저희 쪽 문제이며, 인터넷 연결 문제가 아닙니다. 플랜 사용량에 포함되지 않았고, 저장한 카드는 계속 공부할 수 있습니다.",
   },
   settings: {
     title: "설정",
@@ -1794,6 +1797,10 @@ const ko: Dictionary = {
       errDayGlobal: "무료 데모가 오늘 한도에 도달했습니다. 무료 계정을 만들면 계속할 수 있습니다 — 여전히 무료입니다.",
       errUnavailable: "데모를 일시적으로 쓸 수 없습니다. 무료 계정을 만들어 팩을 만들어 보세요.",
       failed: "실행하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      // w57 outage-screens: under that sentence when the failure is an outage
+      // and /api/health/ai has said so. The account button beside it leads to
+      // the same failure, which is what the middle sentence is for.
+      aiDownNote: "지금은 저희 쪽 문제이며, 인터넷 연결이나 필기 문제가 아닙니다. 지금은 모든 분께 팩 만들기가 잠시 멈춰 있고, 계정이 있어도 마찬가지입니다. 필기는 이 입력란에 그대로 있습니다.",
       createAccount: "무료 계정 만들기",
       saveHeading: { other: "내 카드 {count}장 저장하기 — 무료." },
       saveBody: "무료 계정을 만들면 이 팩이 내 라이브러리에 들어가고, 간격 반복과 퀴즈, 그리고 이 팩에 대해 답해 주는 AI 튜터까지 함께 붙습니다.",

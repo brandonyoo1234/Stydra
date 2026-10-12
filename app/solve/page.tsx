@@ -32,6 +32,8 @@ import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { clearSolve, readSolve, saveSolve } from "@/lib/solve-store";
 import { Icon } from "@/components/Icon";
 import { SolveToPack } from "@/components/SolveToPack";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
@@ -213,6 +215,21 @@ export default function SolvePage() {
     setErrorText(message);
     setUpsell(kind);
   }
+  /**
+   * The route's code for a failed solve, beside the sentence it was drawn as.
+   *
+   * Kept as a pair because `error` has other writers: a photo that is too
+   * large, a file that would not load. The note below is about this failure
+   * and no other, so it is drawn only while the red box still holds the very
+   * sentence this code came with. A quota never gets here: both quota codes
+   * return before the throw and go to the amber wall.
+   */
+  const [failure, setFailure] = useState<{ code: string | null; message: string } | null>(null);
+  // "This is on our side", under the red box. "Couldn't reach the AI just
+  // now. Try again in a moment." reads as the student's own connection. Asked
+  // of /api/health/ai only once such a failure is on screen, and said only
+  // when the route itself answers "down".
+  const aiDown = useAiDown(isAiOutageCode(failure?.code) && error !== null && !upsell && error === failure?.message);
   const [userId, setUserId] = useState<string | null>(null);
   // Kept beside the id and read only by the upgrade prompt below: it goes into
   // the Lemon Squeezy URL so the form is prefilled at the refusal. Resolved
@@ -476,6 +493,10 @@ export default function SolvePage() {
     setSolutionTruncated(false);
     setShowSolution(false);
     setArrivedThisVisit(true);
+    // What the route refused this run with, for the catch to write beside the
+    // sentence. A local and not a write at the throw: the catch is where
+    // `mine()` is asked, and a withdrawn run writes neither.
+    let refused: { code: string | null; message: string } | null = null;
 
     try {
       // Inside the try, not above it with the rest of the reset: everything
@@ -568,7 +589,9 @@ export default function SolvePage() {
           setError(apiErrorMessage(r, t, "errors.failed"), r.code === "quota_solve_free" ? "free" : "plan");
           return;
         }
-        throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
+        const message = apiErrorMessage(r, t, "errors.failed");
+        refused = { code: r.code ?? null, message };
+        throw new UserFacingError(message);
       }
       const data = r.data;
 
@@ -598,6 +621,9 @@ export default function SolvePage() {
       // watching — but only shown to a student who is still asking.
       if (!mine()) return;
       setError(userMessage(err, t("common.error")));
+      // Null for a failure that never got an answer from the route, so an
+      // earlier outage's code cannot be read against this one's sentence.
+      setFailure(refused);
     } finally {
       // In a finally, not after the catch: a throw from inside the catch is
       // the one path that skipped this, and the button is disabled while the
@@ -788,6 +814,9 @@ export default function SolvePage() {
             <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
           </div>
         )}
+        {/* Under the red box and never under the amber wall: `aiDown` is
+            false whenever `upsell` is set. */}
+        {aiDown && <AiDownNote className="mt-3" text={t("errors.aiDownShort")} />}
 
         {/* Results. Drawn on the hint alone: the wall above takes the picker
             away and leaves this, so a spent month does not cost a student the

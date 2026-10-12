@@ -746,6 +746,9 @@ const zh: Dictionary = {
     // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
     // /upload, and only when /api/health/ai itself has answered "down".
     aiDownNote: "这是我们这边的问题，不是你的网络。这次尝试没有计入你的方案用量，你输入的内容还在，已保存的卡片也照常可用。",
+    // w57 outage-screens: the same line for the tutor sheet, /solve and the
+    // voice tutor, where nothing was typed into a box that could be lost.
+    aiDownShort: "这是我们这边的问题，不是你的网络。这次没有计入你的方案用量，已保存的卡片也照常可用。",
   },
   settings: {
     title: "设置",
@@ -1643,6 +1646,10 @@ const zh: Dictionary = {
       errDayGlobal: "免费演示已达到今天的上限。创建免费账号继续使用——同样免费。",
       errUnavailable: "演示暂时不可用。创建免费账号来做一个学习包。",
       failed: "没成功。请稍后再试一次。",
+      // w57 outage-screens: under that sentence when the failure is an outage
+      // and /api/health/ai has said so. The account button beside it leads to
+      // the same failure, which is what the middle sentence is for.
+      aiDownNote: "这是我们这边的问题，不是你的网络，也不是你的笔记。目前所有人都暂时无法生成学习包，注册账号后也一样。你的笔记会留在这个输入框里。",
       createAccount: "创建免费账号",
       saveHeading: { other: "保存我的 {count} 张卡片——免费。" },
       saveBody: "创建一个免费账号，这个学习包就会进入你的库，还带上间隔重复、测验，以及一位就着这个包回答你问题的 AI 导师。",

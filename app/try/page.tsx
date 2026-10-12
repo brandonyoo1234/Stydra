@@ -84,6 +84,8 @@ import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { demoRetryOffered } from "@/lib/demo-retry";
+import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
+import { AiDownNote } from "@/components/AiDownNote";
 import {
   demoNotesHint,
   demoCharsToGo,
@@ -597,6 +599,21 @@ export default function TryPage() {
   // what every edit, every new run and every door already clears, so this is
   // written in the two places that can set that one and nowhere else.
   const [offerRetry, setOfferRetry] = useState(false);
+  /**
+   * The route's code for that failure, when it sent one. Read only beside
+   * `offerAccount`, like `offerRetry`, and written in the same two places.
+   *
+   * It is what tells an outage from a cap. Both raise the account button, and
+   * for a cap the button is the way on. For an outage it leads to /upload and
+   * the same failure, and "Couldn't reach the AI just now" above it reads as
+   * the visitor's own connection. So when the code is an outage code the
+   * health route is asked once, and when it answers "down" the alert says
+   * whose side this is on, that an account does not get past it, and that the
+   * notes are still in the box. Nothing is asked before a failure, and a cap
+   * (`demo_ip_used`, `demo_day_global`, a burst) never asks at all.
+   */
+  const [failCode, setFailCode] = useState<string | null>(null);
+  const aiDown = useAiDown(isAiOutageCode(failCode) && offerAccount && error !== null);
   const [title, setTitle] = useState("");
   const [cards, setCards] = useState<Flashcard[]>([]);
   /**
@@ -1429,6 +1446,7 @@ export default function TryPage() {
         // "Try again" in the alert re-runs the build, and what failed here is
         // the reading of a photograph: the box holds whatever it held before.
         setOfferRetry(false);
+        setFailCode(answer.code ?? null);
         revealError("nearest");
         return;
       }
@@ -1852,6 +1870,7 @@ export default function TryPage() {
       setError({ text: userMessage(err, t("growth.try.failed")), aboutNotes: !ours });
       setOfferAccount(ours);
       setOfferRetry(demoRetryOffered(ours, refusal));
+      setFailCode(refusal);
       // What the press produced, on screen either way: the cards that arrived
       // before the drop, with the panel that keeps them under them — or the
       // refusal, which sits under the buttons where a phone has already run
@@ -2816,6 +2835,8 @@ export default function TryPage() {
                 {t("growth.try.makeTopicInstead", { topic: topicOffer.topic })}
               </button>
             )}
+            {/* Under the sentence and above the two buttons, which stay. */}
+            {aiDown && <AiDownNote className="mt-3" text={t("growth.try.aiDownNote")} />}
             {/*
               Withheld when a pack survived, because the panel under the cards
               is already making this offer with better words and the right

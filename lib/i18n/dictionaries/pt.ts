@@ -780,6 +780,9 @@ const pt: Dictionary = {
     // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
     // /upload, and only when /api/health/ai itself has answered "down".
     aiDownNote: "O problema é do nosso lado, não da sua conexão. Esta tentativa não foi descontada do seu plano, o que você digitou continua aqui e seus cartões salvos continuam funcionando.",
+    // w57 outage-screens: the same line for the tutor sheet, /solve and the
+    // voice tutor, where nothing was typed into a box that could be lost.
+    aiDownShort: "O problema é do nosso lado, não da sua conexão. Nada foi descontado do seu plano e seus cartões salvos continuam funcionando.",
   },
   settings: {
     title: "Configurações",
@@ -1699,6 +1702,10 @@ const pt: Dictionary = {
       errDayGlobal: "A demonstração grátis atingiu o limite de hoje. Crie uma conta grátis para continuar — também é grátis.",
       errUnavailable: "A demonstração está indisponível no momento. Crie uma conta grátis para montar um pacote.",
       failed: "Não deu certo. Tente de novo em um instante.",
+      // w57 outage-screens: under that sentence when the failure is an outage
+      // and /api/health/ai has said so. The account button beside it leads to
+      // the same failure, which is what the middle sentence is for.
+      aiDownNote: "O problema é do nosso lado, não da sua conexão nem das suas anotações. A criação de pacotes está pausada para todo mundo neste momento, com conta também. Suas anotações continuam nesta caixa.",
       createAccount: "Criar uma conta grátis",
       saveHeading: {
         one: "Salvar meu {count} cartão — de graça.",

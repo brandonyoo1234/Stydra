@@ -365,24 +365,27 @@ function notesModeHash(locale: Locale): string {
  * dictionaries is the change you intended, and paste the new hash in.
  */
 const NOTES_MODE_SHA: Record<Locale, string> = {
-  en: "afc0dfeebf344540",
-  es: "40b06ddc50740524",
-  fr: "e6d21fa85720105e",
+  // w57 outage-screens: all ten moved because the page draws one more line,
+  // growth.try.aiDownNote, under an outage. Each dictionary gained that key
+  // and no notes line changed (the diff of each file is additions only).
+  en: "a4ec6eda7c277ee2",
+  es: "61c29faa6a5e1e94",
+  fr: "e0cf01677b79a1ff",
   // w50: /try's pack word moved to the one the rest of pt.ts uses
   // (pack → pacote); nothing else in pt's notes lines changed.
-  pt: "32d0b0430b2d7a91",
-  de: "c62669801683ba72",
-  hi: "ee32d9f5f3ea6f0b",
-  zh: "963015f6a88e42b9",
-  ja: "cff43e3468e1494f",
+  pt: "1dc74b4a80f1e474",
+  de: "a960e554e84d7409",
+  hi: "cdefa9d4ad4ef68d",
+  zh: "68520fac528deeb3",
+  ja: "17721bcba62db4de",
   // w50 ko-register: the Korean notes lines that stated things in 해요체
   // (uploadNudge, signedInNotice, willTrim, saveReassureEmail and the other
   // statements) now end in 합쇼체 like the lines beside them, held by
   // tests/ko-register; no meaning changed.
-  ko: "47616f4f11496cd4",
+  ko: "d12ce6df42c61c37",
   // w23: planNote's pack word moved to the one the rest of si.ts uses
   // (පැක් එක → පැකේජය); nothing else in si's notes lines changed.
-  si: "03ae1cb1b71a2b03",
+  si: "0fdf76729bc646c0",
 };
 
 test("notes mode's copy is byte-for-byte what it was", () => {

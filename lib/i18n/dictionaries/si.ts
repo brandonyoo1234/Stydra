@@ -782,6 +782,9 @@ const si: Dictionary = {
     // w56 ai-down-notice: drawn under errors.aiUnavailable / errors.aiBusy on
     // /upload, and only when /api/health/ai itself has answered "down".
     aiDownNote: "මෙය අපේ පැත්තේ ගැටලුවක්, ඔබේ සම්බන්ධතාවයේ නොවේ. මෙම උත්සාහය ඔබේ සැලැස්මට ගණන් කළේ නැත, ඔබ ඇතුළත් කළ දේ තවමත් මෙහි ඇත, සුරැකි කාඩ්පත් තවමත් වැඩ කරයි.",
+    // w57 outage-screens: the same line for the tutor sheet, /solve and the
+    // voice tutor, where nothing was typed into a box that could be lost.
+    aiDownShort: "මෙය අපේ පැත්තේ ගැටලුවක්, ඔබේ සම්බන්ධතාවයේ නොවේ. එය ඔබේ සැලැස්මට ගණන් කළේ නැත, සුරැකි කාඩ්පත් තවමත් වැඩ කරයි.",
   },
   settings: {
     title: "සැකසුම්",
@@ -1704,6 +1707,10 @@ const si: Dictionary = {
       errDayGlobal: "නොමිලේ ආදර්ශනය අද දිනයේ සීමාවට පැමිණ ඇත. දිගටම කරගෙන යාමට නොමිලේ ගිණුමක් සාදන්න — එයත් නොමිලේමයි.",
       errUnavailable: "ආදර්ශනය තාවකාලිකව නොමැත. පැකේජයක් සෑදීමට නොමිලේ ගිණුමක් සාදන්න.",
       failed: "එය සාර්ථක නොවීය. මොහොතකින් නැවත උත්සාහ කරන්න.",
+      // w57 outage-screens: under that sentence when the failure is an outage
+      // and /api/health/ai has said so. The account button beside it leads to
+      // the same failure, which is what the middle sentence is for.
+      aiDownNote: "මෙය අපේ පැත්තේ ගැටලුවක්, ඔබේ සම්බන්ධතාවයේ හෝ ඔබේ සටහන්වල නොවේ. පැකේජ සෑදීම දැනට සියලු දෙනාටම නතර වී ඇත, ගිණුමක් තිබුණත් එසේමය. ඔබේ සටහන් මෙම කොටුවේම පවතී.",
       createAccount: "නොමිලේ ගිණුමක් සාදන්න",
       saveHeading: {
         one: "මගේ කාඩ්පත {count} සුරකින්න — නොමිලේ.",
