@@ -81,9 +81,12 @@ test("Cancel and Save are in the bar, not in the title's row", () => {
     const { at } = buttonFor(PAGE, fn);
     assert.ok(at > open && at < close, `${fn}'s button is outside the bar that stays on screen`);
   }
-  // The title's row: from the field to the row of study buttons under it.
+  // The title's row: from the field to the first row under it that is drawn
+  // only outside the editor. That was the study buttons; it is the exam
+  // countdown since a set date is shown above them, with a button of its own
+  // that the field never shares a row with (tests/pack-exam-date.test.ts).
   const field = PAGE.indexOf('aria-label={t("common.packTitle")}');
-  const row = PAGE.indexOf("{!editMode && (", field);
+  const row = PAGE.indexOf("{!editMode && ", field);
   assert.ok(field >= 0 && row > field, "the title field or the row under it moved; this test reads between them");
   const header = PAGE.slice(field, row);
   assert.ok(!/<button/.test(header), "a button shares the title's row again, and the field pays for it in width");

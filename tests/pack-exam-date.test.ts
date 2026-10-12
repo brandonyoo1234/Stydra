@@ -17,6 +17,9 @@
  *  3. On the sample, the date is also kept as the onboarding answer
  *     (lib/exam-intent.ts) so the first pack of their own gets it, and the row
  *     does not ask a student whose onboarding answer is already waiting.
+ *  4. Once there is a date, the countdown and a button to the plan are drawn
+ *     under the title. Before that, a pack with an exam two days off, or one
+ *     already sat, opened on the same first screen as a pack with none.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -35,6 +38,18 @@ function body(opening: string): string {
 
 const SAVE = body("async function saveExamDateHere(date: string = examInputHere): Promise<boolean> {");
 const FROM_ROW = body("async function saveExamDateFromTopRow() {");
+/** What "go to the plan" does, shared by the row's Save and the row's button. */
+const GO = body("function goToPlanHeading(heading: HTMLElement | null) {");
+
+/**
+ * The row under the title once a date is set: the countdown and a way to the
+ * plan, on the first screen instead of under every card.
+ */
+function examRow(): { at: number; jsx: string } {
+  const at = PAGE.indexOf("{!editMode && userId && examDate && (");
+  assert.notEqual(at, -1, "with a date set, nothing under the pack's header says so");
+  return { at, jsx: block(PAGE, at) };
+}
 
 /** The row under the header: from its prompt to the Save beside its field. */
 function topRow(): string {
@@ -83,16 +98,49 @@ test("a followed save scrolls the plan's heading into view and focuses it", () =
   const fx = followEffect();
   assert.match(fx, /if \(!examDate \|\| !followDateToPlan\.current\) return;/);
   assert.match(fx, /followDateToPlan\.current = false/, "the flag is never lowered, so every later date moves the page");
-  assert.match(fx, /planHeadingRef\.current/);
+  assert.match(fx, /goToPlanHeading\(planHeadingRef\.current\)/, "the effect no longer goes to the plan's heading");
   assert.match(
-    fx,
-    /\.scrollIntoView\(\{ behavior: scrollBehavior\(\)/,
+    GO,
+    /heading\.scrollIntoView\(\{ behavior: scrollBehavior\(\)/,
     "the plan is not brought into view, or is without asking how this reader wants a scroll to move",
   );
-  assert.match(fx, /\.focus\(/, "focus stays on <body> after the row unmounts");
+  assert.match(GO, /heading\.focus\(\{ preventScroll: true \}\)/, "focus stays on <body> after the row unmounts");
   // And it runs when the date arrives, which is when the section mounts.
   const at = PAGE.indexOf(fx) + fx.length;
   assert.match(PAGE.slice(at, at + 20), /^, \[examDate\]\);/);
+});
+
+test("a set exam date is counted down under the pack's title", () => {
+  const { at, jsx } = examRow();
+  // Under the title's line of counts and above the Study buttons. Not in the
+  // ask row's place under those buttons: on a 320x568 phone they run to the
+  // foot of the first screen, and a row there was measured 667 px down.
+  const counts = PAGE.indexOf('t("pack.hardStat"');
+  const study = PAGE.indexOf('t("pack.studyToday"', counts);
+  assert.ok(counts !== -1 && study !== -1, "the title's counts or the Study button under them is gone");
+  assert.ok(counts < at && at + jsx.length < study, "the countdown is not between the title and the Study buttons");
+  assert.ok(at < PAGE.indexOf('t("pack.setExamPrompt")'), "the countdown has moved under the buttons, off a small phone's first screen");
+  assert.match(jsx, /<ExamPill daysLeft=\{daysLeft\} \/>/, "the row draws something other than the shared pill");
+  // The first screen and the plan section: two, and the plan's was the only one.
+  assert.equal([...PAGE.matchAll(/<ExamPill\b/g)].length, 2, "the pack page draws the pill once, or a third time");
+  assert.ok(PAGE.indexOf('id="pack-study-plan-title"') > at + jsx.length, "the plan section is above the row that leads to it");
+});
+
+test("the button beside the countdown goes to the plan the way the row's Save did", () => {
+  const { jsx } = examRow();
+  const at = jsx.indexOf("<button");
+  assert.notEqual(at, -1, "the countdown has no way to the plan beside it");
+  const button = tag(jsx, at);
+  assert.match(button, /onClick=\{\(\) => goToPlanHeading\(planHeadingRef\.current\)\}/);
+  assert.match(button, /\bmin-h-11\b/, "the button is shorter than a 44 px tap area");
+  assert.match(jsx.slice(at), /\{t\("pack\.studyPlan"\)\}/, "the button is not named for the section it goes to");
+  // And where it goes is the heading itself: scrolled to, then focused without
+  // a second jump.
+  assert.match(GO, /if \(!heading\) return;/);
+  assert.ok(
+    GO.indexOf("heading.scrollIntoView(") < GO.indexOf("heading.focus({ preventScroll: true })"),
+    "focus lands before the scroll, so the page jumps and the scroll has nothing to do",
+  );
 });
 
 test("the heading can take that focus", () => {

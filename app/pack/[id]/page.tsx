@@ -1861,6 +1861,21 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   return <PackScreen key={id} id={id} />;
 }
 
+/**
+ * Bring the Study plan's heading into view and put focus on it.
+ *
+ * Two callers: the Save of the row that asks for an exam date, and the button
+ * beside the countdown under the title once there is one.
+ */
+function goToPlanHeading(heading: HTMLElement | null) {
+  if (!heading) return;
+  heading.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+  // `preventScroll`, or the focus jumps the page there and the scroll above
+  // has nothing left to do — which is right for a reader who asked for no
+  // motion and is what `scrollBehavior()` already gives them.
+  heading.focus({ preventScroll: true });
+}
+
 function PackScreen({ id }: { id: string }) {
   const leaveSignal = useLeaveSignal();
   // The path segment is a string; a pack id is an integer. One parse, here, and
@@ -2114,13 +2129,7 @@ function PackScreen({ id }: { id: string }) {
   useEffect(() => {
     if (!examDate || !followDateToPlan.current) return;
     followDateToPlan.current = false;
-    const heading = planHeadingRef.current;
-    if (!heading) return;
-    heading.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
-    // `preventScroll`, or the focus jumps the page there and the scroll above
-    // has nothing left to do — which is right for a reader who asked for no
-    // motion and is what `scrollBehavior()` already gives them.
-    heading.focus({ preventScroll: true });
+    goToPlanHeading(planHeadingRef.current);
   }, [examDate]);
   // Collab
   const [isOwner, setIsOwner] = useState(false);
@@ -3952,6 +3961,30 @@ function PackScreen({ id }: { id: string }) {
                     screen now, in the PackEditBar after the last card. */}
               </div>
 
+              {/* ── The exam, once there is one ────────────────────
+                  Saving a date used to leave this screen exactly as a pack
+                  with no exam: the only countdown was in the Study plan
+                  section, under the guide and every card, so an exam two days
+                  off, or one already sat, was something a student scrolled to
+                  the foot of the page to be told. The pill is the dashboard
+                  card's, and the button beside it goes where the Save of the
+                  row that asks for a date goes. The date is still changed
+                  down there, next to the plan it would rewrite.
+
+                  Above the buttons rather than in that row's place under
+                  them: on a 320x568 phone the buttons run to the foot of the
+                  first screen, and the row under them was measured 667 px
+                  down. */}
+              {!editMode && userId && examDate && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <ExamPill daysLeft={daysLeft} />
+                  <button type="button" onClick={() => goToPlanHeading(planHeadingRef.current)}
+                    className="btn-ghost flex min-h-11 items-center gap-2 px-4 py-2 text-sm">
+                    {t("pack.studyPlan")} <Icon name="chevronDown" size={16} />
+                  </button>
+                </div>
+              )}
+
               {!editMode && (
                 <div className="flex gap-2 flex-wrap mt-4">
                     {/* Today's cards on the bright button once the pack has a
@@ -4269,8 +4302,8 @@ function PackScreen({ id }: { id: string }) {
                 to one can only count down to a date somebody typed.
 
                 Only while there isn't one: once a date is set this row has
-                nothing left to ask, and the countdown, the plan and the change
-                -date button are all in the section that date unlocks. */}
+                nothing left to ask, and the countdown is drawn under the
+                title with a button to the section that date unlocks. */}
             {!editMode && userId && !examDate && !(isSample && examIntentHeld) && (
               <div className="mb-6 flex flex-wrap items-center gap-2">
                 {!settingExamHere && (
@@ -4792,16 +4825,19 @@ function PackScreen({ id }: { id: string }) {
             )}
 
             {/* ── Study Plan ───────────────────────────────────────
-                Gated on a date now. The ask moved up under the header, and
-                what is left here is everything that needs one: the countdown,
-                the plan, and the button that changes it. A heading and a blurb
-                over an empty space is not a second place to ask. */}
+                Gated on a date now. The ask moved up under the header, and the
+                countdown is drawn a first time under the title with a button
+                that comes here. What is left here is everything that needs a date: the
+                countdown again beside Generate, the plan, and the button that
+                changes it. A heading and a blurb over an empty space is not a
+                second place to ask. */}
             {!editMode && examDate && (
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    {/* `tabIndex={-1}` so the Save of the row under the header
-                        can put focus here — see `followDateToPlan`. */}
+                    {/* `tabIndex={-1}` so focus can be put here, by the Save
+                        of the row under the header and by the button beside
+                        the countdown under the title — see `goToPlanHeading`. */}
                     <h2 ref={planHeadingRef} tabIndex={-1} id="pack-study-plan-title" className="font-display text-2xl sm:text-3xl font-semibold">{t("pack.studyPlan")}</h2>
                     <p className="text-sm mt-0.5" style={{ color: S.muted }}>
                       {t("pack.studyPlanBlurb")}
