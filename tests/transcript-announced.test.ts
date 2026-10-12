@@ -155,7 +155,11 @@ test("the status the orb shows is the status a live region reads", () => {
   // empty sibling with the role on it announces an empty string, forever.
   const open = tag(voice, at);
   assert.doesNotMatch(open, /\/>$/, "an empty region has nothing to announce");
-  assert.match(voice.slice(at + open.length, voice.indexOf("</p>", at)), /^\s*\{statusText\}\s*$/);
+  // Since w58 what is shown is `shownStatus`: the status the handlers set, or
+  // the sentence naming the permission while a blocked microphone is at rest.
+  // Either way the region's one child is the text the student sees.
+  assert.match(voice.slice(at + open.length, voice.indexOf("</p>", at)), /^\s*\{shownStatus\}\s*$/);
+  assert.match(voice, /const shownStatus = [^;\n]* : statusText;/, "and it is the handlers' status whenever nothing overrides it");
 });
 
 // ── it is said in the reader's language ───────────────────────────────────

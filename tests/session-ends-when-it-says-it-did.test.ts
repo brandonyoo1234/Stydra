@@ -57,6 +57,7 @@ import assert from "node:assert/strict";
 
 import { retireRecognition, type SpeechRecognitionLike } from "../lib/speech-recognition";
 import { classifyBargeIn } from "../lib/barge-in";
+import { micRefused } from "../lib/mic-refusal";
 import { src, block, blockEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -213,6 +214,10 @@ function bind(world: World, rec: SpeechRecognitionLike) {
   const setPhase = (p: Phase) => { world.state.phase = p; log(`setPhase(${p})`); };
   const setStatusText = (s: string) => log(`setStatusText(${s})`);
   const setTranscript = (s: string) => log(`setTranscript(${JSON.stringify(s)})`);
+  // The microphone-blocked flag (w58) draws a sentence and an offer under the
+  // orb, so a recogniser that set it after End would be reaching the screen
+  // like any other: it is logged with the rest.
+  const setMicBlocked = (v: boolean) => log(`setMicBlocked(${v})`);
   const stopSpeaking = () => log("stopSpeaking()");
   const stopReply = () => log("stopReply()");
   const sendToAI = (text: string) => { world.sent.push(text); log(`sendToAI(${JSON.stringify(text)})`); };
@@ -242,7 +247,7 @@ function bind(world: World, rec: SpeechRecognitionLike) {
   ]);
   const onstart = compile(BODIES.onstart, [
     "micLiveRef", "activeRef", "setActive", "phaseRef", "setPhase", "setStatusText",
-    "setTranscript", "tRef",
+    "setTranscript", "tRef", "setMicBlocked",
   ]);
   const onend = compile(BODIES.onend, [
     "micLiveRef", "activeRef", "phaseRef", "startListeningRef", "bargeInBrokenRef",
@@ -253,7 +258,7 @@ function bind(world: World, rec: SpeechRecognitionLike) {
   ]);
   const onerror = compile(BODIES.onerror, [
     "e", "micLiveRef", "activeRef", "startListeningRef", "phaseRef", "bargeInBrokenRef",
-    "setStatusText", "setPhase", "tRef",
+    "setStatusText", "setPhase", "tRef", "setMicBlocked", "micRefused",
   ]);
 
   return {
@@ -264,7 +269,7 @@ function bind(world: World, rec: SpeechRecognitionLike) {
     ),
     onstart: () => onstart(
       world.micLiveRef, world.activeRef, setActive, world.phaseRef, setPhase,
-      setStatusText, setTranscript, tRef,
+      setStatusText, setTranscript, tRef, setMicBlocked,
     ),
     onend: () => onend(
       world.micLiveRef, world.activeRef, world.phaseRef, startListeningRef,
@@ -276,7 +281,7 @@ function bind(world: World, rec: SpeechRecognitionLike) {
     ),
     onerror: (ev: unknown) => onerror(
       ev, world.micLiveRef, world.activeRef, startListeningRef, world.phaseRef,
-      world.bargeInBrokenRef, setStatusText, setPhase, tRef,
+      world.bargeInBrokenRef, setStatusText, setPhase, tRef, setMicBlocked, micRefused,
     ),
   };
 }

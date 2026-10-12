@@ -47,6 +47,7 @@ import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { Icon } from "@/components/Icon";
 import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
+import { micAlreadyBlocked, micRefused, micRefusedThrow } from "@/lib/mic-refusal";
 
 /**
  * A pack as the subject menu draws it: a name, and the id to read it by. The
@@ -130,6 +131,42 @@ function SoundWave({ active }: { active: boolean }) {
         />
       ))}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The typed tutor, offered where the spoken one cannot run
+// ---------------------------------------------------------------------------
+/**
+ * "The text AI tutor works here." and the button that opens it.
+ *
+ * One component because the sentence is said in two places and has to mean the
+ * same thing in both: on the panel for a browser with no speech recognition,
+ * and under the orb when the microphone has been blocked. In either the
+ * student came to talk to a tutor and cannot, and the typed one needs neither
+ * a recogniser nor a permission.
+ *
+ * The button opens the tutor where the student is standing. It was a link to
+ * Home, and Home does not open the tutor: on a phone the typed tutor is a
+ * sheet that comes up on this event and nothing else (app/loading-wrapper.tsx
+ * listens, on every signed-in screen but /auth and /onboarding, this one
+ * included), so the press landed on Home with the sheet shut and the row that
+ * opens it two screens down. At the rail's width the same event expands a
+ * collapsed rail and is otherwise nothing. Dressed as the link it replaced:
+ * the sentence it ends has not changed. `tap-tall` beside `tap` is what makes
+ * the one line of `text-sm` answer a thumb over 44px.
+ */
+function TextTutorOffer({ className }: { className: string }) {
+  const { t } = useI18n();
+  return (
+    <p className={className} style={{ color: S.prose }}>
+      {t("voiceTutor.textTutorHere")}{" "}
+      <button type="button" data-open-text-tutor
+        onClick={() => window.dispatchEvent(new CustomEvent("open-ai-tutor"))}
+        className="relative tap tap-tall inline cursor-pointer bg-transparent p-0 text-left font-medium underline underline-offset-4" style={{ color: S.accent }}>
+        {t("voiceTutor.openTextTutor")}
+      </button>
+    </p>
   );
 }
 
@@ -223,6 +260,29 @@ function VoiceTutorInner() {
   // lecture…", which is a promise with an expiry date.
   const [idleKey, setIdleKey] = useState<IdleKey>(isLectureMode ? "voiceTutor.startingLecture" : "voiceTutor.tapToStart");
   const [active, setActive] = useState(false);
+  /**
+   * The browser refused the microphone, as opposed to failing to open it.
+   *
+   * A refusal is not asked about again: once a student has pressed Block (or a
+   * school laptop or an in-app browser has pressed it for them) every later
+   * `start()` is answered with the same refusal and no prompt. "Mic error, tap
+   * to retry" on that is a loop. While this is true the screen names the
+   * permission and offers the typed tutor under the orb; the next microphone
+   * that really opens (`onstart`) clears it.
+   */
+  const [micBlocked, setMicBlocked] = useState(false);
+  /**
+   * The Permissions API's answer, where there is one, read once on arrival.
+   * Only the lecture's auto-start reads it: that is the one place this screen
+   * spends a reply before the student has pressed anything, on a session that
+   * cannot go on past its first paragraph without a microphone.
+   */
+  const micKnownBlockedRef = useRef(false);
+  useEffect(() => {
+    let alive = true;
+    void micAlreadyBlocked().then((blocked) => { if (alive) micKnownBlockedRef.current = blocked; });
+    return () => { alive = false; };
+  }, []);
   // One array, two audiences. The model gets all of it — including the prompt
   // that starts a lecture, which it needs in order to continue one — and the
   // transcript below gets everything without `hidden`. They used to be the same
@@ -909,6 +969,19 @@ function VoiceTutorInner() {
         setIdleKey("voiceTutor.lectureUnavailable");
         return;
       }
+      // The seventh, and the only one that is about the student's device: the
+      // browser has already been told to block the microphone here. A lecture
+      // started anyway spends one of a free account's replies on a paragraph
+      // that ends by asking a question nobody can answer out loud. So it is
+      // not started, the permission is named and the typed tutor is offered;
+      // a browser that cannot say (no Permissions API, or one that has never
+      // been asked) starts the lecture as before and reports a refusal when
+      // the microphone gives one.
+      if (micKnownBlockedRef.current) {
+        setIdleKey("voiceTutor.tapToStart");
+        setMicBlocked(true);
+        return;
+      }
       // "Starting lecture…" stops being true the moment it does. Without this,
       // ending the session put the screen back on it, waiting for a second
       // lecture that this effect has already refused to start.
@@ -976,6 +1049,10 @@ Cover these, in order: ${topics.join(", ")}`;
       // this event is the first thing in the flow that knows the answer.
       activeRef.current = true;
       setActive(true);
+      // And a microphone that opened is not a blocked one, whatever the last
+      // attempt said. Before the early return below: a mic that comes back
+      // while the tutor is talking is as much an answer as any other.
+      setMicBlocked(false);
       // Not while the tutor is talking. This is now started during a reply so
       // the student can interrupt it, and a mic coming up is no longer the same
       // event as the screen switching to "listening" — relabelling the orb here
@@ -1050,17 +1127,35 @@ Cover these, in order: ${topics.join(", ")}`;
       // The reply plays on and the orb still interrupts; only talking over it
       // is lost, and the next turn's `startListening` reports the failure
       // properly if the mic is still broken by then.
+      //
+      // A refusal is recorded before that return, though, and not only after
+      // it: the reply plays on untouched, and the offer of the typed tutor is
+      // already under the orb when it ends, instead of arriving with the
+      // failure the next turn was always going to have.
+      const refused = micRefused(e.error);
+      if (refused) setMicBlocked(true);
       if (phaseRef.current === "speaking") { bargeInBrokenRef.current = true; return; }
-      setStatusText(tRef.current("voiceTutor.micError"));
+      // Two sentences, because they are two instructions. "Tap to retry" is
+      // true of a microphone that failed; a blocked one is never asked about
+      // again by the browser, so the retry it invites cannot work.
+      if (refused) setStatusText(tRef.current("live.micDenied"));
+      else setStatusText(tRef.current("voiceTutor.micError"));
       setPhase("idle");
     };
 
     try {
       rec.start();
-    } catch {
+    } catch (thrown) {
       // A fresh recogniser cannot already be running. A synchronous throw is a
       // refusal to start, and must not be reported as a session that opened.
-      setStatusText(tRef.current("voiceTutor.micError"));
+      // It carries no `error` code, only the exception: blocked if it is named
+      // `NotAllowedError`, and the generic line for anything else.
+      if (micRefusedThrow(thrown)) {
+        setMicBlocked(true);
+        setStatusText(tRef.current("live.micDenied"));
+      } else {
+        setStatusText(tRef.current("voiceTutor.micError"));
+      }
       setPhase("idle");
       return false;
     }
@@ -1159,6 +1254,15 @@ Cover these, in order: ${topics.join(", ")}`;
 
   const orb = orbAction(phase);
 
+  // What the status line says. While the microphone is blocked and nothing is
+  // going on, that is the sentence naming the permission, whichever path left
+  // the screen idle: the handler that heard the refusal writes it itself, but
+  // End session, the idle effect's re-translation on a language change and the
+  // lecture that was not started all write the ordinary idle prompt, and "Tap
+  // the orb to start" over a blocked microphone is the loop again. Derived
+  // here so it is also in the reader's language without a second effect.
+  const shownStatus = micBlocked && phase === "idle" ? t("live.micDenied") : statusText;
+
   /**
    * The tap, which raises the event the label named and nothing else.
    *
@@ -1228,24 +1332,7 @@ Cover these, in order: ${topics.join(", ")}`;
                 give them. Both gates are gone: the tutor is metered rather
                 than withheld, so the sentence is true for every account that
                 can read it. */}
-            <p className="mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
-              {t("voiceTutor.textTutorHere")}{" "}
-              {/* A button that opens the tutor where the student is standing.
-                  It was a link to Home, and Home does not open the tutor: on
-                  a phone the typed tutor is a sheet that comes up on this
-                  event and nothing else (app/loading-wrapper.tsx listens, on
-                  every signed-in screen but /auth and /onboarding, this one
-                  included), so the press landed on Home with the sheet shut
-                  and the row that opens it two screens down. At the rail's
-                  width the same event expands a collapsed rail and is
-                  otherwise nothing. Dressed as the link it replaces: the
-                  sentence it ends has not changed. */}
-              <button type="button" data-open-text-tutor
-                onClick={() => window.dispatchEvent(new CustomEvent("open-ai-tutor"))}
-                className="relative tap inline cursor-pointer bg-transparent p-0 text-left font-medium underline underline-offset-4" style={{ color: S.accent }}>
-                {t("voiceTutor.openTextTutor")}
-              </button>
-            </p>
+            <TextTutorOffer className="mt-3 max-w-[var(--measure)] text-sm leading-relaxed" />
           </div>
         </div>
       </main>
@@ -1440,13 +1527,20 @@ Cover these, in order: ${topics.join(", ")}`;
             time, over the top of itself. */}
         <div className="text-center space-y-2 max-w-xs">
           <p role="status" className="text-sm font-medium" style={{ color: phase === "listening" ? S.primary : S.muted, transition: "color var(--dur-base) var(--ease-out)" }}>
-            {statusText}
+            {shownStatus}
           </p>
           {transcript && (
             <p className="text-sm italic" style={{ color: S.prose }}>
               &ldquo;{transcript}&rdquo;
             </p>
           )}
+          {/* The way on when the microphone is blocked: the same sentence and
+              button the no-speech panel ends on. Outside the live region, so
+              the status above is announced once and this is found by reading
+              on. It stays through a reply that is still playing (the refusal
+              can arrive in the middle of one) and goes when a microphone
+              opens. */}
+          {micBlocked && <TextTutorOffer className="pt-2 text-sm leading-relaxed" />}
         </div>
 
         {/* Session toggle label */}
