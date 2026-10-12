@@ -55,7 +55,7 @@ import { inviteExpiryLine, readInvite, replaceInvite, revokeInvites } from "@/li
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
 import { membersBadge, membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
-import { dealOver, deckMilestone, deckProgress, deckTally, exitDecision, headerPosition, newDeal, onSecondLook, rateInDeal, recallPassDone, type Deal } from "@/lib/study-deck";
+import { dealOver, deckMilestone, deckProgress, deckTally, exitDecision, headerPosition, newDeal, onSecondLook, rateInDeal, recallMilestone, recallPassDone, type Deal } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
@@ -1597,12 +1597,11 @@ function RecallMode({
   }
 
   if (!card) return null;
-  // Cards with an answer behind them, counted as the bar counts them: what the
-  // header's two lines are read off. A card nothing graded is still a card
-  // passed.
-  const settled = current + (result ? 1 : 0);
-  // Halfway and the last card, in place of the tally. Not on the summary.
-  const milestone = showSummary ? null : deckMilestone({ done: settled, total });
+  // Halfway and the last card, in place of the tally. Not on the summary. Read
+  // off the card on screen and not off its verdict: a graded card stays up
+  // until Next, and it is not the last one for having been answered. See
+  // `recallMilestone`.
+  const milestone = showSummary ? null : recallMilestone(current, total);
 
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("pack.recallMode")}

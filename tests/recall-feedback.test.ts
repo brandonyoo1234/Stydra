@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { withoutComments, withoutCssComments } from "./strip-comments";
+import { recallMilestone } from "../lib/study-deck";
 
 const PAGE = withoutComments(readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8"));
 const CSS = withoutCssComments(readFileSync(join(import.meta.dirname, "../app/globals.css"), "utf8"));
@@ -100,13 +101,40 @@ test("Write mode's finish icon lands as the study screen's does", () => {
 });
 
 test("halfway and the last card are said in the tally's slot, which is sized for all three", () => {
-  assert.match(RECALL, /const settled = current \+ \(result \? 1 : 0\);/, "the lines count a card the moment it has a verdict, as the bar does");
-  assert.match(RECALL, /const milestone = showSummary \? null : deckMilestone\(\{ done: settled, total \}\)/);
+  assert.match(RECALL, /const milestone = showSummary \? null : recallMilestone\(current, total\);/, "the lines are read off the card on screen");
+  assert.doesNotMatch(RECALL, /deckMilestone\(/, "Write mode counts a graded card as passed while it is still on screen");
   const slot = RECALL.slice(RECALL.indexOf('<span className="tnum grid'), RECALL.indexOf("study-fx-fill"));
   assert.equal(slot.split('aria-hidden="true" className="invisible col-start-1 row-start-1"').length - 1, 3, "three sizers share the cell");
   assert.match(slot, /milestone \? \(\s*<span key=\{milestone\} className="study-fx-reveal col-start-1 row-start-1">/);
   assert.match(slot, /\{tally\.correct\} <Icon name="check"/, "the tally stays, and is what the slot reads between the two lines");
   assert.match(slot, /<span className="sr-only">\{t\("pack\.correct"\)\}<\/span>/);
+});
+
+/**
+ * "Last card" was said over the second-to-last one. Write mode keeps a graded
+ * card on screen, and the header counted it as passed the moment it had a
+ * verdict: "21 / 22" beside "Last card", above a button reading Next card, and
+ * on a deck of two the moment card 1 was graded. Whether the card is graded is
+ * not an input any more, so every card reads the same before and after it.
+ */
+test("Last card is said on the last card and on no other, graded or not", () => {
+  for (const total of [2, 3, 5, 6, 7, 22, 40]) {
+    const said = Array.from({ length: total }, (_, current) => recallMilestone(current, total));
+    assert.equal(said[total - 1], "last", `${total} cards: the last one is not called the last`);
+    assert.deepEqual(said.flatMap((m, i) => (m === "last" ? [i] : [])), [total - 1], `${total} cards: Last card is said somewhere else`);
+    assert.notEqual(said[total - 2], "last", `${total} cards: said over the second-to-last card`);
+  }
+  assert.equal(recallMilestone(0, 1), null, "a deck of one has no last card to announce");
+});
+
+test("Halfway there is said on the first card past the middle, from six cards up", () => {
+  const at = (total: number) => Array.from({ length: total }, (_, current) => recallMilestone(current, total)).indexOf("halfway");
+  // 22 cards: eleven behind, on arriving at the twelfth.
+  assert.equal(at(22), 11);
+  assert.equal(at(7), 4);
+  assert.equal(at(6), 3);
+  assert.equal(at(5), -1);
+  assert.equal(recallMilestone(0, 22), null, "the first card opens on the tally");
 });
 
 /**

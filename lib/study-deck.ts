@@ -316,3 +316,18 @@ export function deckMilestone(at: { done: number; total: number }): DeckMileston
   if (total >= 6 && done === Math.ceil(total / 2)) return "halfway";
   return null;
 }
+
+/**
+ * The same two lines on a screen that stays on a card after it is answered.
+ *
+ * Write mode grades a card and keeps it up, so the student can read the verdict
+ * and the model answer before pressing Next. Counting that card as done the
+ * moment it had a verdict said "Last card" over the second-to-last one, beside
+ * "21 / 22" and above a button reading Next card. So this counts the cards
+ * behind the one on screen, graded or not: the last card is the last card from
+ * the moment it arrives until it is left, and halfway is said on arriving at
+ * the first card past the middle and through its verdict.
+ */
+export function recallMilestone(current: number, total: number): DeckMilestone | null {
+  return deckMilestone({ done: current, total });
+}
