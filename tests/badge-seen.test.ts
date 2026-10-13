@@ -20,7 +20,7 @@
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { BADGES_SEEN_KEY, claimNewBadges } from "../lib/badge-seen";
+import { BADGES_SEEN_KEY, claimNewBadges, unseenBadges } from "../lib/badge-seen";
 import { scopedKey } from "../lib/user-scope";
 import { blockEnd, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -238,4 +238,102 @@ test("the unlocked line is a status region that exists before it has anything to
   assert.match(region, /\{badgeNow && \(/);
   assert.ok(region.includes('t("dashboard.badgeUnlocked"'));
   assert.ok(!/badgeNow\s*&&\s*\(?\s*$/.test(page.slice(at - 120, at)), "the region itself is conditional on the badge");
+});
+
+// ── The line's place is kept from the row's first paint ──────────────────────
+//
+// The words are said a beat (400ms) after the row is drawn. In a row of their
+// own that arrives with them, they push the calendar and the whole library
+// down 32px under a student who is already looking at them. So the question is
+// asked twice: once without writing, in the render that draws the row, to keep
+// the place; once at the beat, to say it and write it down.
+
+test("asking early gives the answer the claim will give, and writes nothing down", () => {
+  claimNewBadges(ALICE, ["first_pack", "cards_50"]);
+  const before = storage.state.writes;
+  const held = [...storage.map.entries()];
+  assert.deepEqual(unseenBadges(ALICE, ["first_pack", "cards_50", "master_25", "five_packs"]), ["master_25", "five_packs"]);
+  assert.deepEqual(unseenBadges(ALICE, ["first_pack", "cards_50", "master_25", "five_packs"]), ["master_25", "five_packs"]);
+  assert.equal(storage.state.writes, before, "asking early wrote the badge down, so the beat finds nothing left to say");
+  assert.deepEqual([...storage.map.entries()], held);
+  // And the claim at the beat still says it, the same ids in the same order.
+  assert.deepEqual(claimNewBadges(ALICE, ["first_pack", "cards_50", "master_25", "five_packs"]), ["master_25", "five_packs"]);
+  assert.deepEqual(unseenBadges(ALICE, ["first_pack", "cards_50", "master_25", "five_packs"]), []);
+});
+
+test("asking early keeps no place where the claim will say nothing", () => {
+  // No list yet: the claim writes everything down in silence.
+  assert.deepEqual(unseenBadges(ALICE, ["first_pack", "cards_50"]), []);
+  assert.equal(storage.state.writes, 0);
+  assert.equal(storage.map.size, 0, "asking early started the list, which is the claim's to start");
+  // Another account's list is not this one's.
+  claimNewBadges(BOB, ["first_pack"]);
+  assert.deepEqual(unseenBadges(ALICE, ["first_pack", "cards_50"]), []);
+  assert.deepEqual(unseenBadges(BOB, ["first_pack", "cards_50"]), ["cards_50"]);
+  // Nobody signed in, an unreadable list, storage that refuses.
+  assert.deepEqual(unseenBadges(null, ["first_pack"]), []);
+  storage.map.set(scopedKey(BADGES_SEEN_KEY, ALICE)!, "{not json");
+  assert.deepEqual(unseenBadges(ALICE, ["first_pack"]), []);
+  storage.state.refuseReads = true;
+  assert.deepEqual(unseenBadges(BOB, ["first_pack", "cards_50"]), []);
+});
+
+test("the dashboard asks early in the render that draws the row, not in an effect after it", () => {
+  assert.equal(page.split("unseenBadges(").length - 1, 1);
+  const at = page.indexOf("unseenBadges(");
+  // In the body of the component: every effect and timer above it has closed.
+  for (const opener of ["useEffect(() => {", "useLayoutEffect(() => {", "setTimeout(() => {"]) {
+    const start = page.lastIndexOf(opener, at);
+    if (start < 0) continue;
+    assert.ok(blockEnd(page, page.indexOf("{", start)) < at, `the early question is asked inside ${opener}, which is after the row has painted`);
+  }
+  assert.match(page.slice(at - 80, at + 40), /const badgePendingId = badgeAsk && wholeReadFor\s*\?\s*unseenBadges\(wholeReadFor,/);
+  assert.match(page, /const badgeAsk = wholeReadFor && !loading && loadError === null && badgeStripDrawn\s*\?/);
+});
+
+test("the place is kept for the badge that will be said: the same list, and the first of it", () => {
+  // Several can be new at once and one is said. A place kept for another of
+  // them is a place for a different title, which in a 320px panel can be a
+  // different number of lines, and the panel moves by the difference.
+  const list = 'unlockedKey === "" ? [] : unlockedKey.split(",")';
+  assert.ok(page.includes(`unseenBadges(wholeReadFor, ${list})[0] ?? null`), "the place is not kept for the first unseen badge");
+  const body = effectHolding("claimNewBadges(");
+  assert.ok(body.includes(`const fresh = claimNewBadges(wholeReadFor, ${list});`), "the claim is made on a different list from the early question");
+  assert.ok(body.includes("setBadgeMoment({ user: wholeReadFor, id: fresh[0] });"), "the badge said is not the first of the claim");
+  assert.match(page, /ACHIEVEMENTS\.find\(\(a\) => a\.id === badgePendingId\) \?\? null/);
+});
+
+test("the place kept is given back once the claim has answered", () => {
+  const body = effectHolding("claimNewBadges(");
+  const claim = body.indexOf("claimNewBadges(");
+  const asked = body.indexOf("setBadgeAsked(`${wholeReadFor}|${unlockedKey}`)");
+  const quiet = body.indexOf("if (fresh.length === 0) return;");
+  assert.ok(claim < asked && asked < quiet, "a claim that finds nothing leaves the kept place as a gap");
+  // On a line of its own: behind a condition it is the same gap.
+  assert.match(body, /\n\s*setBadgeAsked\(`\$\{wholeReadFor\}\|\$\{unlockedKey\}`\);/);
+  assert.match(page, /const badgeKept = badgeAsk !== null && badgeAsked !== badgeAsk && wholeReadFor === userId\s*\?/);
+});
+
+test("the unlocked line and the place kept for it are one grid cell, so the panel is the same height before and after", () => {
+  const at = page.indexOf('<p role="status"');
+  const cell = page.lastIndexOf('<div className="grid">', at);
+  assert.ok(cell > 0 && at - cell < 600, "the status line is not inside the grid that holds its place");
+  const kept = page.slice(cell, at);
+  // The same sentence, in the same type and under the same margin as the one
+  // that will be said, or it wraps and measures differently.
+  const open = kept.match(/\{badgeKept && \(\s*<span ([^>]*)>\s*\{t\("dashboard\.badgeUnlocked", \{ title: t\(achievementTitleKey\(badgeKept\)\) \}\)\}\s*<\/span>\s*\)\}/);
+  assert.ok(open, "nothing holds the line's place before it is said");
+  const cls = (open[1].match(/className="([^"]*)"/)?.[1] ?? "").split(/\s+/);
+  for (const c of ["invisible", "col-start-1", "row-start-1", "block", "mt-3", "text-sm", "font-medium"]) {
+    assert.ok(cls.includes(c), `the kept place is missing ${c}`);
+  }
+  // Unseen is not unread: `visibility: hidden` hides it from a screen reader
+  // in practice, and this says so outright.
+  assert.match(open[1], /aria-hidden="true"/);
+  const region = page.slice(at, page.indexOf("</p>", at));
+  const said = region.match(/<p role="status" className="([^"]*)"/)?.[1].split(/\s+/) ?? [];
+  for (const c of ["col-start-1", "row-start-1", "text-sm", "font-medium"]) {
+    assert.ok(said.includes(c), `the status line is missing ${c}`);
+  }
+  assert.match(region, /<span className="block mt-3">/);
 });

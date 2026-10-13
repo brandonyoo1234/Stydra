@@ -34,7 +34,7 @@ import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack, sched
 import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, nextAchievement, unlockedCount, type AchievementStats } from "@/lib/achievements";
-import { claimNewBadges } from "@/lib/badge-seen";
+import { claimNewBadges, unseenBadges } from "@/lib/badge-seen";
 import { S } from "@/lib/theme-tokens";
 import { ExamPill } from "@/components/ExamPill";
 import { NavLogo } from "@/components/NavLogo";
@@ -353,6 +353,9 @@ export default function Dashboard() {
   const [wholeReadFor, setWholeReadFor] = useState<string | null>(null);
   // The badge this visit found newly earned, and whose it is.
   const [badgeMoment, setBadgeMoment] = useState<{ user: string; id: string } | null>(null);
+  // The account and the lit badges the question below was last asked for, so
+  // the row kept for an answer is given back once the answer is in.
+  const [badgeAsked, setBadgeAsked] = useState<string | null>(null);
   const badgeStrip = useRef<HTMLDivElement | null>(null);
   // `null` until the read comes back, and again if it comes back short — the
   // starting value is "nobody has looked", which is what the calendar has to
@@ -1206,6 +1209,19 @@ export default function Dashboard() {
   // it for waits, except to write down that nothing is lit yet, which is what
   // lets the first pack's badge be said on the visit after it is made.
   const badgeStripDrawn = studyPacks.length > 0;
+  const badgeAsk = wholeReadFor && !loading && loadError === null && badgeStripDrawn
+    ? `${wholeReadFor}|${unlockedKey}`
+    : null;
+  // The line is said a beat after the row is drawn, and a line that arrives a
+  // beat late in a row of its own moves the calendar and the whole library
+  // down under a student who is already looking at them (and under a thumb, in
+  // a webview with no scroll anchoring). So the same question is asked here,
+  // without writing the answer down, in the render that first draws the row,
+  // and the line's place is kept from that paint. `wholeReadFor` is null until
+  // a read made in the browser has landed, so the server never asks.
+  const badgePendingId = badgeAsk && wholeReadFor
+    ? unseenBadges(wholeReadFor, unlockedKey === "" ? [] : unlockedKey.split(","))[0] ?? null
+    : null;
   useEffect(() => {
     if (!wholeReadFor || loading || loadError !== null) return;
     if (!badgeStripDrawn && unlockedKey !== "") return;
@@ -1215,6 +1231,9 @@ export default function Dashboard() {
     // nothing, so nothing is written down and the next visit says it.
     const beat = window.setTimeout(() => {
       const fresh = claimNewBadges(wholeReadFor, unlockedKey === "" ? [] : unlockedKey.split(","));
+      // Asked, whatever the answer: a place kept for a badge another tab said
+      // inside the beat is given back and not left as a gap.
+      setBadgeAsked(`${wholeReadFor}|${unlockedKey}`);
       // One moment, for the first. The rest are written down with it and are
       // lit in the row; five lines at once is a list, not a moment.
       if (fresh.length === 0) return;
@@ -1228,6 +1247,9 @@ export default function Dashboard() {
     ? ACHIEVEMENTS.find((a) => a.id === badgeMoment.id) ?? null
     : null;
   const badgeNowId = badgeNow?.id ?? null;
+  const badgeKept = badgeAsk !== null && badgeAsked !== badgeAsk && wholeReadFor === userId
+    ? ACHIEVEMENTS.find((a) => a.id === badgePendingId) ?? null
+    : null;
   // The row is wider than a phone and the new tile may be off its right edge.
   // The row is scrolled, never the page: `scrollIntoView` would move both.
   useEffect(() => {
@@ -1612,12 +1634,25 @@ export default function Dashboard() {
             {/* Always in the panel and empty until there is something to say:
                 a status region that arrives already holding its words is not
                 read out, one that is filled later is. The margin is on the
-                span so the empty region has no height. */}
-            <p role="status" className="text-sm font-medium" style={{ color: S.accent }}>
-              {badgeNow && (
-                <span className="block mt-3">{t("dashboard.badgeUnlocked", { title: t(achievementTitleKey(badgeNow)) })}</span>
+                span so the empty region has no height.
+
+                Its words arrive a beat after the row, so their place is kept
+                from the row's first paint by the same sentence, unseen and
+                unread, in the same grid cell: the cell is as tall as the
+                taller of the two, which is the same height before and after,
+                and nothing under the panel moves when the line is said. */}
+            <div className="grid">
+              {badgeKept && (
+                <span aria-hidden="true" className="invisible col-start-1 row-start-1 block mt-3 text-sm font-medium">
+                  {t("dashboard.badgeUnlocked", { title: t(achievementTitleKey(badgeKept)) })}
+                </span>
               )}
-            </p>
+              <p role="status" className="col-start-1 row-start-1 text-sm font-medium" style={{ color: S.accent }}>
+                {badgeNow && (
+                  <span className="block mt-3">{t("dashboard.badgeUnlocked", { title: t(achievementTitleKey(badgeNow)) })}</span>
+                )}
+              </p>
+            </div>
             {/* Drawn with the row, from the stats the row is drawn from, so
                 nothing under the panel moves when it arrives. Absent when
                 every badge is lit. */}

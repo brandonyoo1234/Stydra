@@ -41,6 +41,31 @@ function parse(raw: string): string[] | null {
 }
 
 /**
+ * The ids `claimNewBadges` would return for the same arguments, read and not
+ * written down.
+ *
+ * The dashboard says the badge a beat after the row is drawn, and a line that
+ * arrives a beat late pushes everything under the panel down by its own height
+ * while a student is looking at it. This is what lets the row for that line be
+ * kept from the first paint: the question is asked early, and only the answer
+ * given at the beat is remembered. Nothing here may write, or a student who
+ * leaves inside the beat has had a badge written down that was never said.
+ */
+export function unseenBadges(userId: string | null | undefined, unlockedIds: readonly string[]): string[] {
+  const key = scopedKey(BADGES_SEEN_KEY, userId);
+  if (!key) return [];
+  try {
+    const raw = localStorage.getItem(key);
+    const seen = raw === null ? null : parse(raw);
+    if (seen === null) return [];
+    const known = new Set(seen);
+    return [...new Set(unlockedIds)].filter((id) => !known.has(id));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * The ids in `unlockedIds` this account has not been told about yet, in the
  * order given, written down as seen before they are returned.
  */
@@ -56,8 +81,7 @@ export function claimNewBadges(userId: string | null | undefined, unlockedIds: r
       localStorage.setItem(key, JSON.stringify([...new Set(unlockedIds)]));
       return [];
     }
-    const known = new Set(seen);
-    const fresh = [...new Set(unlockedIds)].filter((id) => !known.has(id));
+    const fresh = unseenBadges(userId, unlockedIds);
     if (fresh.length === 0) return [];
     // Added to, never replaced: a badge is permanent, and a list rewritten
     // from one read would forget what an earlier one had already said.
