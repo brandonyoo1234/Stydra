@@ -258,10 +258,16 @@ test("the script list is every src once, in order, without the polyfill or inlin
  * they must not contain. Measured on the build of this fix: / 238,544, /try
  * 250,816, /auth 231,028, /upgrade 228,471. On main before it: 243,904,
  * 256,844, 246,778 and 294,505. Each budget is about 3 kB over the measure.
+ *
+ * /try's was 253,800 until w59, when the cards it draws began reading an
+ * aside's em dash as a comma (`lib/prose-dashes.ts`, 1,964 bytes minified and
+ * gzipped, reached through `proseLinesOf`). The reader is part of what the
+ * page draws, so it cannot arrive later: /try measured 252,521 before it and
+ * 254,843 with it, and the budget moved by that much and no more room.
  */
 const PAGES: { route: string; html: string; budget: number; absent: [string, string][] }[] = [
   { route: "/", html: "index.html", budget: 241_500, absent: [["getImgProps", "next/image"]] },
-  { route: "/try", html: "try.html", budget: 253_800, absent: [["getImgProps", "next/image"]] },
+  { route: "/try", html: "try.html", budget: 256_200, absent: [["getImgProps", "next/image"]] },
   {
     route: "/auth", html: "auth.html", budget: 234_000,
     absent: [["getImgProps", "next/image"], ["rightleftharpoons", "lib/math-plain (the LaTeX cleaner)"]],
