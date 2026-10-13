@@ -25,7 +25,7 @@ import { scrollBehavior } from "@/lib/reduced-motion";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { forgetTutor, readTutor, saveTutor } from "@/lib/tutor-store";
-import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn, questionTooLong, planWallCode, withoutTrailingWall, withWallLifted, TUTOR_QUESTION_MAX_CHARS } from "@/lib/tutor-turn";
+import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn, questionTooLong, planWallCode, withoutWalls, withWallLifted, TUTOR_QUESTION_MAX_CHARS } from "@/lib/tutor-turn";
 import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
 import { PartialAnswer } from "@/components/PartialAnswer";
@@ -398,10 +398,10 @@ function useAITutor() {
     if (loading || !userId) return;
     // Not the greeting, and not the restore handed straight back.
     if (messages.length === 0 || messages === restored) return;
-    // Never an exchange that ended at a plan wall: the reload that follows
-    // checkout opened on the refused question under "upgrade to Pro", for a
-    // student who just had. See `withoutTrailingWall`.
-    const kept = withoutTrailingWall(messages, messages[messages.length - 1] === liftedWall);
+    // Never an exchange that ended at a plan wall, however many there were:
+    // the reload that follows checkout opened on the refused question under
+    // "upgrade to Pro", for a student who just had. See `withoutWalls`.
+    const kept = withoutWalls(messages, liftedWall);
     // The wall was the whole conversation. `saveTutor` leaves the store alone
     // when handed no exchange, and what is in it can be this same question's
     // first failure, written before the retry that met the wall.

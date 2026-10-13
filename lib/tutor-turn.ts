@@ -119,7 +119,7 @@ export function withoutFailedTurn<T extends Turn>(messages: readonly T[]): T[] {
 }
 
 /**
- * The transcript as it is written down for a reload: without a last exchange
+ * The transcript as it is written down for a reload: without any exchange
  * that ended at a wall.
  *
  * A refused turn is our sentence, and for the month's quota that sentence says
@@ -129,24 +129,34 @@ export function withoutFailedTurn<T extends Turn>(messages: readonly T[]): T[] {
  * it, because a wall is not retryable. An account still on Free loses nothing
  * by its absence: the meter draws the wall from the month's live count.
  *
+ * Every one of them, not the last. The box is not closed at the wall, so a
+ * student asks again, in the same words or others, and is refused again: with
+ * only the last pair taken off, the thread they came back to after paying
+ * ended on the first refusal. One further up a thread that carried on is the
+ * same sentence to the same student, and goes too.
+ *
  * A wall is told from the turn alone, as a failure nothing offers to retry,
  * because the route's code is not kept on a turn. That takes a refused text
  * (`text_too_long`) off the kept thread as well, which is no loss: it was not
  * a question the tutor read.
  *
- * `lifted` is for the one wall that is retryable: the turn `withWallLifted`
- * marked when the plan landed. It is still the upgrade sentence, and it is
- * still left out.
+ * `lifted` is the one wall that is retryable: the turn `withWallLifted` marked
+ * when the plan landed, named by the object it is. It is still the upgrade
+ * sentence, and it is still left out, wherever the thread has got to since.
  *
  * A failure that asking again could fix is kept, with its Try again.
  */
-export function withoutTrailingWall<T extends Turn>(turns: readonly T[], lifted = false): T[] {
-  const last = turns[turns.length - 1];
-  if (last?.role !== "assistant" || !last.failed) return [...turns];
-  if (last.retryable && !lifted) return [...turns];
-  // With the question it answered, or by itself if nothing asked it.
-  const unasked = turns[turns.length - 2]?.role !== "user";
-  return turns.slice(0, unasked ? -1 : -2);
+export function withoutWalls<T extends Turn>(turns: readonly T[], lifted: Turn | null = null): T[] {
+  const kept: T[] = [];
+  turns.forEach((turn, i) => {
+    const wall = turn.role === "assistant" && turn.failed === true && (!turn.retryable || turn === lifted);
+    if (!wall) kept.push(turn);
+    // With the question it answered, or by itself if nothing asked it. Read
+    // off the transcript and not off `kept`, whose last turn after one wall
+    // is gone can be a question something else answered.
+    else if (i > 0 && turns[i - 1].role !== "assistant") kept.pop();
+  });
+  return kept;
 }
 
 /**

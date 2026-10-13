@@ -34,7 +34,7 @@ import {
   retryableFailure,
   retryQuestion,
   withoutFailedTurn,
-  withoutTrailingWall,
+  withoutWalls,
   withWallLifted,
   type Turn,
 } from "../lib/tutor-turn";
@@ -79,48 +79,71 @@ test("a free account still gets no Try again beside the offer to upgrade", () =>
 
 test("an exchange that ended at the wall is not kept, and everything before it is", () => {
   const earlier = [ask("q1"), answer("a1"), ask("q2"), answer("a2")];
-  assert.deepEqual(withoutTrailingWall([...earlier, ask("refused"), wall()]), earlier);
+  assert.deepEqual(withoutWalls([...earlier, ask("refused"), wall()]), earlier);
 });
 
 test("a wall that was the whole conversation leaves nothing to keep", () => {
-  assert.deepEqual(withoutTrailingWall([ask("refused"), wall()]), []);
+  assert.deepEqual(withoutWalls([ask("refused"), wall()]), []);
 });
 
 test("a wall with no question in front of it goes alone, and the answer before it stays", () => {
-  assert.deepEqual(withoutTrailingWall([ask("q1"), answer("a1"), wall()]), [ask("q1"), answer("a1")]);
-  assert.deepEqual(withoutTrailingWall([wall()]), []);
+  assert.deepEqual(withoutWalls([ask("q1"), answer("a1"), wall()]), [ask("q1"), answer("a1")]);
+  assert.deepEqual(withoutWalls([wall()]), []);
 });
 
 test("a failure Try again can fix is kept, with its mark", () => {
   const thread = [ask("q1"), answer("a1"), ask("q2"), dropped()];
-  assert.deepEqual(withoutTrailingWall(thread), thread);
-  assert.equal(retryQuestion(withoutTrailingWall(thread)), "q2");
+  assert.deepEqual(withoutWalls(thread), thread);
+  assert.equal(retryQuestion(withoutWalls(thread)), "q2");
 });
 
 test("an answered thread and a question still out are kept as they are", () => {
   const answered = [ask("q1"), answer("a1")];
-  assert.deepEqual(withoutTrailingWall(answered), answered);
+  assert.deepEqual(withoutWalls(answered), answered);
   const out = [ask("q1"), answer("a1"), ask("q2")];
-  assert.deepEqual(withoutTrailingWall(out), out);
-  assert.deepEqual(withoutTrailingWall([]), []);
+  assert.deepEqual(withoutWalls(out), out);
+  assert.deepEqual(withoutWalls([]), []);
 });
 
-test("only the last exchange: a wall further up a thread that carried on stays", () => {
-  const thread = [ask("refused"), wall(), ask("q2"), answer("a2")];
-  assert.deepEqual(withoutTrailingWall(thread), thread);
+test("asked twice and refused twice: neither wall is kept, and the thread ends on the last answer", () => {
+  // The box stays open at the wall, so the question is typed again and refused
+  // again. With one pair taken off, the reload after checkout ended on the first.
+  const earlier = [ask("q1"), answer("a1")];
+  assert.deepEqual(withoutWalls([...earlier, ask("q2"), wall(), ask("q2 again"), wall()]), earlier);
+  assert.deepEqual(withoutWalls([...earlier, ask("q2"), wall(), ask("q2 again"), wall(), ask("q2, please"), wall()]), earlier);
+  assert.deepEqual(withoutWalls([ask("q2"), wall(), ask("q2 again"), wall()]), [], "nothing but walls is nothing to keep");
+});
+
+test("a wall further up a thread that carried on goes too, and takes only its own question", () => {
+  assert.deepEqual(withoutWalls([ask("refused"), wall(), ask("q2"), answer("a2")]), [ask("q2"), answer("a2")]);
+  // Under a failure that is kept: the thread a buyer reloads must not have the offer above its Try again.
+  const kept = withoutWalls([ask("q1"), answer("a1"), ask("refused"), wall(), ask("q3"), dropped()]);
+  assert.deepEqual(kept, [ask("q1"), answer("a1"), ask("q3"), dropped()]);
+  assert.equal(retryQuestion(kept), "q3");
+  // Two walls and one question: the second has none of its own, and must not take the one an answer has.
+  assert.deepEqual(withoutWalls([ask("q1"), answer("a1"), ask("refused"), wall(), wall()]), [ask("q1"), answer("a1")]);
+  assert.deepEqual(withoutWalls([ask("q0"), ask("refused"), wall(), wall()]), [ask("q0")]);
 });
 
 test("the wall the plan lifted is retryable on screen and still not kept", () => {
   const lifted = withWallLifted([ask("q1"), answer("a1"), ask("refused"), wall()]);
-  assert.deepEqual(withoutTrailingWall(lifted), lifted, "without being told, it reads as a dropped connection");
-  assert.deepEqual(withoutTrailingWall(lifted, true), [ask("q1"), answer("a1")]);
+  const turn = lifted[lifted.length - 1];
+  assert.deepEqual(withoutWalls(lifted), lifted, "without being told, it reads as a dropped connection");
+  assert.deepEqual(withoutWalls(lifted, turn), [ask("q1"), answer("a1")]);
+  // Named by the object it is: a dropped connection that reads the same is kept.
+  assert.deepEqual(withoutWalls(lifted, { ...turn }), lifted);
+  // The first refusal is still above it, and neither is kept.
+  const twice = withWallLifted([ask("q1"), answer("a1"), ask("refused"), wall(), ask("refused again"), wall()]);
+  assert.deepEqual(withoutWalls(twice, twice[twice.length - 1]), [ask("q1"), answer("a1")]);
+  // Left out as well once the student has typed something else and not pressed Try again.
+  assert.deepEqual(withoutWalls([...lifted, ask("q3"), answer("a3")], turn), [ask("q1"), answer("a1"), ask("q3"), answer("a3")]);
   // Being told so never takes an answer off the thread.
-  assert.deepEqual(withoutTrailingWall([ask("q1"), answer("a1")], true), [ask("q1"), answer("a1")]);
+  assert.deepEqual(withoutWalls([ask("q1"), answer("a1")], turn), [ask("q1"), answer("a1")]);
 });
 
 test("it hands back a new list and leaves the transcript on screen alone", () => {
   const thread = [ask("q1"), answer("a1"), ask("refused"), wall()];
-  const kept = withoutTrailingWall(thread);
+  const kept = withoutWalls(thread);
   assert.notEqual(kept, thread);
   assert.equal(thread.length, 4);
 });
@@ -213,7 +236,7 @@ test("the tutor writes down the thread without its wall, and forgets a thread th
   const save = chrome.slice(chrome.lastIndexOf("useEffect(() => {", at), chrome.indexOf("]);", at) + 3);
   assert.match(
     save,
-    /const kept = withoutTrailingWall\(messages, messages\[messages\.length - 1\] === liftedWall\);\s*if \(kept\.length === 0\) forgetTutor\(userId\);\s*else saveTutor\(userId, kept\);/,
+    /const kept = withoutWalls\(messages, liftedWall\);\s*if \(kept\.length === 0\) forgetTutor\(userId\);\s*else saveTutor\(userId, kept\);/,
   );
   assert.doesNotMatch(save, /saveTutor\(userId, messages\)/, "the wall's sentence is written down with the thread");
   // After the guard that names an account: `forgetTutor` with no id is Sign out's sweep of every account.
