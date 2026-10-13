@@ -15141,3 +15141,234 @@ New owner calls from w59:
      test imports strip-comments) and cost two implementers about 90
      minutes each; name the three guard files.
    - Evidence caveats as in (b): single runs, the fake, headless Chrome.
+
+## Session 70 — w60, seven fixes on the Mac: a Chinese, Japanese or Korean dash stays as typed, a student who has just paid sees the pending sentence where every Buy button was, Manage billing and Switch to Max open the payer's own portal the moment the purchase is noticed and /settings keeps a billing link for a lapsed payer, the tutor's quota wall gets Try again once the plan is bought and is left out of the kept thread, /try's outage alert offers the sample pack and gives the typed notes back, the four comparison pages carry the demo button under the hero, and the pack page's Pro offer is counted only when health has answered — deployed onto a production whose Anthropic credit is still out
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w60 script (`afa9f4d5`): 7 picked by the planner of
+a possible 14, 7 briefed, 7 built and landed. Lean wave: implementers and
+reviewers ran no build and no whole suite, so the integrator's gate was
+the first full one. It was green on the first run; nothing was repaired
+or dropped. Two reviews came back blocking, both fixed on the branch and
+neither re-reviewed (the integrator probed both, below):
+- cjk-dashes-kept (a dash after a katakana word ending in ー still became
+  a comma, and no test pinned katakana): the guard now names kana by
+  block, seven lines added to the tests (cf77fe57).
+- tutor-wall-after-buy (a student refused twice came back to the first
+  wall): every wall pair is now left out of the kept thread, not only the
+  last (6cd10099, `withoutWalls`).
+
+Gate on the final tree: tsc 0 · eslint silent · **10046 pass / 0 fail / 0
+skipped** (Session 69: 9966; +80) as `STYDRA_GATE=1 npm test` after the
+normal-env build, and the same count on the fake-env build · build
+**87/87** (both). Main was `a90bed38` + the script commit; 9 cherry-picks,
+no conflicts. No dictionary key changed. /try's first scripts are 255,100
+bytes of the 256,200 budget (254,843 before; 1,100 left).
+- `cjk-dashes-kept` 63d976b8, cf77fe57 → 1eb22868, 050d676d ·
+  `paid-pending-no-buy` 77964c33 → 7e9d1341 · `billing-links-fresh`
+  eb355e4a → a9edb73e · `tutor-wall-after-buy` b5a1b640, 6cd10099 →
+  8c1b8c3f, f0762bbf · `try-outage-sample` 09f09d51 → 04123baf ·
+  `vs-hero-door` 2d36f0c0 → 742e5641 · `pack-offer-counted` 1759245b →
+  328f4420 · briefs e2853acc (`.claude/million/waves/w60-briefs/`).
+
+**Deploy.** The integrator pushed `a90bed38..e2853acc` at 19:30 UTC on
+2026-10-13 (04:30 KST on the 14th); `stydra-kec3v0773`
+(dpl_5V8u5aSF7PX4qDpD86cLBTgJ4Vab) Ready (Production) by 19:32. Seen only
+by curl at 19:32 UTC: `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` has 149.99. The one item a signed-out GET
+can show is vs-hero-door: each of `/vs/quizlet`, `/vs/anki`, `/vs/solvely`
+and `/vs/turbolearn` now serves `href="/try"` three times (the nav and two
+in the body; the source on a90bed38 had one in the body). For the rest the
+markers are served scripts (weak: the code shipped, not that it works):
+chunks carry `data-paid-pending` and the dash guard's `Script=Hangul`.
+`npm run indexnow` ran once, at 19:32 UTC: "IndexNow 200: submitted 23
+URLs for stydra.xyz". /api/generate and /api/try were never called on
+production or through a local server; no browser on production; no POST
+to production; the reminder cron was not triggered, no mail or push sent.
+
+**`/api/health/ai` still answers `{"ok":false}`.** No Anthropic call was
+made and the log was not read; Session 66's reason is assumed to stand.
+**Every AI route on production is still down until the owner adds
+credit.**
+
+**Every before/after read of w60 starts from about 19:32 UTC on 2026-10-13.**
+Evidence is under `scratchpad/w60/<item>/` and `scratchpad/w60/integrate/`
+(`items.mjs`, `generic.mjs`, `auth.mjs`, `test-final.out`, `indexnow.log`).
+Traffic is about 33 visitors a week with no paying customer: nothing below
+claims a funnel effect, only what the screen or the route now does.
+
+### (a) What shipped
+
+Merged-tree checks, on the local production build against the fake: `/`
+and `/try` render in en and si with no hydration warning and no console
+message; a hard /dashboard and /upload each read `auth/v1/user` once (each
+in its own fresh browser); /upgrade's HTML has 19.99, 39.99 and 149.99
+(the drawn page opens on yearly, so its text shows 39.99 and 149.99). The
+kill switch blocked nothing but the health route's own call to the
+provider.
+
+**cjk-dashes-kept.** Before (tsx on main): "光合作用——植物将光能…——发生在叶绿体中。"
+came back with ", " in place of both dash pairs from `proseDashes` and
+`proseEmDashes`, and so did Japanese and Korean lines. After, merged: tsx
+gives that line, "エネルギー—ATPの形で蓄える。" and "エネルギー — ATP — を使う。"
+back byte for byte, and "ATP synthase — the last enzyme — uses the
+gradient." still reads with two commas; a pack page drawn from a fake
+pack holding those cards shows the kana and Han dashes as typed and the
+Latin aside with commas.
+
+**paid-pending-no-buy.** Before (dev): after `/?upgraded=1` the home said
+the pending sentence, but /upgrade, /settings, /profile and the pack page
+in the same tab still drew 2–3 checkout links each. After, merged, en
+390x844, account still on free: with no record /upgrade draws 2 checkout
+links; after `/?upgraded=1` the record is written and /upgrade, /settings,
+/profile and /pack/4240 each draw **0** checkout links and the sentence
+"Payment received — unlocking your plan…" (twice on /upgrade, once
+elsewhere), 0 copy-link buttons, no overflow, console empty.
+
+**billing-links-fresh.** Before (dev): when the row turned paid with the
+page open, Switch to Max and Manage billing went to the order-lookup form
+until a reload. After, merged, en 390x844: on `/?upgraded=1` with the row
+flipped to pro and a signed URL 2.5 s in, both Switch to Max links point
+at the portal URL, with one `auth/v1/user` read. /settings on free with a
+stored URL draws one Manage billing link to it beside the 3 buy links; on
+free with none, no billing link. pt /profile at 360: Settings (142.2 px)
+and My packs (116.1 px) on one row at y 24..68, main at 92, no overflow.
+
+**tutor-wall-after-buy.** Before (dev): a free student refused at 10/10
+who bought and reloaded came back to their question over the upgrade
+sentence with no Try again. After, merged, en 390x844, refused **twice**
+(the reviewer's case), then the row set to pro and the page reloaded:
+both questions and the wall sentence were on screen at the wall while the
+kept thread was already "u a"; after the reload the tutor shows question
+1 and its reply only, no wall sentence, no button. The no-reload path
+(Try again appearing when the plan lands) was not walked on the merged
+tree.
+
+**try-outage-sample.** Before (dev): /try's outage alert held Try again
+and Create a free account only. After, merged, en 390x844, /api/try
+answered 502 `ai_unavailable` in the page and health 503: the alert holds
+"See it work on sample notes" filled 231x44, Try again and Create a free
+account outlined; pressing it draws "Photosynthesis (sample pack)" with 6
+cards and 0 calls to /api/try or /api/generate, the box still the typed
+notes; "Paste my own notes" leaves the typed notes in the box, focused.
+
+**vs-hero-door.** Before (dev): one demo link per page, 5,556–7,456 px
+down at 390. After, merged, 390x844: two on each; the hero's is at y
+671..717 (quizlet), 584..629 (anki), 613..658 (solvely), 567..612
+(turbolearn), no overflow, console empty.
+
+**pack-offer-counted.** Before (dev): health 503 at 3 s drew the pack
+page's panel on the 2.5 s patience, wrote `upgrade_shown:pack_offer`,
+then withdrew it. After, merged, 390x844, panel scrolled into view as
+soon as it exists: 503 at 3 s: links 2 at 2.9 s, 0 at 3.4 s,
+`upgrade_shown` **0**; ok at 3 s: links 2 at 2.8 s, one
+`upgrade_shown:pack_offer`. One health GET each.
+
+### (b) Unverified
+
+- **Nothing a signed-in or outage-only item does was exercised on
+  production**; only vs-hero-door has a marker a GET can read.
+- Neither blocking fix (cf77fe57, 6cd10099) was re-reviewed. The
+  integrator ran their tests and one probe or walk each.
+- paid-pending: en 390 only on the merged tree; ko, de at 320, 1280,
+  /dashboard and /upload were the implementer's. No press was made (the
+  lazy-session refusal is held by a source pin only).
+- billing-links: /settings and /profile live flips, the paid /settings
+  and de/si/fr header rows were the implementer's. The fake's URL never
+  expires; a real stored link is signed for about a day.
+- tutor: the plan-lands-without-reload path, desktop, and a thread stored
+  before this deploy (it can reopen on a wall for up to 12 hours).
+- try-outage: de and si at 320, the topic door, the 429 and health-200
+  rows and the photo-read outage (sample button with an empty box) were
+  not walked on the merged tree. The implementer's "first card at 678–711
+  ms" does not follow from the source (350 + 550 ms waits); do not quote
+  it.
+- vs-hero-door: 320 and 1366 not re-measured; at 320 the button is on the
+  second screen (667–830). Instagram's in-app browser shows less than 844
+  px, so quizlet's button (bottom 717) may sit at its fold.
+- pack-offer: the stored-answer, hung-route and never-scrolled cases were
+  not re-run on the merged tree.
+- "Before" numbers are the implementers', mostly on dev builds.
+- Session 64's two stand (`pg_policies` for card_progress unread; the
+  events fallback has only met the stub), and the day budget has still
+  never counted a real table (Session 66).
+- Single runs, headless Chrome only; no Safari, no Firefox, no device, no
+  real checkout, webhook or back/forward cache.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided), and ahead of all of them: **add
+Anthropic credit.**
+
+Carried owner calls from Sessions 46–69, unchanged, except: Session 69's
+"a restored quota-wall sentence can outlast an upgrade" is closed for
+threads saved from now on, and the pack page's offer now counts on the
+answer like the home and the nudge. The drawing itself (offers shown at
+2.5 s, withdrawn on a late "down"), the checkout tap inside that wait and
+/try's budget stand as written there. The planner's loose-ends audit
+closes two of Session 69's notes with nothing to build: the open review
+of `99bbe483` and (d) 4's /weak-spots walk.
+
+New owner calls from w60:
+- **A dash beside a Chinese, Japanese or Korean character is never read
+  as an aside.** A Latin gloss inside such a sentence ("…ATP — the energy
+  currency — 供细胞使用。") now gets one comma and one dash; main wrote
+  two commas.
+- **While a payment is pending no Buy button is drawn anywhere**, for as
+  long as the arrival record stands; a student whose plan never arrives
+  sees the late sentence and the support address instead of a way to buy.
+- **/settings shows Manage billing to a free account that still holds a
+  portal URL** (a lapsed payer). The stored link is almost always expired
+  by then, so it mostly opens the order-lookup form with its hint.
+- **Every /profile header button is 4 px narrower below 640 px.**
+- **A quota wall is never kept in the tutor's thread**, and after a
+  purchase the upgrade sentence stays on screen above Try again until it
+  is pressed (no new copy).
+- **/try's outage alert leads with the sample**; Try again and Create a
+  free account become outline buttons while it is there.
+- **A pack-page offer seen and left before health answers** (a remembered
+  "ok", or a hung route) leaves no `upgrade_shown` row.
+- **/try is 1,100 bytes under its first-load budget.**
+
+### (d) Next candidates
+
+1. **Credit, then the measure handoff** as Session 64 (d) 1 has it, now
+   w30–w60 (w60 from 19:32 UTC 10-13).
+2. **Session 64 (d) 2–4, Session 65 (d) 3–4, Session 66 (d) 3–4, Session
+   67 (d) 3–4, Session 68 (d) 2–4 and Session 69 (d) 2–4 stand,** minus
+   what w60 closed: the pack page's ProOffer on the counted verdict; ", "
+   put into Chinese text; pt /profile at 360; `99bbe483`'s review. Still
+   there: share-versus-invite wording, `/blog`, per-locale social cards,
+   the 88 px shift when an outage ends, the paid-list failure that alerts
+   nobody, a server-side "you already have this" for a saved shared pack.
+3. **Dropped by the w60 planner** (seven picked of 14; only three of six
+   auditor lenses returned anything): a "Your plan has ended" line for a
+   lapsed payer on the home and /settings (a new key in ten locales, no
+   payer exists yet; its no-copy half shipped in billing-links-fresh);
+   the checkout tap inside the 2.5 s health wait, withholding offers
+   until health answers, the /try budget move, a recap wake lock that
+   never starts, the 88 px /upgrade shift and the paid-list alert (owner
+   calls, or need new mail or push).
+4. **Reviewers' notes, not acted on:**
+   - paid-pending: the signed-in anchor's own press does not re-ask the
+     record, so a /upgrade restored from the back/forward cache after
+     paying still has a live Buy link (`if (buyBlocked(userId))` in
+     `press`); `PaidPendingLine` is lazy with no error boundary; the
+     lazy-session refusal has no executed test.
+   - billing-links: each page's mount read can put null back over a
+     fresh portal URL (`setPortalUrl(prev => row.customer_portal_url ||
+     prev)`); "a failed read never downgrades anyone" is a source regex.
+   - tutor: an already-paid account at the fair-use wall (`rate_month`)
+     now gets a Try again that is refused again on every tab return
+     (lift only when a count was on screen); `failCode` is not restored.
+   - cjk: `plainPlan` turns "第1天——光合作用" into "第1天: —光合作用"
+     and `plainProse` trims a trailing "——" to one, both as on main;
+     the opening dash of a Latin gloss in a CJK sentence.
+   - try-outage: pin `row({ aiDown: true, offerRetry: false })` (a
+     surviving mutant); walk the photo-read outage.
+   - vs-hero-door: the test's link regex sees only `href` written first;
+     quizlet's lead paragraph is long for an in-app browser's fold.
+   - pack-offer: a second effect calling `onSeen?.()` passes the pins
+     (assert the bare identifier's count and one `useEffect`).
+   - Evidence caveats as in (b): single runs, the fake, headless Chrome.
