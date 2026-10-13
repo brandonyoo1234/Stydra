@@ -183,6 +183,15 @@ export default function VsQuizletPage() {
             answer was wrong. Everything else is about access: what&rsquo;s free, which
             languages the AI works in, and where it&rsquo;s available.
           </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/try" className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base no-underline">
+              Try the free demo
+              <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
+            </Link>
+            <Link href="/#pricing" className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base no-underline">
+              See pricing
+            </Link>
+          </div>
         </div>
 
         <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
