@@ -36,7 +36,7 @@ import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 
 import { sources, src } from "./source-scan";
-import { withoutComments } from "./strip-comments";
+import { withoutComments, withoutCssComments } from "./strip-comments";
 import { THEMES } from "../lib/themes";
 import { PENDING_PACK_KEY } from "../lib/webview-prepaint";
 
@@ -80,18 +80,23 @@ test("nothing the app is built from imports next/image", () => {
   assert.deepEqual(users, [], "next/image puts its component in every route's first scripts; draw a file from public/ with a plain <img>");
 });
 
-test("the nav logo is a plain <img> of the theme's 224 px WebP, with its box and its name", () => {
+test("the nav logo is the theme's 224 px WebP drawn from --logo, with its box and its name", () => {
   const LOGO = withoutComments(src("components/NavLogo.tsx"));
-  const img = /<img\b[\s\S]*?\/>/.exec(LOGO)?.[0] ?? "";
-  assert.match(img, /src=\{`\/\$\{THEMES\[theme\]\.logo224\}`\}/, "the logo is not drawn from logo224");
-  assert.match(img, /alt="Stydra"/);
-  // Both, so the box is held before the file lands and nothing moves.
-  assert.match(img, /width=\{size\}/);
-  assert.match(img, /height=\{size\}/);
-  assert.match(img, /loading=\{eager \? "eager" : "lazy"\}/);
-  assert.match(img, /decoding="async"/);
-  assert.match(img, /className="shrink-0 rounded-md"/);
-  assert.doesNotMatch(LOGO, /_next\/image|\.logo\b/, "the nav went back to the full-size PNG");
+  const box = /<span\b[\s\S]*?\/>/.exec(LOGO)?.[0] ?? "";
+  assert.match(box, /backgroundImage: "var\(--logo\)"/, "the logo is not drawn from --logo");
+  // The five files --logo names are the themes' logo224, and nothing else.
+  const css = withoutCssComments(src("app/globals.css"));
+  const named = [...css.matchAll(/--logo:\s*url\('\/([^']+)'\)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(named, Object.values(THEMES).map((t) => t.logo224).sort(), "--logo and logo224 name different files");
+  assert.match(box, /role="img"/);
+  assert.match(box, /aria-label="Stydra"/);
+  // Both, and on the element itself, so the box is held before the file lands and nothing moves.
+  assert.match(box, /width: size,/);
+  assert.match(box, /height: size,/);
+  assert.match(box, /backgroundSize: "cover"/);
+  assert.match(box, /backgroundRepeat: "no-repeat"/);
+  assert.match(box, /className="inline-block shrink-0 rounded-md"/);
+  assert.doesNotMatch(LOGO, /<img\b|_next\/image|\.logo\b|\.png\b/, "the nav went back to an <img> or the full-size PNG");
 });
 
 test("every theme names a 224 px WebP that is on disk and small", () => {
