@@ -9,10 +9,17 @@
  * remembered it, and the line shown when the long wait runs out tells the buyer
  * to reload.
  *
- * What is held here: the arrival leaves a record for the account, in the tab,
- * for the hour the checkout mark lives; a later mount reads it and stays
- * pending; a paid read ends it; the wait that ran out stays run out; and a
- * browser that refuses sessionStorage still gets its wait and its ending.
+ * What is held here: the arrival leaves a record for the account, for the hour
+ * the checkout mark lives; a later mount reads it and stays pending; a paid
+ * read ends it; the wait that ran out stays run out; and a browser that
+ * refuses sessionStorage still gets its wait and its ending.
+ *
+ * And whose record it is. A Buy link opens a new tab, so the receipt comes back
+ * to a second one while the page the press was made on is still open in the
+ * first. Run as two tabs on main, the first read no record and
+ * lib/paid-pending.ts answered that its Buy links were live. The record is the
+ * browser's now: every tab reads it, any tab ends it, and a browser that keeps
+ * nothing in localStorage has it in the receipt's tab as before.
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -168,24 +175,215 @@ test("a store that throws is no record, and nothing here throws with it", () => 
   assert.equal(paidArrivalStands(ALICE, T0 + 2, readOnly), true);
 });
 
-test("with no store named, it is this tab's sessionStorage and not the device's", () => {
-  const g = globalThis as { sessionStorage?: unknown; localStorage?: unknown };
-  const was = { s: g.sessionStorage, l: g.localStorage };
-  const s = tab();
-  const l = tab();
-  g.sessionStorage = s;
-  g.localStorage = l;
+// ── two tabs of one browser ──────────────────────────────────────────────
+
+const KEY = scopedKey(PAID_ARRIVAL_KEY, ALICE)!;
+
+/**
+ * One browser for the length of `run`: `device` answers for the localStorage
+ * every tab shares, and `inTab(t, f)` runs `f` as the tab whose sessionStorage
+ * is `t`. No store is named inside, which is how the app calls all of this.
+ */
+function browser(device: (() => unknown) | null, run: (inTab: <T>(t: ArrivalStore, f: () => T) => T) => void): void {
+  const names = ["localStorage", "sessionStorage"] as const;
+  const was = names.map((n) => Object.getOwnPropertyDescriptor(globalThis, n));
+  const put = (n: (typeof names)[number], get: () => unknown) => Object.defineProperty(globalThis, n, { configurable: true, get });
+  let current: ArrivalStore | null = null;
+  put("localStorage", device ?? (() => undefined));
+  put("sessionStorage", () => current ?? undefined);
   try {
-    recordPaidArrival(ALICE);
-    assert.equal(paidArrivalStands(ALICE), true);
-    assert.equal(s.held.size, 1);
-    assert.equal(l.held.size, 0, "a second tab, or tomorrow's visit, would inherit the receipt");
-    forgetPaidArrival(ALICE);
-    assert.equal(s.held.size, 0);
+    run((t, f) => {
+      current = t;
+      return f();
+    });
   } finally {
-    g.sessionStorage = was.s;
-    g.localStorage = was.l;
+    names.forEach((n, i) => {
+      delete (globalThis as Record<string, unknown>)[n];
+      if (was[i]) Object.defineProperty(globalThis, n, was[i]);
+    });
   }
+}
+
+test("the tab the Buy button was pressed in reads the receipt that landed in another", () => {
+  const device = tab();
+  const pressed = tab();
+  const receipt = tab();
+  browser(() => device, (inTab) => {
+    assert.equal(inTab(pressed, () => paidArrivalStands(ALICE)), false, "a receipt before there was one");
+    inTab(receipt, () => recordPaidArrival(ALICE));
+    assert.equal(inTab(receipt, () => paidArrivalStands(ALICE)), true);
+    assert.equal(inTab(pressed, () => paidArrivalStands(ALICE)), true, "the tab they bought from is still selling the plan");
+    assert.equal(inTab(pressed, () => paidArrivalWaitedOut(ALICE)), false);
+    // A third tab opened later is the same browser.
+    assert.equal(inTab(tab(), () => paidArrivalStands(ALICE)), true);
+    // One copy, where every tab can end it: a tab holding its own would go on reading it.
+    assert.deepEqual([...device.held.keys()], [KEY]);
+    assert.equal(receipt.held.size + pressed.held.size, 0, "a tab kept a copy no other tab can take back");
+  });
+});
+
+test("a paid read in either tab ends it for both", () => {
+  for (const paidIn of ["receipt", "pressed"] as const) {
+    const device = tab();
+    const tabs = { receipt: tab(), pressed: tab() };
+    browser(() => device, (inTab) => {
+      inTab(tabs.receipt, () => recordPaidArrival(ALICE));
+      // The wait ran out on both homes first, which is when each tab last wrote.
+      inTab(tabs.pressed, () => recordWaitedOut(ALICE));
+      inTab(tabs.receipt, () => recordWaitedOut(ALICE));
+      inTab(tabs[paidIn], () => forgetPaidArrival(ALICE));
+      assert.equal(inTab(tabs.receipt, () => paidArrivalStands(ALICE)), false, `paid in the ${paidIn} tab: the receipt's tab still says pending`);
+      assert.equal(inTab(tabs.pressed, () => paidArrivalStands(ALICE)), false, `paid in the ${paidIn} tab: the first tab still says pending`);
+      assert.equal(device.held.size + tabs.receipt.held.size + tabs.pressed.held.size, 0, "the record was left behind");
+    });
+  }
+});
+
+test("the wait that ran out in one tab has run out in the other, on the receipt's hour", () => {
+  const device = tab();
+  const pressed = tab();
+  const receipt = tab();
+  browser(() => device, (inTab) => {
+    inTab(receipt, () => recordPaidArrival(ALICE, T0));
+    inTab(receipt, () => recordWaitedOut(ALICE, T0 + 9 * MINUTE));
+    assert.deepEqual(inTab(pressed, () => readPaidArrival(ALICE, T0 + 10 * MINUTE)), { at: T0, late: true }, "the other tab promised a minute again");
+    assert.equal(device.held.get(KEY), `${T0} late`, "the stored form changed");
+    // And from the tab that never saw the receipt.
+    inTab(receipt, () => recordPaidArrival(ALICE, T0 + 20 * MINUTE));
+    inTab(pressed, () => recordWaitedOut(ALICE, T0 + 29 * MINUTE));
+    assert.deepEqual(inTab(receipt, () => readPaidArrival(ALICE, T0 + 30 * MINUTE)), { at: T0 + 20 * MINUTE, late: true });
+    assert.equal(pressed.held.size + receipt.held.size, 0);
+  });
+});
+
+test("another account on this browser reads no receipt, from either store", () => {
+  const device = tab();
+  const pressed = tab();
+  const receipt = tab();
+  browser(() => device, (inTab) => {
+    inTab(receipt, () => recordPaidArrival(ALICE));
+    for (const t of [receipt, pressed, tab()]) {
+      assert.equal(inTab(t, () => paidArrivalStands(BOB)), false, "somebody else was told their payment arrived");
+      assert.equal(inTab(t, () => paidArrivalStands(null)), false);
+    }
+    // Nothing Bob's screen does reads, drops or marks Alice's.
+    inTab(pressed, () => forgetPaidArrival(BOB));
+    inTab(pressed, () => recordWaitedOut(BOB));
+    assert.deepEqual([...device.held.entries()].map(([k, v]) => [k, / late$/.test(v)]), [[KEY, false]]);
+    inTab(pressed, () => recordPaidArrival(BOB));
+    inTab(pressed, () => forgetPaidArrival(ALICE));
+    assert.deepEqual([...device.held.keys()], [scopedKey(PAID_ARRIVAL_KEY, BOB)]);
+  });
+});
+
+test("past the hour no tab reads it", () => {
+  const device = tab();
+  const pressed = tab();
+  const receipt = tab();
+  browser(() => device, (inTab) => {
+    inTab(receipt, () => recordPaidArrival(ALICE, T0));
+    assert.equal(inTab(pressed, () => paidArrivalStands(ALICE, T0 + PAID_ARRIVAL_TTL_MS - 1)), true);
+    for (const t of [receipt, pressed]) {
+      assert.equal(inTab(t, () => paidArrivalStands(ALICE, T0 + PAID_ARRIVAL_TTL_MS)), false, "an arrival an hour old is still pending");
+      assert.equal(inTab(t, () => paidArrivalStands(ALICE, T0 + 24 * 60 * MINUTE)), false, "tomorrow's visit inherited the receipt");
+      assert.equal(inTab(t, () => paidArrivalStands(ALICE, T0 - MINUTE)), false);
+    }
+    // The wait running out an hour on writes to nobody's record.
+    inTab(pressed, () => recordWaitedOut(ALICE, T0 + PAID_ARRIVAL_TTL_MS + 1));
+    assert.equal(device.held.get(KEY), String(T0));
+  });
+});
+
+test("a browser that keeps nothing in localStorage has the record in the receipt's tab, and nothing throws", () => {
+  const kept = tab();
+  const devices: Record<string, (() => unknown) | null> = {
+    "is missing": null,
+    "throws when named": () => { throw new Error("SecurityError"); },
+    "throws on every touch": () => refusing,
+    "reads and refuses writes": () => ({ ...kept, setItem() { throw new Error("QuotaExceededError"); } }),
+    "takes a write and keeps nothing": () => ({ getItem: () => null, setItem() {}, removeItem() {} }),
+  };
+  for (const [how, device] of Object.entries(devices)) {
+    const receipt = tab();
+    const pressed = tab();
+    browser(device, (inTab) => {
+      assert.doesNotThrow(() => inTab(receipt, () => recordPaidArrival(ALICE, T0)), how);
+      assert.deepEqual(inTab(receipt, () => readPaidArrival(ALICE, T0 + 5_000)), { at: T0, late: false }, `localStorage ${how}: the reload forgot the receipt`);
+      assert.doesNotThrow(() => inTab(receipt, () => recordWaitedOut(ALICE, T0 + 9 * MINUTE)), how);
+      assert.equal(inTab(receipt, () => paidArrivalWaitedOut(ALICE, T0 + 10 * MINUTE)), true, `localStorage ${how}`);
+      assert.equal(receipt.held.get(KEY), `${T0} late`);
+      // Nothing this browser has reaches another tab, which is where it stood before.
+      assert.equal(inTab(pressed, () => paidArrivalStands(ALICE, T0 + 10 * MINUTE)), false);
+      assert.doesNotThrow(() => inTab(receipt, () => forgetPaidArrival(ALICE)), how);
+      assert.equal(inTab(receipt, () => paidArrivalStands(ALICE, T0 + 11 * MINUTE)), false, `localStorage ${how}: a paid home was still called an arrival`);
+      assert.equal(receipt.held.size, 0);
+    });
+  }
+  assert.equal(kept.held.size, 0);
+  // Both refusing is the browser with no record at all.
+  browser(() => refusing, (inTab) => {
+    assert.doesNotThrow(() => inTab(refusing, () => recordPaidArrival(ALICE, T0)));
+    assert.doesNotThrow(() => inTab(refusing, () => recordWaitedOut(ALICE, T0)));
+    assert.doesNotThrow(() => inTab(refusing, () => forgetPaidArrival(ALICE)));
+    assert.equal(inTab(refusing, () => readPaidArrival(ALICE, T0)), null);
+  });
+  // sessionStorage refusing alone costs nothing: the record never needed it.
+  const device = tab();
+  browser(() => device, (inTab) => {
+    inTab(refusing, () => recordPaidArrival(ALICE, T0));
+    assert.equal(inTab(refusing, () => paidArrivalStands(ALICE, T0 + 1)), true);
+    inTab(refusing, () => forgetPaidArrival(ALICE));
+    assert.equal(device.held.size, 0);
+  });
+});
+
+test("a copy left in one tab from when localStorage refused does not outvote the browser's", () => {
+  const device = tab();
+  const stale = tab();
+  browser(() => device, (inTab) => {
+    // An earlier receipt, its wait run out, written while only the tab would hold it.
+    stale.held.set(KEY, `${T0} late`);
+    // A later receipt is the one being waited on, in that tab as in any other.
+    inTab(tab(), () => recordPaidArrival(ALICE, T0 + 20 * MINUTE));
+    assert.deepEqual(inTab(stale, () => readPaidArrival(ALICE, T0 + 21 * MINUTE)), { at: T0 + 20 * MINUTE, late: false });
+    // Of one receipt's two, the one that knows the wait ended.
+    stale.held.set(KEY, `${T0 + 20 * MINUTE} late`);
+    assert.equal(inTab(stale, () => paidArrivalWaitedOut(ALICE, T0 + 21 * MINUTE)), true);
+    device.held.set(KEY, `${T0 + 20 * MINUTE} late`);
+    stale.held.set(KEY, String(T0 + 20 * MINUTE));
+    assert.equal(inTab(stale, () => paidArrivalWaitedOut(ALICE, T0 + 21 * MINUTE)), true);
+    // An expired copy says nothing, whichever store it is in.
+    stale.held.set(KEY, `${T0 - PAID_ARRIVAL_TTL_MS} late`);
+    device.held.set(KEY, String(T0));
+    assert.deepEqual(inTab(stale, () => readPaidArrival(ALICE, T0 + MINUTE)), { at: T0, late: false });
+    // And the tab's next write that the browser keeps takes its own copy away.
+    stale.held.set(KEY, String(T0));
+    inTab(stale, () => recordWaitedOut(ALICE, T0 + 9 * MINUTE));
+    assert.equal(stale.held.size, 0, "the tab kept a copy a paid read elsewhere cannot end");
+    assert.equal(device.held.get(KEY), `${T0} late`);
+  });
+});
+
+test("a store that is named is the only one touched", () => {
+  const device = tab();
+  const session = tab();
+  const named = tab();
+  browser(() => device, (inTab) => {
+    inTab(session, () => {
+      recordPaidArrival(ALICE, T0, named);
+      recordWaitedOut(ALICE, T0 + 1, named);
+      assert.equal(paidArrivalStands(ALICE, T0 + 2), false, "the browser heard about a store it was not given");
+      assert.equal(device.held.size + session.held.size, 0);
+      recordPaidArrival(ALICE, T0);
+      forgetPaidArrival(ALICE, named);
+      assert.equal(named.held.size, 0);
+      assert.equal(paidArrivalStands(ALICE, T0 + 2), true);
+      // No store at all is still no record, with a browser standing by.
+      assert.equal(paidArrivalStands(ALICE, T0 + 2, null), false);
+      forgetPaidArrival(ALICE, null);
+      assert.equal(device.held.size, 1);
+    });
+  });
 });
 
 // ── the home ─────────────────────────────────────────────────────────────

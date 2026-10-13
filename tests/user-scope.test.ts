@@ -178,7 +178,8 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   "stydra-checkout-origin": "PER_USER",
   // That a receipt brought this account to the home, so a reload while the
   // webhook is late still says "Payment received" (lib/paid-arrival.ts).
-  // Scoped: the next account on the tab has paid nothing. Per tab, one hour,
+  // Scoped: the next account on the browser has paid nothing. Every tab's, in
+  // localStorage (the receipt's tab alone where that keeps nothing), one hour,
   // dropped by the first read that says paid.
   "stydra-paid-arrival": "PER_USER",
   // What a signed-in student has typed into /upload and not yet made a pack

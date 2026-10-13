@@ -13,11 +13,20 @@
  *
  * So the arrival leaves a record, and a later mount asks for it:
  *
- * - sessionStorage, like the checkout mark it sits beside (lib/plan-refresh.ts)
- *   and for the same reason: it describes this tab's return from a checkout. A
- *   reload keeps it and a closed tab ends it.
+ * - In localStorage, so every tab of this browser reads it. Outside an in-app
+ *   browser a Buy link opens a new tab (components/NewTabLink.tsx), so the
+ *   receipt's button lands in a second one and the page the press was made on
+ *   is still open in the first. Kept in the receipt's tab alone, as it first
+ *   was, the record left that first tab selling the plan again for as long as
+ *   the webhook took. The checkout mark beside it (lib/plan-refresh.ts) stays
+ *   in sessionStorage: that one describes a tab, this one a purchase.
+ * - In sessionStorage only where localStorage is missing, throws, or does not
+ *   keep the write. That browser gets what every browser had before: the
+ *   record in the receipt's own tab, through a reload, until the tab closes.
+ *   Never in both at once, so a tab that says paid ends it for all of them
+ *   and none keeps a copy of its own to go on reading.
  * - Under the account (lib/user-scope.ts). The next person to sign in on this
- *   tab has no receipt, and is not told a payment arrived.
+ *   browser has no receipt, and is not told a payment arrived.
  * - For `MARK_TTL_MS`, the hour the mark itself lives, counted from the arrival
  *   and never renewed by a reload. The other candidate was the length of
  *   CHECKOUT_RETURN_DELAYS, nine minutes; but a remount starts that wait again,
@@ -31,11 +40,12 @@
  * reload then shows the line with the address to write to at once, not "this
  * can take a minute" for a second nine minutes.
  *
- * Nothing here touches a global but the default store, and every function takes
- * its store and its clock, so the tests run without a browser. A store that
- * throws on access (private mode, a webview refusing storage) reads as no
- * record and writes nothing; the home then starts its wait without the mark,
- * see `startWithoutMark` in lib/use-plan-refresh.ts.
+ * Nothing here touches a global but the two default stores, and every function
+ * takes its store and its clock, so the tests run without a browser; a store
+ * that is named is the only one used. A store that throws on access (private
+ * mode, a webview refusing storage) reads as no record and writes nothing; with
+ * both refusing, the home starts its wait without the mark, see
+ * `startWithoutMark` in lib/use-plan-refresh.ts.
  */
 import { writtenWithin } from "./dates";
 import { MARK_TTL_MS } from "./plan-refresh";
@@ -56,12 +66,62 @@ export type ArrivalStore = {
   removeItem(key: string): void;
 };
 
-/** This tab's store, or null where even naming it throws. */
+/**
+ * What a caller that names no store gets: the browser's own two. Never read or
+ * written itself; `places` swaps it for them at the time of the call, so a
+ * render on the server and a tab opened later each look at what is there then.
+ */
+const BROWSER: ArrivalStore = { getItem: () => null, setItem() {}, removeItem() {} };
+
+/** Every tab's store, or null where there is none or even naming it throws. */
+function deviceStore(): ArrivalStore | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** This tab's store, or null where there is none or even naming it throws. */
 function tabStore(): ArrivalStore | null {
   try {
     return typeof sessionStorage === "undefined" ? null : sessionStorage;
   } catch {
     return null;
+  }
+}
+
+/** Where to look, in the order to write: the named store, or the device's and then the tab's. */
+function places(store: ArrivalStore | null): ArrivalStore[] {
+  if (store !== BROWSER) return store ? [store] : [];
+  return [deviceStore(), tabStore()].filter((s): s is ArrivalStore => s !== null);
+}
+
+/** What one stored value says at `now`, or null: empty, not this file's, or not standing. */
+function parse(raw: string | null, now: number): PaidArrival | null {
+  const [stamp, flag, ...rest] = (raw ?? "").trim().split(" ");
+  if (!/^\d+$/.test(stamp) || rest.length > 0 || (flag !== undefined && flag !== LATE)) return null;
+  if (!writtenWithin(stamp, PAID_ARRIVAL_TTL_MS, now)) return null;
+  return { at: Number(stamp), late: flag === LATE };
+}
+
+/**
+ * Put `value` in the first place that keeps it, and take the key out of the
+ * others. Read back, because a store may accept a write and hold nothing.
+ */
+function keep(stores: ArrivalStore[], key: string, value: string): void {
+  let kept = false;
+  for (const store of stores) {
+    try {
+      if (kept) {
+        store.removeItem(key);
+      } else {
+        store.setItem(key, value);
+        kept = store.getItem(key) === value;
+      }
+    } catch {
+      /* This one refuses: the next may not. With none, only this mount knows. */
+    }
   }
 }
 
@@ -80,27 +140,31 @@ export type PaidArrival = {
 export function readPaidArrival(
   userId: string | null | undefined,
   now: number = Date.now(),
-  store: ArrivalStore | null = tabStore(),
+  store: ArrivalStore | null = BROWSER,
 ): PaidArrival | null {
   const key = scopedKey(PAID_ARRIVAL_KEY, userId);
-  if (!key || !store) return null;
-  let raw: string | null;
-  try {
-    raw = store.getItem(key);
-  } catch {
-    return null;
+  if (!key) return null;
+  let found: PaidArrival | null = null;
+  for (const place of places(store)) {
+    let here: PaidArrival | null = null;
+    try {
+      here = parse(place.getItem(key), now);
+    } catch {
+      /* Unreadable here; the other place may hold it. */
+    }
+    // Two standing records are two receipts, or one before and after its wait
+    // ran out: the later receipt is the one being waited on, and of one
+    // receipt's two the one that knows the wait ended.
+    if (here && (!found || here.at > found.at || (here.at === found.at && here.late))) found = here;
   }
-  const [stamp, flag, ...rest] = (raw ?? "").trim().split(" ");
-  if (!/^\d+$/.test(stamp) || rest.length > 0 || (flag !== undefined && flag !== LATE)) return null;
-  if (!writtenWithin(stamp, PAID_ARRIVAL_TTL_MS, now)) return null;
-  return { at: Number(stamp), late: flag === LATE };
+  return found;
 }
 
-/** Did a receipt bring `userId` to this tab within the hour, with no paid read since? */
+/** Did a receipt bring `userId` to this browser within the hour, with no paid read since? */
 export function paidArrivalStands(
   userId: string | null | undefined,
   now: number = Date.now(),
-  store: ArrivalStore | null = tabStore(),
+  store: ArrivalStore | null = BROWSER,
 ): boolean {
   return readPaidArrival(userId, now, store) !== null;
 }
@@ -109,7 +173,7 @@ export function paidArrivalStands(
 export function paidArrivalWaitedOut(
   userId: string | null | undefined,
   now: number = Date.now(),
-  store: ArrivalStore | null = tabStore(),
+  store: ArrivalStore | null = BROWSER,
 ): boolean {
   return readPaidArrival(userId, now, store)?.late === true;
 }
@@ -123,15 +187,11 @@ export function paidArrivalWaitedOut(
 export function recordPaidArrival(
   userId: string | null | undefined,
   now: number = Date.now(),
-  store: ArrivalStore | null = tabStore(),
+  store: ArrivalStore | null = BROWSER,
 ): void {
   const key = scopedKey(PAID_ARRIVAL_KEY, userId);
-  if (!key || !store || !Number.isFinite(now)) return;
-  try {
-    store.setItem(key, String(Math.floor(now)));
-  } catch {
-    /* No storage: this mount still knows, and the next one is an ordinary visit. */
-  }
+  if (!key || !Number.isFinite(now)) return;
+  keep(places(store), key, String(Math.floor(now)));
 }
 
 /**
@@ -143,28 +203,26 @@ export function recordPaidArrival(
 export function recordWaitedOut(
   userId: string | null | undefined,
   now: number = Date.now(),
-  store: ArrivalStore | null = tabStore(),
+  store: ArrivalStore | null = BROWSER,
 ): void {
   const key = scopedKey(PAID_ARRIVAL_KEY, userId);
   const standing = readPaidArrival(userId, now, store);
-  if (!key || !store || !standing) return;
-  try {
-    store.setItem(key, `${standing.at} ${LATE}`);
-  } catch {
-    /* The line is on the screen already; only the reload forgets it. */
-  }
+  if (!key || !standing) return;
+  keep(places(store), key, `${standing.at} ${LATE}`);
 }
 
 /** Drop `userId`'s arrival: a read said paid, or they signed out. Never throws. */
 export function forgetPaidArrival(
   userId: string | null | undefined,
-  store: ArrivalStore | null = tabStore(),
+  store: ArrivalStore | null = BROWSER,
 ): void {
   const key = scopedKey(PAID_ARRIVAL_KEY, userId);
-  if (!key || !store) return;
-  try {
-    store.removeItem(key);
-  } catch {
-    /* Nothing was there to forget. */
+  if (!key) return;
+  for (const place of places(store)) {
+    try {
+      place.removeItem(key);
+    } catch {
+      /* Nothing could be written here, so nothing is here to forget. */
+    }
   }
 }
