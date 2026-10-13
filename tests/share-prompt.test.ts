@@ -9,14 +9,20 @@
  * drag handles and a paste, rather than the system sheet every other app hands
  * you.
  *
- * There is nothing pure to run here: the card is markup and the share is a
- * browser API. So this reads the two files, the way the rest of this repo's UI
- * is checked — for the four things that would each silently undo it.
+ * The share is a browser API, so the page is read as source — for the things
+ * that would each silently undo it. The card's one decision, "has this account
+ * been asked?", is run: as the function, and as the component's first render,
+ * because an answer that arrives a render late is a card inserted above a pack
+ * the student is already reading.
  */
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import type { ReactElement } from "react";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
+import { hookHost } from "./hook-host";
+import { scopedKey } from "../lib/user-scope";
+import { SHARE_PROMPT_KEY, SharePromptCard, shareAsked } from "../components/SharePromptCard";
 
 const PAGE = withoutComments(src("app/pack/[id]/page.tsx"));
 const CARD = withoutComments(src("components/SharePromptCard.tsx"));
@@ -170,21 +176,182 @@ test("the sheet outlives the card that introduced it", () => {
   );
 });
 
-test("it is asked once per account, and answered either way", () => {
+const ALICE = "11111111-1111-4111-8111-111111111111";
+const BOB = "22222222-2222-4222-8222-222222222222";
+const keyOf = (userId: string) => scopedKey(SHARE_PROMPT_KEY, userId)!;
+
+test("asked before is one read of this account's key, and a store that throws asks", () => {
+  const held = new Map<string, string>();
+  const reads: string[] = [];
+  const read = (k: string) => { reads.push(k); return held.get(k) ?? null; };
+
+  // Never asked: the card is drawn.
+  assert.equal(shareAsked(ALICE, read), false);
+  assert.deepEqual(reads, ["stydra-share-prompt::" + ALICE], "the key is scoped to the student, like every key this app writes");
+
+  // Answered, either way, with whatever `done()` wrote.
+  held.set(keyOf(ALICE), "1");
+  assert.equal(shareAsked(ALICE, read), true);
+  // The shared school computer: one student's answer is not the next one's.
+  assert.equal(shareAsked(BOB, read), false);
+
+  // Nobody yet. Not "ask" — the answer would have nowhere to go — and the
+  // store is not touched for a key that cannot be spelled.
+  reads.length = 0;
+  assert.equal(shareAsked(null, read), null);
+  assert.deepEqual(reads, []);
+
+  // Private mode, or a webview with no store. Ask: it is one line, and the
+  // alternative is a browser in which this never appears at all.
+  assert.equal(shareAsked(ALICE, () => { throw new Error("SecurityError"); }), false);
+  assert.equal(shareAsked(null, () => { throw new Error("SecurityError"); }), null);
+});
+
+type Store = { getItem(k: string): string | null; setItem(k: string, v: string): void };
+type Props = Parameters<typeof SharePromptCard>[0];
+type Control = ReactElement<{ onClick?: () => void; "aria-label"?: string }>;
+type Drawn = ReactElement<{ children: Control[] }> | null;
+
+/** Put a store where the card reads it, for one test. */
+function browser(t: TestContext, define: PropertyDescriptor) {
+  const was = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { ...define, configurable: true });
+  t.after(() => {
+    if (was) Object.defineProperty(globalThis, "localStorage", was);
+    else delete (globalThis as Record<string, unknown>).localStorage;
+  });
+}
+function store(): Store & { held: Map<string, string> } {
+  const held = new Map<string, string>();
+  return { held, getItem: (k) => held.get(k) ?? null, setItem: (k, v) => void held.set(k, String(v)) };
+}
+/** The card, with every render it took written down in order. */
+function card() {
+  const passes: Drawn[] = [];
+  const host = hookHost((props: Props) => {
+    const out = SharePromptCard(props) as Drawn;
+    passes.push(out);
+    return out;
+  });
+  return { host, passes };
+}
+const buttons = (drawn: Drawn) => {
+  assert.ok(drawn, "the card is not drawn");
+  const [, share, dismiss] = drawn.props.children;
+  assert.equal(typeof dismiss.props["aria-label"], "string", "the last control is no longer the labelled dismiss");
+  return { share, dismiss };
+};
+const props = (userId: string | null, onShare: Props["onShare"] = async () => true): Props => ({ userId, busy: false, onShare });
+const turn = () => new Promise((r) => setImmediate(r));
+
+test("the card is in the first render that could draw it, or in none", (t) => {
+  // The bug: `asked` started null, an effect read the store and set it, and the
+  // card was inserted a render after the pack it sits above — on a throttled
+  // phone more than a second after, moving the study guide down 138 px. So the
+  // first pass is the one that is read here, not the settled one.
+  const local = store();
+  browser(t, { value: local });
+
+  const fresh = card();
+  fresh.host.render(props(ALICE));
+  assert.notEqual(fresh.passes[0], null, "the first render draws nothing and a later one inserts the card");
+  assert.equal(fresh.passes.length, 1, "the card needed a second render to make up its mind");
+
+  // Dismissed months ago: not for one frame.
+  local.held.set(keyOf(ALICE), "1");
+  const answered = card();
+  answered.host.render(props(ALICE));
+  assert.deepEqual(answered.passes, [null]);
+
+  // No account: nothing, and nothing after a second look either.
+  const nobody = card();
+  nobody.host.render(props(null));
+  nobody.host.flush();
+  assert.deepEqual(nobody.passes, [null, null]);
+
+  // The account changes under a mounted card (sign-out and in on one screen):
+  // the next student's own answer is read, in that same render.
+  const shared = card();
+  shared.host.render(props(ALICE));
+  shared.host.render(props(BOB));
+  assert.equal(shared.passes[0], null);
+  assert.notEqual(shared.passes[1], null, "the next student is not asked because the last one was");
+  assert.equal(shared.passes.length, 2);
+});
+
+test("a browser with no store is asked, in the first render", (t) => {
+  // Naming `localStorage` is what throws in a sandboxed frame, before any
+  // method is reached.
+  browser(t, { get() { throw new Error("SecurityError"); } });
+  const c = card();
+  c.host.render(props(ALICE));
+  assert.notEqual(c.passes[0], null);
+  assert.equal(c.passes.length, 1);
+
+  // And its X still works for the visit, though nothing can be written.
+  buttons(c.host.last).dismiss.props.onClick!();
+  assert.equal(c.host.flush(), null, "a refused write leaves the card on the screen after its X was pressed");
+});
+
+test("it is asked once per account, and answered either way", async (t) => {
   // Scoped, like every key this app writes: the shared school computer is the
   // machine it was built for, and one student's "no" is not the next one's.
   assert.match(CARD, /const SHARE_PROMPT_KEY = "stydra-share-prompt";/);
   assert.match(CARD, /scopedKey\(SHARE_PROMPT_KEY, userId\)/);
 
-  // Dismiss and share end the same way — a share is the answer to the
-  // question, so the card that asked it is done.
-  assert.match(CARD, /function done\(\) \{\s*setAsked\(true\);/);
-  assert.match(CARD, /if \(await onShare\(\)\) done\(\);/);
-  assert.match(CARD, /localStorage\.setItem\(key, "1"\);/);
+  const local = store();
+  browser(t, { value: local });
 
-  // Nothing draws until the read has answered. `asked` starts null rather than
-  // false, so the card doesn't appear for a frame on a pack whose owner
-  // dismissed it months ago.
-  assert.match(CARD, /useState<boolean \| null>\(null\)/);
+  // Dismiss.
+  const x = card();
+  buttons(x.host.render(props(ALICE))).dismiss.props.onClick!();
+  assert.equal(x.host.flush(), null);
+  assert.deepEqual([...local.held], [[keyOf(ALICE), "1"]]);
+  // Gone on the next visit too, from its first render.
+  const again = card();
+  again.host.render(props(ALICE));
+  assert.deepEqual(again.passes, [null]);
+
+  // A share that failed is not an answer: the page is already saying so, the
+  // card stays and the button can be pressed again.
+  local.held.clear();
+  let ok = false;
+  const s = card();
+  const onShare = async () => ok;
+  buttons(s.host.render(props(ALICE, onShare))).share.props.onClick!();
+  await turn();
+  assert.notEqual(s.host.flush(), null);
+  assert.equal(local.held.size, 0);
+
+  // A share that was handed over is the answer to the question, so the card
+  // that asked it is done — the same way a dismiss is.
+  ok = true;
+  buttons(s.host.last).share.props.onClick!();
+  await turn();
+  assert.equal(s.host.flush(), null);
+  assert.deepEqual([...local.held], [[keyOf(ALICE), "1"]]);
+  assert.match(CARD, /if \(await onShare\(\)\) done\(\);/);
+
+  // The answer given in this visit is this account's and nobody else's.
+  const two = card();
+  buttons(two.host.render(props(BOB))).dismiss.props.onClick!();
+  assert.equal(two.host.flush(), null);
+  local.held.delete(keyOf(ALICE));
+  assert.notEqual(two.host.render(props(ALICE)), null, "one student's X answered for the next one on the same screen");
+});
+
+test("no effect decides whether the card is drawn", () => {
+  // The rule the three tests above run, held in the source as well: the hook
+  // host answers `useSyncExternalStore` with the client's snapshot, so it
+  // cannot see what the server's is, and an effect that set the answer after a
+  // render would pass any test that only looks at where the card ends up.
+  assert.doesNotMatch(CARD, /\buse(?:Layout|Insertion)?Effect\b/, "an effect is back in the card: whatever it sets arrives after the pack is drawn");
+  const read = /useSyncExternalStore\((\w+), \(\) => shareAsked\(userId, (\w+)\), (\w+)\)/.exec(CARD);
+  assert.ok(read, "the card no longer reads its answer during render");
+  // On the server there is no store and no student. Null, which draws nothing;
+  // `false` there would put the card in the HTML of every pack.
+  assert.match(CARD, new RegExp(`const ${read[3]} = \\(\\) => null;`));
+  assert.match(CARD, new RegExp(`const ${read[2]}: ShareAskRead = \\(key\\) => localStorage\\.getItem\\(key\\);`));
+  // Drawn only on a plain "never asked".
   assert.match(CARD, /if \(asked !== false\) return null;/);
 });

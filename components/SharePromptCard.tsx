@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
@@ -14,6 +14,37 @@ import { scopedKey } from "@/lib/user-scope";
  * pack is still their first.
  */
 export const SHARE_PROMPT_KEY = "stydra-share-prompt";
+
+/** The one call this card makes of a store: what is under `key`, or null. */
+export type ShareAskRead = (key: string) => string | null;
+
+/**
+ * Has this account been asked? One answer, from one read, with no "not yet":
+ *
+ * - `null`: there is nobody to ask. No account has resolved, and the answer
+ *   would have nowhere to go, so nothing is drawn.
+ * - `true`: asked, on this browser, and answered either way. Nothing is drawn.
+ * - `false`: never asked. The card is drawn.
+ *
+ * A store that throws (private mode, a webview with none) is `false`: ask. It
+ * is one line, and the alternative is a browser in which this never appears.
+ */
+export function shareAsked(userId: string | null, read: ShareAskRead): boolean | null {
+  const key = scopedKey(SHARE_PROMPT_KEY, userId);
+  if (!key) return null;
+  try {
+    return read(key) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** The browser's store. `localStorage` itself can throw on being named. */
+const readStore: ShareAskRead = (key) => localStorage.getItem(key);
+/** Nothing announces a change to this key; `done()` below holds its own. */
+const neverChanges = () => () => {};
+/** On the server there is no store and no student: draw nothing. */
+const nobody = () => null;
 
 /**
  * "Send this to whoever you're studying with."
@@ -53,27 +84,25 @@ export function SharePromptCard({
   onShare: () => Promise<boolean>;
 }) {
   const { t } = useI18n();
-  /** Asked before? `null` until the read below has answered; nothing draws yet. */
-  const [asked, setAsked] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const key = scopedKey(SHARE_PROMPT_KEY, userId);
-    // No account yet: wait for one rather than asking nobody in particular,
-    // since the answer would have nowhere to go.
-    if (!key) return;
-    try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of an external store (localStorage); the card draws nothing until it answers
-      setAsked(localStorage.getItem(key) !== null);
-    } catch {
-      // Private mode, or a webview with no store. Ask — it is one line, and
-      // the alternative is a browser in which this never appears at all.
-      setAsked(false);
-    }
-  }, [userId]);
+  /**
+   * Asked before? Read in the render that would draw the card, not in an
+   * effect after it. The effect's answer arrived a render behind the pack it
+   * sits above (over a second behind, on a throttled phone with 180 cards),
+   * and a card inserted there moved the study guide and everything under it
+   * down 138 px, under a thumb already on its way to a button.
+   */
+  const stored = useSyncExternalStore(neverChanges, () => shareAsked(userId, readStore), nobody);
+  /**
+   * Who answered in this visit. Held beside the store, not instead of it:
+   * where the write below is refused the card must still go, and an account
+   * that is not this one has answered nothing.
+   */
+  const [answeredBy, setAnsweredBy] = useState<string | null>(null);
+  const asked = userId !== null && answeredBy === userId ? true : stored;
 
   /** Answered, either way. */
   function done() {
-    setAsked(true);
+    setAnsweredBy(userId);
     const key = scopedKey(SHARE_PROMPT_KEY, userId);
     if (!key) return;
     try {
