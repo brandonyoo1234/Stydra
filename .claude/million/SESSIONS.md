@@ -14906,8 +14906,9 @@ show the code shipped, not that it works): no fetched chunk carries
 `flex flex-col items-start gap-3 sm:flex-row`, the pill's
 `max-w-full wrap-anywhere`, `basis-[min-content]`, `badge-ring`,
 `stydra-tutor-thread`, `wakeLock`, `study-fx-draw`, "Halfway there", "Use
-the first" and "Badge unlocked"; one of /try's 21 scripts carries the
-chatter list. `npm run indexnow` ran once, at 16:52 UTC: "IndexNow 200:
+the first" and "Badge unlocked"; one fetched chunk carries the chatter
+list, and one of /try's 21 scripts the dash reader's element table
+(which main already shipped in another file, so it proves little). `npm run indexnow` ran once, at 16:52 UTC: "IndexNow 200:
 submitted 23 URLs for stydra.xyz". /api/generate and /api/try were never
 called on production or through a local server; no browser on production;
 no POST to production; the reminder cron was not triggered, no mail or
