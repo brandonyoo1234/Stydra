@@ -264,6 +264,14 @@ test("the script list is every src once, in order, without the polyfill or inlin
  * gzipped, reached through `proseLinesOf`). The reader is part of what the
  * page draws, so it cannot arrive later: /try measured 252,521 before it and
  * 254,843 with it, and the budget moved by that much and no more room.
+ *
+ * /upgrade's was 231,500 until w61, when the Buy link began asking the
+ * receipt's record again on the press and on the page being shown, and the
+ * record moved to where every tab of the browser reads it
+ * (`components/CheckoutLink.tsx`, `lib/paid-arrival.ts`). Both are read before
+ * a checkout address may be drawn or followed, so neither can arrive later:
+ * /upgrade measured 231,228 before the two and 232,402 with them, and the
+ * budget moved by that much and no more room.
  */
 const PAGES: { route: string; html: string; budget: number; absent: [string, string][] }[] = [
   { route: "/", html: "index.html", budget: 241_500, absent: [["getImgProps", "next/image"]] },
@@ -273,7 +281,7 @@ const PAGES: { route: string; html: string; budget: number; absent: [string, str
     absent: [["getImgProps", "next/image"], ["rightleftharpoons", "lib/math-plain (the LaTeX cleaner)"]],
   },
   {
-    route: "/upgrade", html: "upgrade.html", budget: 231_500,
+    route: "/upgrade", html: "upgrade.html", budget: 232_700,
     absent: [["getImgProps", "next/image"], ["GoTrueClient", "@supabase/supabase-js"]],
   },
 ];
