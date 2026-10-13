@@ -15372,3 +15372,216 @@ New owner calls from w60:
    - pack-offer: a second effect calling `onSeen?.()` passes the pins
      (assert the bare identifier's count and one `useEffect`).
    - Evidence caveats as in (b): single runs, the fake, headless Chrome.
+
+## Session 71 — w61, four fixes on the Mac: a Buy link drawn before the receipt asks the paid record again on the press and when the page is shown, the record is kept where every tab of the browser reads it, a Pro or Max subscriber at the tutor's fair-use wall is no longer handed a Try again that is refused each time, and a new share link is minted for its own pack and read by it — deployed onto a production whose Anthropic credit is still out
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w61 script (`741cda6f`): 4 picked by the planner of
+a possible 14 (two lenses, nine candidates), 4 briefed, 4 built and landed.
+Lean wave: implementers and reviewers ran no build and no whole suite, so
+the integrator's gate was the first full one. No review came back
+blocking. The merged tree was **not** green on the first run; two repairs,
+both cross-item, neither reviewed by anyone but the integrator:
+- `tests/paid-pending-no-buy.test.ts` (2 red): buy-press-reasks' press
+  test expected the record in the tab's sessionStorage, and
+  paid-arrival-device moved it to localStorage. The two assertions now
+  look in the shared store (`d529107f`, which also corrects the three
+  comments in `lib/paid-pending.ts` and `components/CheckoutLink.tsx`
+  that still named the tab, as paid-arrival's reviewer asked).
+- `tests/first-load-budget.test.ts` (1 red): /upgrade's first scripts
+  were 231,228 bytes on main, 231,339 with buy-press alone and
+  **232,402** with both (19 scripts, was 18), over the 231,500 budget.
+  The budget moved to 232,700 with the measure written beside it
+  (`410f65d7`), as /try's did in w59. **Owner call, below.**
+
+Gate on the final tree: tsc 0 · eslint silent · **10073 pass / 0 fail / 0
+skipped** (Session 70: 10046; +27) as `STYDRA_GATE=1 npm test` after the
+normal-env build · build **87/87** (fake-env and normal-env). Main was
+`73e0af35` + the script commit; 4 cherry-picks, no conflicts. No
+dictionary key changed.
+- `buy-press-reasks` cdc7b778 → d526f02a · `paid-arrival-device`
+  5d6f4f34 → a5ed07ae · `tutor-paid-wall-no-retry` 57b12dfc → 36c8aac7 ·
+  `share-id-bound` c509885f → 9cd295ae · repairs d529107f, 410f65d7 ·
+  briefs 7ea2296b (`.claude/million/waves/w61-briefs/`).
+
+**Deploy.** The integrator pushed `73e0af35..7ea2296b` at 20:42 UTC on
+2026-10-13 (05:42 KST on the 14th); `stydra-k0f3255fh`
+(dpl_Hm6o98Tu9Kzz1Gd5r4kLwcn7b87j) Ready (Production) by 20:44. Seen only
+by curl at 20:45 UTC: `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` has 149.99. No item has a signed-out
+marker that tells this deploy from the last: `/api/share/<n>-<12>` and
+its page answer 404 for a made-up id, as any unknown id did before. The
+one marker is a served script (weak: the code shipped, not that it
+works): one of /upgrade's 20 chunks carries the `stydra-paid-arrival`
+key beside `addEventListener("storage"` and `pageshow`. `npm run
+indexnow` ran once, at 20:46 UTC: "IndexNow 200: submitted 23 URLs for
+stydra.xyz". /api/generate and /api/try were never called on production
+or through a local server; no browser on production; no POST to
+production; the reminder cron was not triggered, no mail or push sent.
+
+**`/api/health/ai` still answers `{"ok":false}`.** No Anthropic call was
+made and the log was not read; Session 66's reason is assumed to stand.
+**Every AI route on production is still down until the owner adds
+credit.**
+
+**Every before/after read of w61 starts from about 20:45 UTC on 2026-10-13.**
+Evidence is under `scratchpad/w61/<item>/` and `scratchpad/w61/integrate/`
+(`items.mjs`, `items.out`, `generic.out`, `test-final2.out`,
+`indexnow.log`). Traffic is about 33 visitors a week with no paying
+customer: nothing below claims a funnel effect, only what the screen or
+the route now does.
+
+### (a) What shipped
+
+Merged-tree checks, on the local production build against the fake: `/`
+and `/try` render in en and si with no hydration warning and no console
+message; a hard /dashboard and /upload each read `auth/v1/user` once;
+/upgrade's HTML has 19.99, 39.99 and 149.99 (the drawn page opens on
+yearly, so its text shows 39.99 and 149.99). Nothing non-local was
+asked for by any page.
+
+**buy-press-reasks and paid-arrival-device** (one walk proves both; each
+needs the other). Before (implementers, main): with the record written
+and pageshow, storage, focus and visibilitychange fired, /upgrade still
+drew 2 Buy links, and a press with the record standing was not stopped
+and posted an /api/events row; a record written in a second tab was not
+seen by the first at all (tsx: `paidArrivalStands` false). After,
+merged, en, 390x844 and 1280x800, one Chrome profile, two tabs, account
+on free: tab 1 /upgrade draws 2 checkout links; tab 2 loads
+`/?upgraded=1`, says Payment received and leaves the record in
+localStorage (sessionStorage 0); tab 1, **not reloaded**, goes to **0**
+checkout links and "Payment received — unlocking your plan…" twice, 0
+copy-link buttons, no overflow, 0 hydration warnings, console empty.
+The press: record removed and the page reloaded (2 links), the record
+written back in the same tab (no event, still 2 links), the first Buy
+link clicked: default prevented, still on /upgrade, 0 links and 2
+sentences, 0 /api/events rows, 0 new tabs.
+
+**tutor-paid-wall-no-retry.** Before (implementer, dev): a Pro account
+refused with `rate_month` got a Try again on every tab return past 10 s;
+each press was refused and /api/chat went 1, 2, 3, 4. After, merged, en
+390x844, row pro, /api/chat answered 429 `rate_month` in the page: the
+log ends on the fair-use sentence, 0 Try again at the wall and after
+each of two tab returns 10.5 s apart, /api/chat stayed at 1, console
+empty. The free-then-bought control (Try again appears once) was the
+implementer's, not re-walked.
+
+**share-id-bound.** Before (implementer, main): a share id copied onto a
+second pack made the link answer `missing` for everyone, and once the
+owner stopped sharing it resolved to the copier's pack. After, merged,
+curl only against the local build, signed out: with `4240-0123456789ab`
+on packs 4240 **and** 4241, `/api/share/4240-0123456789ab` is 200
+"Glycolysis basics" and the fake logged `share_id=eq.…&limit=2&id=eq.4240`;
+`4241-…` and `4299-…` are 404 (the pack named is asked, none else);
+`04240-…` is looked up by the string alone, 404; the page is 200 with
+og:url `/share/4240-0123456789ab`. Legacy `abcdefghjkmn` on one pack
+200, on two packs 404, as before. The open count was not seen moving
+(the integrator's fake has no `share_opens` column).
+
+### (b) Unverified
+
+- **Nothing any of the four does was exercised on production**; none has
+  a marker a signed-out GET can read.
+- Neither integrator repair was reviewed. The press test now asserts
+  the shared store; the budget move is a number.
+- Why /upgrade gained a 19th first script was not looked into; only the
+  total was measured.
+- buy-press / paid-arrival: en only; the events were a real cross-tab
+  storage event and a synthetic `click()`, not a tap, a back/forward
+  cache restore, a focus or a real checkout. /settings, /profile and
+  the pack page were not re-walked on the merged tree (the
+  implementer's, after a reload). The failed-chunk case (Buy link
+  withdrawn, nothing drawn) was the implementer's, on dev.
+- tutor: 390 only on the merged tree; no main-side control was run
+  there, so "the plan read happened on each return" rests on the fake's
+  profile reads (11 seen), not on a button that appeared.
+- share: the signed-in Share press, copy-link, invite/QR and Stop
+  sharing were walked by nobody (a source pin and the share-revoke
+  tests); the opengraph image and the open count were the implementer's.
+- "Before" numbers are the implementers', mostly on dev builds.
+- Session 64's two stand (`pg_policies` for card_progress unread; the
+  events fallback has only met the stub), and the day budget has still
+  never counted a real table (Session 66).
+- Single runs, headless Chrome only; no Safari, no Firefox, no device,
+  no real checkout or webhook.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided), and ahead of all of them: **add
+Anthropic credit.**
+
+Carried owner calls from Sessions 46–70, unchanged, except: Session 70
+(d) 4's "a /upgrade restored after paying still has a live Buy link",
+"`PaidPendingLine` is lazy with no error boundary" and "an already-paid
+account at the fair-use wall gets a Try again that is refused" are
+closed.
+
+New owner calls from w61:
+- **/upgrade's first-load budget moved from 231,500 to 232,700** to
+  admit the two paid-record reads (232,402 measured; 298 left). The
+  integrator moved it rather than drop either item; say so if the
+  budget should have held.
+- **The receipt's record is now the browser's, not the tab's.** A visit
+  to `/?upgraded=1` without a purchase withdraws every Buy link in every
+  tab of that browser for the hour (on main, closing the tab ended it),
+  and the record outlives a sign-out (scoped to the account).
+- **A buyer who closes the receipt tab before any home read says paid**
+  leaves the record standing: a Pro account then sees "Payment received"
+  in place of Switch to Max on /upgrade, /settings and /profile for up
+  to an hour, or until a home mount reads paid. Only the home forgets it.
+- **Pro to Max from the tutor's fair-use wall has no Try again**; the
+  buyer retypes the question. A free account whose count read failed at
+  the press also gets none after buying.
+- **New share URLs show the pack's numeric id** (`/share/<id>-<12>`),
+  which reveals roughly how many packs exist.
+- **Links already shared keep their old id and stay collidable** until
+  Stop sharing and a re-share; closing that is a unique index on
+  `packs.share_id` (owner DDL). After Stop sharing a copied bound id
+  opens nothing.
+
+### (d) Next candidates
+
+1. **Credit, then the measure handoff** as Session 64 (d) 1 has it, now
+   w30–w61 (w61 from 20:45 UTC 10-13).
+2. **Session 64 (d) 2–4, Session 65 (d) 3–4, Session 66 (d) 3–4, Session
+   67 (d) 3–4, Session 68 (d) 2–4, Session 69 (d) 2–4 and Session 70 (d)
+   2–4 stand,** minus what w61 closed (above). Still there:
+   share-versus-invite wording, `/blog`, per-locale social cards, the
+   88 px shift when an outage ends, the paid-list failure that alerts
+   nobody, a server-side "you already have this" for a saved shared pack.
+3. **Dropped by the w61 planner** (four picked of 14; two lenses, nine
+   candidates): the "Your plan has ended" line (ten locales of new copy
+   for a payer who does not exist; dropped by w60 too); a confirm tap on
+   the /continue handoff against login-CSRF (adds a step for every real
+   buyer; owner call, evidence not re-verified); the deep dive gate
+   failing open (deliberate, `lib/rate-limit.ts:1204-1209`; owner call);
+   the row-level-security checklist (owner, SQL editor, open since
+   Session 64); the portal URL's `prev => next || prev` at the mount
+   reads (checked and left: one press on the order-lookup form at
+   worst); the recap wake lock held before playback
+   (`app/podcast/page.tsx:157-160`, battery, with the owner).
+4. **Reviewers' notes, not acted on:**
+   - paid record: forget it on any paid plan read in
+     `lib/use-plan-refresh.ts`, not only on the home; the docstring at
+     `lib/paid-arrival.ts:214` says sign-out forgets it and nothing in
+     `lib/sign-out.ts` does.
+   - buy-press: a refused press still sets the upgrade-started mark
+     (the capture-phase listener in `lib/use-plan-refresh.ts` marks by
+     href before the anchor's handler; the effect is one plan poll);
+     `CopyCheckoutLink`'s refused copy does not call
+     `reaskPaidPending`; the lazy import's catch is a source pin, and
+     after one failed fetch the sentence is never drawn in that tab.
+   - tutor: `liftsWall`'s comment ("asked again, the route refuses
+     again") is untrue for Pro to Max; the chrome's wiring is held by a
+     source regex only; `failCode` is still not restored across a
+     reload.
+   - share: `app/share/[share_id]/SharePackView.tsx:312` still calls a
+     minted id "the twelve characters"; `newShareId` throws a
+     RangeError that `generateShareLink` does not catch (unreachable
+     for a real pack); nothing drives the real PostgREST builder for
+     the `.limit(2).eq("id")` chain.
+   - process: an unscoped `pkill -f "next start"` was run by an
+     implementer mid-wave; the lean gate's guard grep matches about 600
+     test files and should name the three guard files.
+   - Evidence caveats as in (b): single runs, the fake, headless Chrome.
