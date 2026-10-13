@@ -56,7 +56,9 @@ test("/solve listens for the plan, and a purchase clears the refusal and re-read
 test("the tutor listens for the plan, and a paid plan takes the count and its wall away", () => {
   assert.match(
     TUTOR,
-    /usePlanRefresh\(userId, usage \? "free" : null, \(next\) => \{\s*if \(isPaid\(next\)\) setUsage\(null\);\s*\}\);/,
+    // What follows the count going is the refused question's Try again:
+    // tests/tutor-wall-after-buy.test.ts.
+    /usePlanRefresh\(userId, usage \? "free" : null, \(next\) => \{\s*if \(!isPaid\(next\)\) return;\s*setUsage\(null\);/,
     "the tutor never hears that the plan changed",
   );
   // The wall is drawn from the count and nothing else, so no count is no wall.

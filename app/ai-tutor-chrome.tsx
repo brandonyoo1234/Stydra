@@ -24,8 +24,8 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { scrollBehavior } from "@/lib/reduced-motion";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
-import { readTutor, saveTutor } from "@/lib/tutor-store";
-import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn, questionTooLong, TUTOR_QUESTION_MAX_CHARS } from "@/lib/tutor-turn";
+import { forgetTutor, readTutor, saveTutor } from "@/lib/tutor-store";
+import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn, questionTooLong, planWallCode, withoutTrailingWall, withWallLifted, TUTOR_QUESTION_MAX_CHARS } from "@/lib/tutor-turn";
 import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
 import { PartialAnswer } from "@/components/PartialAnswer";
@@ -358,6 +358,11 @@ function useAITutor() {
    * are back to what they were.
    */
   const [restored, setRestored] = useState<SidebarMessage[] | null>(null);
+  // The wall turn Try again was put under when the plan landed (see
+  // usePlanRefresh below), or null. Held as the turn itself, so the write below
+  // can tell that one retryable failure from a dropped connection: it is still
+  // the sentence that says to upgrade, and it is not kept for a reload.
+  const [liftedWall, setLiftedWall] = useState<SidebarMessage | null>(null);
   // The account the store has been read for. Two reads below learn who is
   // signed in, whichever lands first, and the store is read once per account.
   const [seededFor, setSeededFor] = useState<string | null>(null);
@@ -393,8 +398,16 @@ function useAITutor() {
     if (loading || !userId) return;
     // Not the greeting, and not the restore handed straight back.
     if (messages.length === 0 || messages === restored) return;
-    saveTutor(userId, messages);
-  }, [messages, loading, userId, restored]);
+    // Never an exchange that ended at a plan wall: the reload that follows
+    // checkout opened on the refused question under "upgrade to Pro", for a
+    // student who just had. See `withoutTrailingWall`.
+    const kept = withoutTrailingWall(messages, messages[messages.length - 1] === liftedWall);
+    // The wall was the whole conversation. `saveTutor` leaves the store alone
+    // when handed no exchange, and what is in it can be this same question's
+    // first failure, written before the retry that met the wall.
+    if (kept.length === 0) forgetTutor(userId);
+    else saveTutor(userId, kept);
+  }, [messages, loading, userId, restored, liftedWall]);
   /**
    * The read itself, not the state it lands in.
    *
@@ -514,8 +527,19 @@ function useAITutor() {
   // sending something first. Only the free plan has a count here
   // (PLAN_CHAT_QUOTA), so a count on screen is the free plan, and any paid
   // plan landing takes the count and its wall away.
+  //
+  // The refused question is still the last thing on the transcript, over the
+  // wall's sentence. A wall is not retryable, so the buyer had no Try again
+  // and typed the question a second time. Only for a turn the plan refused
+  // (`failCode`): a text the route would not read is refused on any plan.
   usePlanRefresh(userId, usage ? "free" : null, (next) => {
-    if (isPaid(next)) setUsage(null);
+    if (!isPaid(next)) return;
+    setUsage(null);
+    if (!planWallCode(failCode)) return;
+    const open = withWallLifted(messages);
+    if (open === messages) return;
+    setLiftedWall(open[open.length - 1]);
+    setMessages([...open]);
   });
 
   useEffect(() => {

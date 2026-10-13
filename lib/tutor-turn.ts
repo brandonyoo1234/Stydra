@@ -56,7 +56,20 @@ export function tutorAnchor(messages: readonly Pick<Turn, "role">[]): TutorAncho
  */
 export function retryableFailure(code: string | undefined): boolean {
   if (!code) return true;
-  return !/^(?:quota_|rate_month(?:_|$)|text_(?:too_long|missing)$)|_required$/.test(code);
+  return !planWallCode(code) && !/^text_(?:too_long|missing)$/.test(code);
+}
+
+/**
+ * Whether a refusal was the plan's: the month's quota, the fair use month, or a
+ * feature the plan does not include. No code is not a wall.
+ *
+ * Asked apart from `retryableFailure` because these are the refusals a purchase
+ * ends. The same question asked on the paid plan is answered, which is not true
+ * of a text the route would not read.
+ */
+export function planWallCode(code: string | null | undefined): boolean {
+  if (!code) return false;
+  return /^(?:quota_|rate_month(?:_|$))|_required$/.test(code);
 }
 
 /**
@@ -103,4 +116,51 @@ export function retryQuestion(messages: readonly Turn[]): string | null {
  */
 export function withoutFailedTurn<T extends Turn>(messages: readonly T[]): T[] {
   return retryQuestion(messages) === null ? [...messages] : messages.slice(0, -2);
+}
+
+/**
+ * The transcript as it is written down for a reload: without a last exchange
+ * that ended at a wall.
+ *
+ * A refused turn is our sentence, and for the month's quota that sentence says
+ * to upgrade. Kept with the thread, it came back for twelve hours after the
+ * student had done exactly that: the reload that follows checkout opened on
+ * their question, unanswered, over "upgrade to Pro", with no Try again under
+ * it, because a wall is not retryable. An account still on Free loses nothing
+ * by its absence: the meter draws the wall from the month's live count.
+ *
+ * A wall is told from the turn alone, as a failure nothing offers to retry,
+ * because the route's code is not kept on a turn. That takes a refused text
+ * (`text_too_long`) off the kept thread as well, which is no loss: it was not
+ * a question the tutor read.
+ *
+ * `lifted` is for the one wall that is retryable: the turn `withWallLifted`
+ * marked when the plan landed. It is still the upgrade sentence, and it is
+ * still left out.
+ *
+ * A failure that asking again could fix is kept, with its Try again.
+ */
+export function withoutTrailingWall<T extends Turn>(turns: readonly T[], lifted = false): T[] {
+  const last = turns[turns.length - 1];
+  if (last?.role !== "assistant" || !last.failed) return [...turns];
+  if (last.retryable && !lifted) return [...turns];
+  // With the question it answered, or by itself if nothing asked it.
+  const unasked = turns[turns.length - 2]?.role !== "user";
+  return turns.slice(0, unasked ? -1 : -2);
+}
+
+/**
+ * The transcript once the plan that refused its last turn has been bought:
+ * that turn marked `retryable`, so Try again is drawn under it and the same
+ * question goes up on the paid plan. Every other transcript comes back as the
+ * array it was handed, which is how the caller knows nothing changed.
+ *
+ * The caller decides that the turn was a plan wall (`planWallCode`), since the
+ * turn does not say what refused it.
+ */
+export function withWallLifted<T extends Turn>(turns: readonly T[]): readonly T[] {
+  const last = turns[turns.length - 1];
+  if (last?.role !== "assistant" || !last.failed || last.retryable) return turns;
+  if (turns[turns.length - 2]?.role !== "user") return turns;
+  return [...turns.slice(0, -1), { ...last, retryable: true as const }];
 }

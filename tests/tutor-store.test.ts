@@ -311,9 +311,12 @@ test("the conversation is written after a settled turn and never during one", ()
   const save = blockAround("saveTutor(");
   const guard = save.indexOf("if (loading || !userId) return;");
   assert.notEqual(guard, -1, "the write is not held while a turn is out");
-  assert.ok(guard < save.indexOf("saveTutor(userId, messages);"), "and the guard comes before the write");
+  // `kept` is the transcript without an exchange that ended at a plan wall:
+  // tests/tutor-wall-after-buy.test.ts.
+  const write = save.indexOf("saveTutor(userId, kept);");
+  assert.ok(write !== -1 && guard < write, "and the guard comes before the write");
   assert.match(save, /if \(messages\.length === 0 \|\| messages === restored\) return;/);
-  assert.match(save, /\}, \[messages, loading, userId, restored\]\);$/, "it runs again when the turn settles");
+  assert.match(save, /\}, \[messages, loading, userId, restored, liftedWall\]\);$/, "it runs again when the turn settles");
 });
 
 test("the rail does not scroll a restored conversation into view", () => {
