@@ -34,7 +34,7 @@ export const NOT_PENDING: PaidPending = "";
 /**
  * `userId`'s wait, read from the record the home left. The store and the clock
  * are left out by the component and passed by the tests; left out, they are
- * this tab's sessionStorage and now, as lib/paid-arrival.ts defaults them.
+ * the browser's own record and now, as lib/paid-arrival.ts defaults them.
  */
 export function paidPending(
   userId: string | null | undefined,
@@ -47,7 +47,7 @@ export function paidPending(
 
 /**
  * Must every way to a checkout be refused for `userId`? True for an hour after
- * a receipt brought them to this tab, unless a read has said paid since. False
+ * a receipt brought them to this browser, unless a read has said paid since. False
  * for anybody else's record, for none, and where storage cannot be read: a
  * button that cannot tell sells, as it always has.
  */

@@ -72,9 +72,9 @@ function serverPaidPending(): PaidPending {
 }
 
 /**
- * Has a receipt already brought this account to this tab, with the plan still
+ * Has a receipt already brought this account to this browser, with the plan still
  * on its way? Read the way the cookies below are read, and for the same
- * reason: the record is in sessionStorage, the server has none, and the first
+ * reason: the record is in the browser's storage, the server has none, and the first
  * client render has to produce the markup the server sent. React hydrates
  * against `serverPaidPending` and re-reads here straight after.
  *

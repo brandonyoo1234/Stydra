@@ -371,8 +371,10 @@ for (const [branch, userAgent, drawnAs] of [
     recordPaidArrival(ALICE);
     press(event);
     assert.equal(prevented, 1, "the press went through to a second checkout for an account that has paid");
-    assert.deepEqual([...session.held.keys()], [scopedKey(PAID_ARRIVAL_KEY, ALICE)], "a refused press marked a checkout as started");
-    assert.deepEqual([...local.held.keys()], [], "a refused press was remembered or reported as a checkout");
+    // The record is the browser's, not the tab's (lib/paid-arrival.ts), so it
+    // is the one thing the shared store holds and the tab's own holds nothing.
+    assert.deepEqual([...session.held.keys()], [], "a refused press marked a checkout as started");
+    assert.deepEqual([...local.held.keys()], [scopedKey(PAID_ARRIVAL_KEY, ALICE)], "a refused press was remembered or reported as a checkout");
     assert.equal(told, 1, "the other Buy link on the screen was not told: it stays live beside the sentence");
     assert.equal(toldGone, 0, "a link that left the screen is still being told");
     // And what the next render draws is the sentence, with no address in it.
