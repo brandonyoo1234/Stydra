@@ -39,6 +39,7 @@ import {
   parseHandoff,
   readHandoffFragment,
   redeemHandoff,
+  type Arrival,
   type ArrivalAuth,
 } from "../lib/handoff";
 import { signInHref } from "../lib/safe-path";
@@ -164,7 +165,7 @@ test("a signed-in browser given only a hostile destination goes to the dashboard
   for (const next of OTHER_HOSTS) {
     const a = auth(USER, "ok");
     const out = await decideArrival(`next=${encodeURIComponent(next)}`, a.stand, () => {});
-    assert.deepEqual(out, { phase: "ready", userId: USER, next: HANDOFF_DEFAULT_NEXT, day: null }, next);
+    assert.deepEqual(out, { phase: "ready", userId: USER, email: null, next: HANDOFF_DEFAULT_NEXT, day: null }, next);
   }
 });
 
@@ -370,17 +371,17 @@ test("nothing that reads the address on /continue can see the token", () => {
 });
 
 /** A stand-in for `supabase.auth`: who is signed in here, and how GoTrue answers a token. */
-function auth(here: string | null, answer: "ok" | "refused", as = USER) {
+function auth(here: string | null, answer: "ok" | "refused", as = USER, email?: string | null) {
   const calls: string[] = [];
   const stand: ArrivalAuth = {
     async getSession() {
       calls.push("getSession");
-      return { data: { session: here ? { user: { id: here } } : null } };
+      return { data: { session: here ? { user: { id: here, email } } : null } };
     },
     async verifyOtp(p) {
       calls.push(`verifyOtp ${p.type} ${p.token_hash === TOKEN ? "TOKEN" : p.token_hash}`);
       return answer === "ok"
-        ? { data: { session: { user: { id: as } } }, error: null }
+        ? { data: { session: { user: { id: as, email } } }, error: null }
         : { data: { session: null }, error: new Error("Email link is invalid or has expired") };
     },
   };
@@ -393,7 +394,7 @@ test("a browser with no session is signed in by the token, once", async () => {
   const a = auth(null, "ok");
   let announced = 0;
   const out = await decideArrival(fragmentOf(link()), a.stand, () => announced++);
-  assert.deepEqual(out, { phase: "ready", userId: USER, next: "/pack/abc", day: "2026-09-28" });
+  assert.deepEqual(out, { phase: "ready", userId: USER, email: null, next: "/pack/abc", day: "2026-09-28" });
   assert.deepEqual(a.calls, ["getSession", "verifyOtp email TOKEN"]);
   assert.equal(announced, 1, "the shell was never told it is signed in now");
 });
@@ -416,7 +417,7 @@ test("a token GoTrue refuses sends the student to sign in, headed where they wer
 test("the same account already signed in here keeps its session and the token goes unspent", async () => {
   const a = auth(USER, "ok");
   const out = await decideArrival(fragmentOf(link()), a.stand, () => {});
-  assert.deepEqual(out, { phase: "ready", userId: USER, next: "/pack/abc", day: "2026-09-28" });
+  assert.deepEqual(out, { phase: "ready", userId: USER, email: null, next: "/pack/abc", day: "2026-09-28" });
   assert.deepEqual(a.calls, ["getSession"]);
 });
 
@@ -431,8 +432,73 @@ test("another account signed in here is asked, never switched silently", async (
   // The press that says "switch" is what spends it.
   if (out.phase !== "other") return;
   const switched = await redeemHandoff(out.handoff, a.stand, () => announced++);
-  assert.deepEqual(switched, { phase: "ready", userId: USER, next: "/pack/abc", day: "2026-09-28" });
+  assert.deepEqual(switched, { phase: "ready", userId: USER, email: null, next: "/pack/abc", day: "2026-09-28" });
   assert.equal(announced, 1);
+});
+
+// ── as whom ─────────────────────────────────────────────────────────────────
+
+const ADDRESS = "sender@example.com";
+const emailOf = (a: Arrival) => (a.phase === "ready" ? a.email : `not ready: ${a.phase}`);
+
+test("a browser the token signs in is told whose account that is", async () => {
+  const a = auth(null, "ok", USER, ADDRESS);
+  const out = await decideArrival(fragmentOf(link()), a.stand, () => {});
+  assert.deepEqual(out, { phase: "ready", userId: USER, email: ADDRESS, next: "/pack/abc", day: "2026-09-28" });
+  assert.deepEqual(a.calls, ["getSession", "verifyOtp email TOKEN"]);
+
+  // Spent directly, as the press that says "switch" does.
+  const direct = await redeemHandoff(parseHandoff(fragmentOf(link())), auth(OTHER, "ok", USER, ADDRESS).stand, () => {});
+  assert.equal(emailOf(direct), ADDRESS, "the switch press signs in without saying as whom");
+});
+
+test("a session already here is named too, with a token for it or with none", async () => {
+  const same = auth(USER, "ok", USER, ADDRESS);
+  assert.equal(emailOf(await decideArrival(fragmentOf(link()), same.stand, () => {})), ADDRESS);
+  assert.deepEqual(same.calls, ["getSession"]);
+
+  const bare = auth(USER, "ok", USER, ADDRESS);
+  assert.equal(emailOf(await decideArrival("next=%2Fpack%2Fabc", bare.stand, () => {})), ADDRESS);
+  assert.deepEqual(bare.calls, ["getSession"]);
+});
+
+test("an account with no address is null, never undefined and never an empty row", async () => {
+  for (const none of [undefined, null, "", "   "]) {
+    const spent = await decideArrival(fragmentOf(link()), auth(null, "ok", USER, none).stand, () => {});
+    assert.equal(spent.phase, "ready");
+    assert.strictEqual(emailOf(spent), null, `spent, ${JSON.stringify(none)}`);
+    const here = await decideArrival(fragmentOf(link()), auth(USER, "ok", USER, none).stand, () => {});
+    assert.strictEqual(emailOf(here), null, `standing, ${JSON.stringify(none)}`);
+  }
+  // Something that is not text at all, from a client that changed under us.
+  const odd = auth(null, "ok", USER, 42 as unknown as string);
+  assert.strictEqual(emailOf(await decideArrival(fragmentOf(link()), odd.stand, () => {})), null);
+});
+
+test("the signed-in panel draws the address under the heading, above Continue, and only when there is one", () => {
+  const page = withoutComments(src("app/continue/page.tsx"));
+  assert.match(page, /<SignedIn userId=\{state\.userId\} email=\{state\.email\} /, "the page no longer hands the address on");
+  const panel = page.slice(page.indexOf("function SignedIn("));
+  const heading = panel.indexOf('t("growth.handoff.signedIn")');
+  const row = panel.indexOf("data-account");
+  const body = panel.indexOf('t("growth.handoff.signedInBody")');
+  const go = panel.indexOf("data-continue");
+  assert.ok(heading > 0 && row > heading, "the address is not under the heading");
+  assert.ok(body > row, "the address is not directly under the heading");
+  assert.ok(go > row, "the address is below Continue");
+  // Drawn only when there is one: the row sits inside `email &&`, and the
+  // address is its whole text, so no "undefined" and no empty line.
+  const drawn = /\{email && \(\s*<p ([^>]*)>\s*\{email\}\s*<\/p>\s*\)\}/.exec(panel);
+  assert.ok(drawn, "the address row is not guarded by the address");
+  assert.equal(panel.split("{email}").length - 1, 2, "the address is drawn somewhere else as well");
+  // Cut by CSS, never by JS, and left-to-right whatever the language.
+  const attrs = drawn[1];
+  assert.match(attrs, /\bdata-account\b/);
+  assert.match(attrs, /dir="ltr"/);
+  assert.match(attrs, /className="[^"]*\bmin-w-0\b[^"]*\btruncate\b/);
+  assert.doesNotMatch(panel, /email\.(slice|substring|substr)\(/);
+  // The address goes to the screen and nowhere else.
+  assert.doesNotMatch(page, /console\.|track\(|logEvent|sendBeacon/);
 });
 
 // ── the strip ───────────────────────────────────────────────────────────────

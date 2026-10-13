@@ -152,7 +152,7 @@ export default function ContinuePage() {
           </div>
         )}
 
-        {state.phase === "ready" && <SignedIn userId={state.userId} next={state.next} day={state.day} />}
+        {state.phase === "ready" && <SignedIn userId={state.userId} email={state.email} next={state.next} day={state.day} />}
       </main>
     </div>
   );
@@ -163,7 +163,17 @@ export default function ContinuePage() {
  * read, so the questions below are asked of a real browser, never of the
  * server render.
  */
-function SignedIn({ userId, next, day }: { userId: string; next: string; day: string | null }) {
+function SignedIn({
+  userId,
+  email,
+  next,
+  day,
+}: {
+  userId: string;
+  email: string | null;
+  next: string;
+  day: string | null;
+}) {
   const { locale, t } = useI18n();
   // The same question components/SessionNextSteps asks, the same way: the
   // home-screen line is for iOS in a real browser tab, and untrue anywhere
@@ -209,6 +219,16 @@ function SignedIn({ userId, next, day }: { userId: string; next: string; day: st
   return (
     <div className="panel mt-12 p-8">
       <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("growth.handoff.signedIn")}</h1>
+      {/* As whom. The link signed this browser in without asking, and it may
+          not be the reader's own: the address is the one thing on the screen
+          that says whose account the notes and the purchase land on. Bare,
+          so there is nothing to translate; one line, cut by CSS, and
+          left-to-right in every language. */}
+      {email && (
+        <p data-account dir="ltr" title={email} className="mt-2 min-w-0 truncate text-sm" style={{ color: S.muted }}>
+          {email}
+        </p>
+      )}
       <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
         {t("growth.handoff.signedInBody")}
       </p>

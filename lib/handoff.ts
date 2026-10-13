@@ -294,18 +294,33 @@ export function forgetHandoffFragment(w: Window): void {
  * passes `supabase.auth`.
  */
 export type ArrivalAuth = {
-  getSession(): Promise<{ data: { session: { user: { id: string } } | null } }>;
+  getSession(): Promise<{ data: { session: { user: ArrivalUser } | null } }>;
   verifyOtp(params: { token_hash: string; type: "email" }): Promise<{
-    data: { session: { user: { id: string } } | null } | null;
+    data: { session: { user: ArrivalUser } | null } | null;
     error: unknown;
   }>;
 };
 
-/** What the arrival page shows once it has decided. */
+/** The account a session is for. One made without an address has none. */
+export type ArrivalUser = { id: string; email?: string | null };
+
+/**
+ * What the arrival page shows once it has decided. `email` is the address of
+ * the account this browser is signed into now, or `null` when it has none: the
+ * page draws it under the heading, because a link that signs a browser in
+ * without asking has to say as whom. Somebody sent another person's link
+ * would otherwise upload notes, or pay, on the sender's account and not know.
+ */
 export type Arrival =
-  | { phase: "ready"; userId: string; next: string; day: string | null }
+  | { phase: "ready"; userId: string; email: string | null; next: string; day: string | null }
   | { phase: "other"; handoff: Handoff }
   | { phase: "expired"; next: string };
+
+/** The session's address, or `null`: never `undefined`, never an empty row. */
+function addressOf(user: ArrivalUser): string | null {
+  const email = typeof user.email === "string" ? user.email.trim() : "";
+  return email || null;
+}
 
 /**
  * Spend the token. Anything but a session for an account comes back as an
@@ -318,7 +333,7 @@ export async function redeemHandoff(h: Handoff, auth: ArrivalAuth, signedIn: () 
   const user = data?.session?.user;
   if (error || !user) return { phase: "expired", next: h.next };
   signedIn();
-  return { phase: "ready", userId: user.id, next: h.next, day: h.day };
+  return { phase: "ready", userId: user.id, email: addressOf(user), next: h.next, day: h.day };
 }
 
 /**
@@ -338,7 +353,7 @@ export async function decideArrival(fragment: string, auth: ArrivalAuth, signedI
   const here = data.session?.user;
   if (here) {
     if (h.token && h.userId !== here.id) return { phase: "other", handoff: h };
-    return { phase: "ready", userId: here.id, next: h.next, day: h.day };
+    return { phase: "ready", userId: here.id, email: addressOf(here), next: h.next, day: h.day };
   }
   return redeemHandoff(h, auth, signedIn);
 }
