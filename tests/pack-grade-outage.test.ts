@@ -126,6 +126,6 @@ test("a failure is never what is written down as the saved plan", () => {
 });
 
 test("the page takes the outage helpers from where every other AI screen does", () => {
-  assert.match(SOURCE, /import \{ isAiOutageCode, useAiDown, useOfferClear \} from "@\/lib\/use-ai-health";/);
+  assert.match(SOURCE, /import \{ isAiOutageCode, useAiDown, useOfferVerdict \} from "@\/lib\/use-ai-health";/);
   assert.match(SOURCE, /import \{ AiDownNote \} from "@\/components\/AiDownNote";/);
 });

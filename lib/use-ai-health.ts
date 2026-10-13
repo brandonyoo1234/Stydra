@@ -55,7 +55,7 @@ export const LAST_KNOWN_MS = 6 * 60 * 60_000;
 
 /**
  * How long an offer to buy waits for the first answer before it is drawn
- * anyway (see `useOfferClear`). A healthy route answers from the CDN's cache
+ * anyway (see `useOfferVerdict`). A healthy route answers from the CDN's cache
  * in well under a second; DEADLINE_MS is how long a hung one may take.
  */
 export const OFFER_PATIENCE_MS = 2_500;
@@ -338,7 +338,9 @@ export function offerVerdict(heard: OfferHeard | null): { clear: boolean; counte
 /**
  * `offerVerdict` for an offer that is about to be drawn: pass the condition
  * that would draw it, so an offer that would not be drawn anyway asks nothing.
- * Draw on `clear`; hand `counted` to the `useFunnelOnce` that reports it.
+ * Draw on `clear`; hand `counted` to the `useFunnelOnce` that reports it, or,
+ * on the pack page where the offer is counted when it scrolls into view, to
+ * the observer that does.
  */
 export function useOfferVerdict(when: boolean): { clear: boolean; counted: boolean } {
   const [heard, setHeard] = useState<OfferHeard | null>(null);
@@ -347,14 +349,6 @@ export function useOfferVerdict(when: boolean): { clear: boolean; counted: boole
     return watchAiVerdict((answer, settled) => setHeard({ answer, settled }), OFFER_PATIENCE_MS);
   }, [when]);
   return offerVerdict(when ? heard : null);
-}
-
-/**
- * The drawing half alone, for an offer whose count is not a render's to make
- * (the pack page reports its own when the offer scrolls into view).
- */
-export function useOfferClear(when: boolean): boolean {
-  return useOfferVerdict(when).clear;
 }
 
 /**

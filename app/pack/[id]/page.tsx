@@ -81,7 +81,7 @@ import { SharePromptCard } from "@/components/SharePromptCard";
 import { isSamplePackTitle, ownsPackBesides } from "@/lib/demo-packs/titles";
 import { nextReview } from "@/lib/next-review";
 import { useFunnelOnce } from "@/lib/use-funnel";
-import { isAiOutageCode, useAiDown, useOfferClear } from "@/lib/use-ai-health";
+import { isAiOutageCode, useAiDown, useOfferVerdict } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
 import { focusIsLost } from "@/lib/review-session";
 import {
@@ -181,8 +181,16 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * shared pack, who mount none, cost no request. Nothing is drawn until the
  * route has answered: a panel drawn first and taken back on a "down" was a
  * checkout link on screen for as long as the route took, and then the Study
- * Plan under it jumping up. `onSeen` is tied to the same value, so a panel
- * that is not on screen is never counted.
+ * Plan under it jumping up. That holds for an answer inside the patience
+ * (OFFER_PATIENCE_MS); past it the panel is drawn on the guess, and taken back
+ * if the answer is "down".
+ *
+ * So `onSeen` waits for more than the drawing does: for `counted`, the route
+ * itself having said the offer stands (`offerVerdict`). It was tied to the
+ * value that draws, and a panel drawn on the guess at 2.5 s with the reader
+ * already at it wrote its `upgrade_shown`, and the 503 at 3 s took the panel
+ * back and left the row. A panel that is not on screen is never counted, and
+ * now neither is one the route has not answered for.
  */
 function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false, onSeen, className }: {
   userId: string | null;
@@ -214,11 +222,13 @@ function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false
   // What a first payment actually settles at, or null with no code running.
   const first = firstPaymentOf("pro", price);
   const box = useRef<HTMLElement | null>(null);
-  const clear = useOfferClear(true);
+  // Drawn on `clear`, counted on `counted`: the two part ways when the panel
+  // is drawn on the patience running out, before the route has said anything.
+  const { clear, counted } = useOfferVerdict(true);
 
   useEffect(() => {
     const el = box.current;
-    if (!el || !onSeen || !clear) return;
+    if (!el || !onSeen || !counted) return;
     // No IntersectionObserver — an old browser, or a test renderer — counts on
     // mount instead of never: the fallback that over-counts is the one that
     // keeps the denominator a denominator.
@@ -237,9 +247,12 @@ function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false
       io.disconnect();
       onSeen();
     }, { rootMargin: "0px 0px -80px 0px" });
+    // `counted` can turn true with the panel already on screen and no scroll
+    // to come. An observer reports where its target is as soon as it starts
+    // observing, so the one built on that render is the one that counts it.
     io.observe(el);
     return () => io.disconnect();
-  }, [onSeen, clear]);
+  }, [onSeen, counted]);
 
   if (!clear) return null;
 

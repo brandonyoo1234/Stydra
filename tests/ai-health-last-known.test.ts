@@ -518,8 +518,8 @@ test("only the offer is patient: the outage line waits for the route or the last
   const offer = hook.slice(hook.indexOf("export function useOfferVerdict("), hook.indexOf("export function useAiDown("));
   assert.match(offer, /return watchAiVerdict\(\(answer, settled\) => setHeard\(\{ answer, settled \}\), OFFER_PATIENCE_MS\);\s*\}, \[when\]\);/);
   assert.match(offer, /return offerVerdict\(when \? heard : null\);/);
-  // The drawing half is the same hook, so the pack page's offer is patient too.
-  assert.match(offer, /export function useOfferClear\(when: boolean\): boolean \{\s*return useOfferVerdict\(when\)\.clear;\s*\}/);
+  // One hook for every offer, the pack page's too: nothing draws or counts by another road.
+  assert.doesNotMatch(hook, /useOfferClear/);
   const made = hook.slice(hook.indexOf("export function offerVerdict("), hook.indexOf("export function useOfferVerdict("));
   assert.match(made, /const clear = offerClear\(heard\?\.answer \?\? null\);\s*return \{ clear, counted: clear && heard\?\.settled === true \};/);
   const down = hook.slice(hook.indexOf("export function useAiDown("));

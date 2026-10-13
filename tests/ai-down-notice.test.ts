@@ -448,10 +448,10 @@ test("an offer to buy is clear only on an answer, and only on one that is not a 
   assert.equal(offerClear("ok"), true);
   // A health route that could not be read does not stop the app being paid for.
   assert.equal(offerClear("unknown"), true);
-  // The hook is the drawing half of `useOfferVerdict`, whose `clear` is this
-  // function of the answer (tests/ai-health-last-known.test.ts has the other half).
-  const use = hook.slice(hook.indexOf("export function useOfferClear("), hook.indexOf("export function useAiDown("));
-  assert.match(use, /return useOfferVerdict\(when\)\.clear;/);
+  // `useOfferVerdict` hands every offer both halves, and its `clear` is this
+  // function of the answer (tests/ai-health-last-known.test.ts has the other
+  // half). No drawing-only hook is left for an offer to count on by mistake.
+  assert.doesNotMatch(hook, /useOfferClear/);
   const both = hook.slice(hook.indexOf("export function offerVerdict("), hook.indexOf("export function useOfferVerdict("));
   assert.match(both, /const clear = offerClear\(heard\?\.answer \?\? null\);/);
 });
@@ -478,8 +478,9 @@ test("the dashboard's nudge is not drawn or counted until the route has answered
 });
 
 test("the pack page's Pro offer is not drawn or counted until the route has answered, nor while the AI is down, in any of its shapes", () => {
-  assert.match(packPage, /import \{ isAiOutageCode, useAiDown, useOfferClear \} from "@\/lib\/use-ai-health";/);
-  assert.equal(packPage.split("useOfferClear(").length - 1, 1);
+  assert.match(packPage, /import \{ isAiOutageCode, useAiDown, useOfferVerdict \} from "@\/lib\/use-ai-health";/);
+  assert.equal(packPage.split("useOfferVerdict(").length - 1, 1);
+  assert.doesNotMatch(packPage, /useOfferClear/);
   assert.doesNotMatch(packPage, /useAiVerdict/);
   // Inside the panel, so both of its mounts and all three of its shapes obey.
   const at = packPage.indexOf("\nfunction ProOffer(");
@@ -489,16 +490,17 @@ test("the pack page's Pro offer is not drawn or counted until the route has answ
   // asked after a failure (tests/pack-grade-outage.test.ts); the offer has none.
   assert.doesNotMatch(offer, /useAiDown/);
   assert.equal(packPage.split("useAiDown(").length - 1, 2);
-  assert.match(offer, /const clear = useOfferClear\(true\);/);
+  assert.match(offer, /const \{ clear, counted \} = useOfferVerdict\(true\);/);
   // Before the first thing it draws: nothing of the panel is above this line.
   const gone = offer.indexOf("if (!clear) return null;");
   assert.ok(gone > 0, "drawn before the answer, or through an outage");
   assert.ok(gone < offer.search(/return \(\s*</), "a shape of the panel is drawn before the outage is asked about");
   assert.ok(gone < offer.indexOf("<CheckoutLink"));
-  // The impression is tied to the same value, and is taken up when it turns.
-  assert.match(offer, /if \(!el \|\| !onSeen \|\| !clear\) return;/);
-  assert.match(offer, /\}, \[onSeen, clear\]\);/);
-  assert.ok(offer.indexOf("[onSeen, clear]") < gone, "hooks cannot be called after an early return");
+  // The impression waits for the route's own word (`counted`), and is taken
+  // up when that turns (tests/pack-offer-counted.test.ts has the rest).
+  assert.match(offer, /if \(!el \|\| !onSeen \|\| !counted\) return;/);
+  assert.match(offer, /\}, \[onSeen, counted\]\);/);
+  assert.ok(offer.indexOf("[onSeen, counted]") < gone, "hooks cannot be called after an early return");
   assert.equal(offer.split("onSeen()").length - 1, 2);
 });
 
