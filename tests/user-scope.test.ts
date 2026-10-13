@@ -335,6 +335,10 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   "stydra-due": "NOT_STORAGE",
   "stydra-streak": "NOT_STORAGE",
   "stydra-nopack": "NOT_STORAGE",
+  // Nor this: the event a plan read says on the window after it has dropped
+  // the receipt's record (lib/paid-forget.ts), so the links drawn in the same
+  // tab ask again. An event's name; the record it is about is scoped above.
+  "stydra-paid-forgotten": "NOT_STORAGE",
 };
 
 /** Every file the app is built from, named the way the scans below read it. */

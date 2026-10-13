@@ -151,6 +151,20 @@ export type PlanRefreshOptions = {
 };
 
 /**
+ * A plan above free is known for `id`: the receipt's record has nothing left
+ * to wait for, on whichever screen learned it (lib/paid-forget.ts).
+ *
+ * Fetched on that news and not imported: this hook is in the root layout's
+ * loading wrapper, so a static import is in every page's first scripts, for a
+ * record that stands for an hour of one account. A tab that cannot fetch it
+ * leaves the record to its hour, as before.
+ */
+function paidKnown(id: string, plan: string | null | undefined): void {
+  if (planRank(plan) <= planRank("free")) return;
+  void import("./paid-forget").then((m) => m.forgetOnPaidPlan(id, plan)).catch(() => {});
+}
+
+/**
  * Keep a screen's `plan` honest across tab switches, and especially across a
  * purchase. See lib/plan-refresh.ts for why this is needed at all.
  *
@@ -183,6 +197,13 @@ export function usePlanRefresh(
     onPlanRef.current = onPlan;
     optionsRef.current = options;
   });
+
+  // The plan the screen was handed. Once per account and per side of free,
+  // not per render; the ref above is current by the time this runs.
+  const paid = planRank(plan) > planRank("free");
+  useEffect(() => {
+    if (userId && paid) paidKnown(userId, planRef.current);
+  }, [userId, paid]);
 
   useEffect(() => {
     if (!userId) return;
@@ -230,6 +251,9 @@ export function usePlanRefresh(
       if (cancelled || row === null) return false;
       const next = row.plan;
       lastReadAt = Date.now();
+      // And the plan this read got, which a screen that keeps no plan of its
+      // own is never handed.
+      paidKnown(id, next);
       // Ahead of everything below, which returns from four places: the link
       // is the row's whether or not this read is the one that moves the plan.
       if (row.portalUrl) optionsRef.current?.onPortalUrl?.(row.portalUrl);

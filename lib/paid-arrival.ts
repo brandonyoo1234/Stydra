@@ -211,7 +211,20 @@ export function recordWaitedOut(
   keep(places(store), key, `${standing.at} ${LATE}`);
 }
 
-/** Drop `userId`'s arrival: a read said paid, or they signed out. Never throws. */
+/**
+ * Said on the window after a read that found the account paid dropped its
+ * record (lib/paid-forget.ts). Storage tells every tab but the one that wrote,
+ * and the links drawn in that one (components/CheckoutLink.tsx) are the ones
+ * still saying the payment is on its way.
+ */
+export const PAID_ARRIVAL_FORGOTTEN = "stydra-paid-forgotten";
+
+/**
+ * Drop `userId`'s arrival: a read said paid. Never throws.
+ *
+ * Signing out does not call this and does not need to: the key carries the
+ * account's id, so the next account on this browser never reads it.
+ */
 export function forgetPaidArrival(
   userId: string | null | undefined,
   store: ArrivalStore | null = BROWSER,

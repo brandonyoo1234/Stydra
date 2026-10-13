@@ -32,7 +32,7 @@ import { renderToString } from "react-dom/server";
 
 import { LOCALES } from "../lib/i18n/config";
 import { checkoutUrl } from "../lib/checkout";
-import { PAID_ARRIVAL_KEY, PAID_ARRIVAL_TTL_MS, forgetPaidArrival, recordPaidArrival, recordWaitedOut, type ArrivalStore } from "../lib/paid-arrival";
+import { PAID_ARRIVAL_FORGOTTEN, PAID_ARRIVAL_KEY, PAID_ARRIVAL_TTL_MS, forgetPaidArrival, recordPaidArrival, recordWaitedOut, type ArrivalStore } from "../lib/paid-arrival";
 import { NOT_PENDING, buyBlocked, paidPending } from "../lib/paid-pending";
 import { UPGRADE_KEY } from "../lib/plan-refresh";
 import { CHECKOUT_ORIGIN_KEY } from "../lib/checkout-origin";
@@ -269,14 +269,28 @@ test("the server, and so the first client render, draws the button whatever the 
 });
 
 test("the link for whoever holds the card is not drawn, and not handed over, for an account that has paid", async (t) => {
-  const { CopyCheckoutLink } = await load();
+  const { CopyCheckoutLink, subscribePaidPending } = await load();
   const props = { plan: "pro" as const, userId: ALICE, email: null, label: "Copy link", copied: "Copied", failed: "Copy failed", note: "note" };
   // The copy's "Copied"/"Copy failed" word is taken back on a `window` timer;
   // that is all of `window` this process is given, and only for this test.
   const g = globalThis as Record<string, unknown>;
   const hadWindow = "window" in g;
-  if (!hadWindow) g.window = { setTimeout, clearTimeout };
-  t.after(() => { if (!hadWindow) delete g.window; });
+  if (!hadWindow) g.window = { setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {} };
+  // The screen's own subscription, as React holds it for this button and for
+  // every Buy link beside it. A `document` only for as long as subscribing and
+  // leaving take: left standing it would change what the copy below falls
+  // back to.
+  let told = 0;
+  const briefly = <T,>(fn: () => T): T => {
+    const hadDocument = "document" in g;
+    if (!hadDocument) g.document = { addEventListener() {}, removeEventListener() {} };
+    try { return fn(); } finally { if (!hadDocument) delete g.document; }
+  };
+  const leave = briefly(() => subscribePaidPending(() => void told++));
+  t.after(() => {
+    briefly(leave);
+    if (!hadWindow) delete g.window;
+  });
 
   // No receipt: the button, as on main.
   const host = hookHost(CopyCheckoutLink);
@@ -295,6 +309,10 @@ test("the link for whoever holds the card is not drawn, and not handed over, for
   // checkout address; a refused one changes nothing.
   (button.props.onClick as () => void)();
   await new Promise((r) => setTimeout(r, 20));
+  // The refusal is said to the screen, so the button that was pressed is taken
+  // away by the next render and does not sit there doing nothing.
+  assert.equal(told, 1, "a refused Copy-link press told nobody: the button stays drawn and dead");
+  assert.equal(host.flush(), null, "after the refusal the copy button is still drawn");
   session.held.clear(); // so the flush below draws the button's own tree again
   assert.deepEqual(urls(host.flush()), [], "a checkout address was produced for an account that has paid");
 
@@ -304,6 +322,7 @@ test("the link for whoever holds the card is not drawn, and not handed over, for
   (freeButton?.props.onClick as () => void)();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(urls(free.flush()).filter((u) => u.includes("lemonsqueezy")).length, 1, "the control did not reach the fallback field, so the assertion above proves nothing");
+  assert.equal(told, 1, "a press that went through asked every link to draw itself again");
 });
 
 // ── a page drawn before the receipt ──────────────────────────────────────
@@ -385,7 +404,7 @@ for (const [branch, userAgent, drawnAs] of [
   });
 }
 
-test("the record is asked again when the page is shown, focused, made visible or told of a storage change", async (t) => {
+test("the record is asked again when the page is shown, focused, made visible, told of a storage change or told the record was forgotten", async (t) => {
   const { subscribePaidPending } = await load();
   assert.equal(typeof subscribePaidPending, "function", "nothing subscribes: a page restored from the back/forward cache keeps the button it was drawn with");
 
@@ -405,12 +424,16 @@ test("the record is asked again when the page is shown, focused, made visible or
   });
 
   const onChange = () => {};
-  const WANT = ["document visibilitychange", "window focus", "window pageshow", "window storage"];
+  // The last is this tab's own news that a plan read found the account paid
+  // and dropped the record (lib/paid-forget.ts): `storage` tells every tab but
+  // the one that wrote.
+  assert.equal(PAID_ARRIVAL_FORGOTTEN, "stydra-paid-forgotten");
+  const WANT = ["document visibilitychange", "window focus", "window pageshow", "window storage", `window ${PAID_ARRIVAL_FORGOTTEN}`];
   const stop = subscribePaidPending(onChange);
   assert.deepEqual(calls.map(([where, verb, type]) => `${verb} ${where} ${type}`).sort(), WANT.map((w) => `add ${w}`));
   assert.ok(calls.every(([, , , listener]) => listener === onChange), "a listener other than React's own was added: the snapshot is not re-read");
 
-  // Middle-click and cmd-click fire no onClick, so these four are the only
+  // Middle-click and cmd-click fire no onClick, so the first four are the only
   // thing between a restored page and a second checkout in a new tab.
   calls.length = 0;
   stop();
@@ -429,7 +452,7 @@ test("the record is read through lib/paid-arrival.ts and nothing here writes it"
   assert.match(lib, /import \{ paidArrivalStands, paidArrivalWaitedOut, type ArrivalStore \} from "\.\/paid-arrival";/);
   assert.match(lib, /if \(!paidArrivalStands\(userId, now, store\)\) return NOT_PENDING;/);
   for (const code of [lib, withoutComments(src("components/CheckoutLink.tsx"))]) {
-    assert.ok(!/recordPaidArrival|forgetPaidArrival|recordWaitedOut|sessionStorage/.test(code), "the record is the home's to write and forget");
+    assert.ok(!/recordPaidArrival|forgetPaidArrival|forgetOnPaidPlan|recordWaitedOut|sessionStorage/.test(code), "the record is the home's to write, and a plan read's to forget (lib/paid-forget.ts)");
   }
   // The key the home writes under is the key this reads: one scope, one name.
   const s = tab();
@@ -472,8 +495,11 @@ test("all three ways to a checkout sit behind the record: the anchor, the copied
 
   // The copied link: not drawn, and refused again on the press.
   assert.match(copy, /const paid = usePaidPending\(userId\);/);
-  const press = copy.indexOf("if (buyBlocked(userId)) return;");
+  const press = copy.indexOf("if (buyBlocked(userId)) {");
   assert.ok(press > 0 && press < copy.indexOf("checkoutUrl("), "the copy builds the address before asking");
+  // And like the anchor's press it tells every link on the screen, itself
+  // among them: a refused press that leaves the button drawn is a dead button.
+  assert.match(copy.slice(press), /^if \(buyBlocked\(userId\)\) \{\s*reaskPaidPending\(\);\s*return;\s*\}/, "a refused Copy-link press does not ask the screen to draw itself again");
   assert.ok(copy.indexOf("if (paid !== NOT_PENDING) return null;") < copy.indexOf("<button"), "the copy button is drawn before the record is asked");
 });
 

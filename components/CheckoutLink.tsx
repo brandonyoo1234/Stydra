@@ -15,6 +15,7 @@ import { track } from "@/lib/pixel-boot";
 import { readCookie } from "@/lib/funnel";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { buyBlocked, NOT_PENDING, paidPending, type PaidPending } from "@/lib/paid-pending";
+import { PAID_ARRIVAL_FORGOTTEN } from "@/lib/paid-arrival";
 
 /**
  * Meta's own cookies, read here because here is where they still exist.
@@ -107,6 +108,11 @@ function usePaidPending(userId: string | null | undefined): PaidPending {
  * refusal tells them all (`reaskPaidPending`) and /upgrade is not left saying
  * the payment is received beside a live link to the other plan.
  *
+ * And one that runs the other way: a plan read on this screen found the
+ * account paid and dropped the record (lib/paid-forget.ts), in this tab, which
+ * `storage` does not report. It says so by name, and a sentence that outlived
+ * its record goes.
+ *
  * Exported for tests/paid-pending-no-buy.test.ts, which has no browser to
  * fire these in.
  */
@@ -121,12 +127,14 @@ export function subscribePaidPending(onChange: () => void): () => void {
   window.addEventListener("pageshow", onChange);
   window.addEventListener("focus", onChange);
   window.addEventListener("storage", onChange);
+  window.addEventListener(PAID_ARRIVAL_FORGOTTEN, onChange);
   document.addEventListener("visibilitychange", onChange);
   return () => {
     reaskers.delete(onChange);
     window.removeEventListener("pageshow", onChange);
     window.removeEventListener("focus", onChange);
     window.removeEventListener("storage", onChange);
+    window.removeEventListener(PAID_ARRIVAL_FORGOTTEN, onChange);
     document.removeEventListener("visibilitychange", onChange);
   };
 }
@@ -521,8 +529,13 @@ export function CopyCheckoutLink({
     // The press asks again, as the button above does on its own late path: a
     // page restored from the back/forward cache was drawn before the receipt
     // came to this tab, and a second checkout for an account that has paid is
-    // not handed to anybody.
-    if (buyBlocked(userId)) return;
+    // not handed to anybody. And it says so to every link on the screen, this
+    // button among them: a press that did nothing and left the button drawn
+    // reads as a broken button, and the next render takes it away.
+    if (buyBlocked(userId)) {
+      reaskPaidPending();
+      return;
+    }
     // Built on the press and not during the render, for the reason the anchor
     // above uses `useSyncExternalStore`: the cookies do not exist on the
     // server. Nothing about this URL is in the markup, so there is no

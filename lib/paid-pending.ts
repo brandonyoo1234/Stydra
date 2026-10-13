@@ -15,7 +15,8 @@
  * not in that file so they can be called with a fake store and a fixed clock,
  * with no React and no browser.
  *
- * The record is the home's to write and to forget; nothing here does either.
+ * The record is the home's to write. Any screen whose plan read says paid
+ * forgets it (lib/paid-forget.ts); nothing here does either.
  */
 import { paidArrivalStands, paidArrivalWaitedOut, type ArrivalStore } from "./paid-arrival";
 
