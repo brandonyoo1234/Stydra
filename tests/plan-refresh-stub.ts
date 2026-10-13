@@ -25,8 +25,14 @@ export const USER = "33333333-3333-4333-8333-333333333333";
 /**
  * What the database says the plan is (`plan`), how many reads it answered
  * (`reads`), and how many of the next reads fail with a 500 (`failNext`).
+ *
+ * `portal` is the row's `customer_portal_url`, which the webhook writes with
+ * the plan, and `selects` is the column list of each read in order. Like
+ * PostgREST, the stand-in answers with the columns a read asked for and no
+ * others: a read that selects `plan` alone gets no link, whatever the row has.
  */
-export const db = { plan: "free", reads: 0, failNext: 0 };
+export const db: { plan: string; reads: number; failNext: number; portal: string | null; selects: string[] } =
+  { plan: "free", reads: 0, failNext: 0, portal: null, selects: [] };
 
 type Listener = (e: unknown) => void;
 const listeners = { document: new Map<string, Set<Listener>>(), window: new Map<string, Set<Listener>>() };
@@ -57,6 +63,8 @@ export async function installPlanStub(): Promise<void> {
     if (url.hostname !== STUB_HOST) throw new Error(`unexpected request to ${url.origin}`);
     if (url.pathname === "/rest/v1/profiles") {
       db.reads++;
+      const columns = (url.searchParams.get("select") ?? "*").split(",").map((c) => c.trim());
+      db.selects.push(columns.join(","));
       if (db.failNext > 0) {
         db.failNext--;
         return new Response(JSON.stringify({ code: "XX000", message: "boom" }), {
@@ -64,7 +72,9 @@ export async function installPlanStub(): Promise<void> {
           headers: { "content-type": "application/json" },
         });
       }
-      return new Response(JSON.stringify([{ plan: db.plan }]), {
+      const row: Record<string, unknown> = { plan: db.plan };
+      if (columns.includes("customer_portal_url") || columns.includes("*")) row.customer_portal_url = db.portal;
+      return new Response(JSON.stringify([row]), {
         status: 200,
         headers: { "content-type": "application/json", "content-range": "0-0/1" },
       });
@@ -124,6 +134,8 @@ export function freshTab(plan: string): void {
   db.plan = plan;
   db.reads = 0;
   db.failNext = 0;
+  db.portal = null;
+  db.selects = [];
 }
 
 /** What `sessionStorage` holds, for asserting on. */

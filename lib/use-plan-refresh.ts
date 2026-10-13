@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { loadSupabase } from "@/lib/supabase-lazy";
-import { readPlan } from "@/lib/profile";
+import { readPlanAndPortal } from "@/lib/profile";
 import { planRank } from "@/lib/plan";
 import { writtenWithin } from "@/lib/dates";
 import {
@@ -114,10 +114,25 @@ function clearLeftWith(): void {
 const recordedPresses = new WeakSet<object>();
 
 /**
- * What one screen may ask of the post-checkout wait that the others do not.
- * Nobody but app/signed-in-home.tsx passes this, and only on `/?upgraded=1`.
+ * What a screen may ask of the hook beyond its plan. The three that shape the
+ * post-checkout wait are app/signed-in-home.tsx's alone, and only on
+ * `/?upgraded=1`; `onPortalUrl` is for any screen that draws a billing link.
  */
 export type PlanRefreshOptions = {
+  /**
+   * The signed billing portal link a read found on the row.
+   *
+   * The webhook stores it in the statement that sets the plan, so the read
+   * that turns a screen paid carries it, and so does every later one. A screen
+   * that kept the link from its own first read went on sending a new payer's
+   * "Manage billing" and "Switch to Max" to the order-lookup form, which mails
+   * a sign-in link to the address typed there, until they reloaded.
+   *
+   * Called before `onPlan` on the same read, so the first paid render already
+   * holds it. Never called for a failed read or a row with no link: neither
+   * one says the link the screen holds has stopped working.
+   */
+  onPortalUrl?: (url: string) => void;
   /** The delays between reads after a checkout; the ordinary ones when absent. */
   delays?: readonly number[];
   /** The wait ran its whole length and no read showed the purchase. */
@@ -145,9 +160,9 @@ export type PlanRefreshOptions = {
  *
  * `onPlan` is only called when the read succeeded and the answer is different,
  * so a screen that already knows its plan never re-renders for nothing. A failed
- * read calls nothing at all: `readPlan` answers null for "the query failed", and
- * dropping someone to Free because their connection dropped is the one mistake
- * that costs more than the bug this fixes.
+ * read calls nothing at all: `readPlanAndPortal` answers null for "the query
+ * failed", and dropping someone to Free because their connection dropped is the
+ * one mistake that costs more than the bug this fixes.
  */
 export function usePlanRefresh(
   userId: string | null | undefined,
@@ -211,9 +226,13 @@ export function usePlanRefresh(
       // root layout — a static import of the auth SDK there puts 60 KB in front
       // of first paint on the marketing pages. Screens that import the client
       // directly already have it in their bundle and pay nothing for this.
-      const next = await readPlan(await loadSupabase(), id);
-      if (cancelled || next === null) return false;
+      const row = await readPlanAndPortal(await loadSupabase(), id);
+      if (cancelled || row === null) return false;
+      const next = row.plan;
       lastReadAt = Date.now();
+      // Ahead of everything below, which returns from four places: the link
+      // is the row's whether or not this read is the one that moves the plan.
+      if (row.portalUrl) optionsRef.current?.onPortalUrl?.(row.portalUrl);
       if (upgradeStartedAt() !== null) {
         // Back from a checkout. Only a plan above the one the student left
         // with is the purchase. Anything else is the screen learning a plan

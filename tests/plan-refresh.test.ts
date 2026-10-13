@@ -275,11 +275,13 @@ test("the hook stays out of the root layout's critical path", () => {
 
 test("a failed read never downgrades anyone", () => {
   const src = readFileSync(join(ROOT, "lib", "use-plan-refresh.ts"), "utf8");
-  // readPlan answers null for "the query failed" and "free" for a real free
-  // account. Collapsing those with `?? "free"` here would put the upgrade wall
-  // in front of a paying subscriber whose connection blipped.
-  assert.ok(!/readPlan\([^)]*\)[^;]*\?\?\s*"free"/.test(src), 'a failed read defaulted to "free"');
-  assert.match(src, /next === null/, "the failed read is not distinguished at all");
+  // readPlanAndPortal, like readPlan, answers null for "the query failed" and
+  // a "free" plan for a real free account. Collapsing those with `?? "free"`
+  // here would put the upgrade wall in front of a paying subscriber whose
+  // connection blipped.
+  assert.ok(!/readPlan(?:AndPortal)?\([^)]*\)[^;]*\?\?\s*"free"/.test(src), 'a failed read defaulted to "free"');
+  assert.ok(!/row\?\.plan/.test(src), "a failed read's missing row is read for a plan");
+  assert.match(src, /if \(cancelled \|\| row === null\) return false;/, "the failed read is not distinguished at all");
 });
 
 /**

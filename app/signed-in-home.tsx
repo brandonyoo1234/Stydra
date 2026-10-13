@@ -269,11 +269,18 @@ export default function SignedInHome({
   // mark: a browser that refuses sessionStorage kept none, started no schedule,
   // and left "this can take a minute" standing with nothing ever ending it.
   const [waitedOut, setWaitedOut] = useState(() => !arrived && paidArrivalWaitedOut(userId));
+  // The signed billing link, from this screen's own read and then from every
+  // read the hook below makes. Declared above the hook because the hook is
+  // handed its setter: the read that turns the plan paid is the first that can
+  // carry the link, and "Switch to Max" and "manage your plan" appear on that
+  // same render.
+  const [portalUrl, setPortalUrl] = useState<string | null>(null);
   usePlanRefresh(userId, plan ?? (fromCheckout ? "free" : null), setPlan, fromCheckout ? {
+    onPortalUrl: setPortalUrl,
     delays: CHECKOUT_RETURN_DELAYS,
     onExhausted: () => { setWaitedOut(true); recordWaitedOut(userId); },
     startWithoutMark: true,
-  } : undefined);
+  } : { onPortalUrl: setPortalUrl });
   // Paid, by the receipt that sent them here, and not yet by any read. While
   // this stands nothing on the screen sells a plan and no offer is counted:
   // the first thing a buyer saw used to be the Free badge and four live buy
@@ -300,7 +307,6 @@ export default function SignedInHome({
   useEffect(() => {
     if (paidFromCheckout) forgetPaidArrival(userId);
   }, [paidFromCheckout, userId]);
-  const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [streak, setStreak] = useState<number | null>(0);
   const [dueCount, setDueCount] = useState(0);

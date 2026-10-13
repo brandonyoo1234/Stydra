@@ -433,6 +433,29 @@ export async function readPlan(
   return row?.plan || "free";
 }
 
+/**
+ * The plan and the signed billing portal link, in the one read.
+ *
+ * For the re-read that notices a purchase (lib/use-plan-refresh.ts). The
+ * webhook writes both columns in one statement, so the read that first shows
+ * the plan as paid is also the first that can show where that subscription is
+ * managed; asking for the plan alone left every billing link on the screen on
+ * the order-lookup form until a reload.
+ *
+ * Null for a failed read, exactly as `readPlan` answers one, and for the same
+ * reason. `portalUrl` is null when the row holds no link or an empty one: an
+ * empty string is a stored value that navigates nowhere.
+ */
+export async function readPlanAndPortal(
+  client: SupabaseClient,
+  userId: string
+): Promise<{ plan: string; portalUrl: string | null } | null> {
+  const { row, error } = await readProfile<{ plan?: string; customer_portal_url?: string | null }>(
+    client, userId, "plan, customer_portal_url");
+  if (error) return null;
+  return { plan: row?.plan || "free", portalUrl: row?.customer_portal_url || null };
+}
+
 /** Postgres unique violation. `profiles.username` has its own unique index, so
  *  a write can still lose the race a check-first read said it had won. */
 export const DUPLICATE_KEY = "23505";

@@ -72,6 +72,25 @@ test("profile header: Settings and My packs each keep their label on one line", 
   }
 });
 
+test("profile header: Portuguese keeps both buttons on one row at 360px", () => {
+  // Measured in headless Chrome on a build, signed in, pt at 360x740: with
+  // `px-3` the two buttons and their gap wanted 274.3px of the 272 beside the
+  // logo, "Meus pacotes" went under "Configurações", the header stood 144px
+  // tall instead of 92 and the page below it started 52px lower. `px-2.5`
+  // takes 2px off each of the four sides.
+  for (const [name, link] of [["Settings", settings], ["My packs", packs]] as const) {
+    const cls = classes(link.opening);
+    const below = cls.filter((c) => /^p[xlr]?-/.test(c));
+    assert.deepEqual(
+      below, ["px-2.5"],
+      `${name} is ${below.join(" ") || "unpadded"} below 640px. At px-3 the pair is 2.3px wider than ` +
+        "a 360px phone has in Portuguese and wraps; with less than px-2.5 the label crowds the button's edge.",
+    );
+    assert.ok(cls.includes("sm:px-4"), `${name} keeps its 16px a side from 640px up, where the row has room`);
+    assert.ok(cls.includes("py-2"), `${name} keeps the vertical padding the 44px button is built on`);
+  }
+});
+
 test("profile header: the row lets the second button drop under the first", () => {
   assert.ok(row.startsWith("<div"), `the button row, not ${row.slice(0, 40)}`);
   assert.ok(!PAGE.slice(rowAt, packs.at).includes("</div>"), "My packs is in the same row as Settings");

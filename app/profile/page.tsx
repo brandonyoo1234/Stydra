@@ -79,9 +79,11 @@ export default function ProfilePage() {
   const [mastered, setMastered] = useState(0);
   const [sharedJoined, setSharedJoined] = useState(0);
   const [plan, setPlan] = useState("free");
-  // Someone who just paid in the checkout tab comes back to this one.
-  usePlanRefresh(userId, plan, setPlan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
+  // Someone who just paid in the checkout tab comes back to this one. The
+  // read that says so also carries their signed billing link, which Switch to
+  // Max appears needing.
+  usePlanRefresh(userId, plan, setPlan, { onPortalUrl: setPortalUrl });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // Every number on this screen is derived from the two reads below, and both
@@ -439,14 +441,19 @@ export default function ProfilePage() {
             broke "Einstellungen" inside the word, three lines in a 68px
             button, and Portuguese the same. `whitespace-nowrap` keeps each
             label whole, and where the two whole labels and the logo are
-            wider than the phone (German at 320, Portuguese at 360),
+            wider than the phone (German and Portuguese at 320),
             `flex-wrap` puts the second under the first, against the right
             edge, instead of crushing either. The tighter padding and gap
-            below `sm` are what keep French and English on one row at 320. */}
+            below `sm` are what keep French and English on one row at 320,
+            and `px-2.5` rather than `px-3` is what keeps Portuguese on one
+            at 360: with 12px a side the pair wanted 274.3px of the 272
+            beside the logo, "Meus pacotes" went under "Configurações", and
+            the header stood 144px tall instead of 92 with the whole page
+            52px lower. 2px off each of the four sides leaves 266.3. */}
         <div className="relative flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-          <Link href="/settings" className="px-3 sm:px-4 py-2 btn-ghost text-sm whitespace-nowrap"
+          <Link href="/settings" className="px-2.5 sm:px-4 py-2 btn-ghost text-sm whitespace-nowrap"
             >{t("profile.settings")}</Link>
-          <Link href="/dashboard" className="px-3 sm:px-4 py-2 btn-ghost text-sm whitespace-nowrap"
+          <Link href="/dashboard" className="px-2.5 sm:px-4 py-2 btn-ghost text-sm whitespace-nowrap"
             >{t("profile.myPacks")}</Link>
         </div>
       </nav>

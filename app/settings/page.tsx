@@ -152,9 +152,11 @@ export default function SettingsPage() {
    */
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [plan, setPlan] = useState("free");
-  // Someone who just paid in the checkout tab comes back to this one.
-  usePlanRefresh(userId, plan, setPlan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
+  // Someone who just paid in the checkout tab comes back to this one. The
+  // read that says so also carries their signed billing link, which Manage
+  // billing appears needing.
+  usePlanRefresh(userId, plan, setPlan, { onPortalUrl: setPortalUrl });
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [savingReminders, setSavingReminders] = useState(false);
   const [remindersMsg, setRemindersMsg] = useState<KeyedMsg | null>(null);
@@ -1179,6 +1181,25 @@ export default function SettingsPage() {
                   a card number, with the refund promise nowhere on this
                   screen. */}
               <CheckoutTrust />
+              {/* A row that still holds a billing link paid once: the plan
+                  ended (expired, unpaid, paused, refunded all read as free)
+                  and the link is the way to the card on file and the
+                  receipts. The paid branch below was this card's only link to
+                  it, so the account most likely to need the card-update page
+                  had no route to it from here, while /profile always draws
+                  one. Nothing for an account that never paid, which holds no
+                  link. A 20px line whose tap region grows 12px into the 16px
+                  above and into the panel's 24px padding below. */}
+              {portalUrl && (
+                <>
+                  <NewTabLink href={managePlanUrl(portalUrl)}
+                    className="mt-4 relative tap tap-tall block w-fit text-sm underline underline-offset-4"
+                    style={{ color: S.accent }}>
+                    {t("settings.manageBilling")}
+                  </NewTabLink>
+                  <BillingHint portalUrl={portalUrl} className="mt-2 text-xs" />
+                </>
+              )}
             </>
           ) : (
             <>

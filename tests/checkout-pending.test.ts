@@ -146,10 +146,13 @@ test("every language has both lines, and neither names a plan", () => {
 
 // ── the longer wait is this arrival's alone ──────────────────────────────
 
-test("home asks for the long wait on the arrival, and nothing on any other visit", () => {
+test("home asks for the long wait on the arrival, and for no wait of its own on any other visit", () => {
+  // Every visit hands the hook the billing link's setter
+  // (tests/billing-links-fresh.test.ts); the delays, the ending and the start
+  // without a mark are the arrival's alone.
   assert.match(
     HOME,
-    /usePlanRefresh\(userId, plan \?\? \(fromCheckout \? "free" : null\), setPlan, fromCheckout \? \{\s*delays: CHECKOUT_RETURN_DELAYS,\s*onExhausted: \(\) => \{ setWaitedOut\(true\); recordWaitedOut\(userId\); \},\s*startWithoutMark: true,\s*\} : undefined\);/,
+    /usePlanRefresh\(userId, plan \?\? \(fromCheckout \? "free" : null\), setPlan, fromCheckout \? \{\s*onPortalUrl: setPortalUrl,\s*delays: CHECKOUT_RETURN_DELAYS,\s*onExhausted: \(\) => \{ setWaitedOut\(true\); recordWaitedOut\(userId\); \},\s*startWithoutMark: true,\s*\} : \{ onPortalUrl: setPortalUrl \}\);/,
   );
   assert.ok(CHECKOUT_RETURN_DELAYS.length > RETRY_DELAYS.length);
 });
