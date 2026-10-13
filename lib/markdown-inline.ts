@@ -42,7 +42,7 @@
  * about asterisks because that is what was being deleted.
  */
 import { mathToPlain } from "./math-plain";
-import { proseDashesKeepingEn } from "./prose-dashes";
+import { proseEmDashes } from "./prose-dashes";
 
 /**
  * `**strong**`, and it runs first so that the two-star form is claimed before
@@ -302,16 +302,18 @@ export function fenceParts(lines: readonly string[]): FencePart[] {
  * draws it and a student would read the backslashes. A caller never passes a
  * line of code inside a fence, so a program keeps its `$` and its `\n`.
  *
- * Last, an em dash or `--` that joins two thoughts becomes the comma it stood
- * in for (`proseDashesKeepingEn` in lib/prose-dashes.ts, the rule the quiz's
- * explanation was already read by, without its en dash). The tutor, /solve, a
- * deep dive and a card all come through here and drew `the cell — it adds a
+ * Last, an em dash that joins two thoughts becomes the comma it stood in for
+ * (`proseEmDashes` in lib/prose-dashes.ts, the rule the quiz's explanation
+ * was already read by, without its en dash and its `--`). The tutor, /solve,
+ * a deep dive and a card all come through here and drew `the cell — it adds a
  * phosphate — so` with both dashes while the quiz beside them had none. These
- * screens draw working too, so an en dash is never read here: it is what a
- * minus and a range are typed with, and `sin A – sin B` is not `sin A, sin
- * B`. A lone hyphen is never read either (`x - 3 = 7`), and a minus or a bond
+ * screens draw working and code too, so an en dash is never read here: it is
+ * what a minus and a range are typed with, and `sin A – sin B` is not `sin A,
+ * sin B`. Nor is `--`: the backticks are already off when the dashes are
+ * read, and `git checkout -- file.txt` is not `git checkout, file.txt`. A
+ * lone hyphen is never read either (`x - 3 = 7`), and a minus or a bond
  * written with an em dash stays (`ΔH — TΔS`, `C—H`). A line with no em dash
- * and no `--` in it comes back byte for byte.
+ * in it comes back byte for byte.
  */
 export function proseLine(line: string): string {
   return dashesAsProse(marksOff(line));
@@ -320,8 +322,8 @@ export function proseLine(line: string): string {
 /**
  * `proseLine` for a line between two code fences on a screen that draws only
  * words (a card face, a pack's summary): the marks come off as they always
- * did there, and its dashes are left as typed. `a -- b` in a program is a
- * decrement or a comment, never an aside.
+ * did there, and its dashes are left as typed: an em dash in a program is
+ * part of a string or a comment, never an aside.
  */
 export function codeLineAsProse(line: string): string {
   if (isRuleLine(line)) return "";
@@ -336,8 +338,8 @@ export function codeLineAsProse(line: string): string {
  * walked once.
  */
 function dashesAsProse(line: string): string {
-  if (!line.includes("\u2014") && !line.includes("--")) return line;
-  const out = proseDashesKeepingEn(line);
+  if (!line.includes("\u2014")) return line;
+  const out = proseEmDashes(line);
   let end = out.length;
   while (end > 0 && isBlank(out.charCodeAt(end - 1))) end--;
   if (end < 2 || out.charCodeAt(end - 1) !== 0x2014) return out;

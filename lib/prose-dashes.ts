@@ -306,41 +306,52 @@ function asideAfterAQuantity(before: string, after: string): boolean {
 
 /** What every dash this rule reads is written with: an em dash, an en dash, or two hyphens. */
 const ANY_DASH = /[\u2014\u2013]|--/;
-/** The same without the en dash, for a screen that draws working. */
-const EM_OR_HYPHENS = /\u2014|--/;
 
 export function proseDashes(line: string): string {
-  return ANY_DASH.test(line) ? read(line, true) : line;
+  return ANY_DASH.test(line) ? read(line, false) : line;
 }
 
 /**
- * `proseDashes` for a screen that draws working as well as prose: the tutor
- * bubble, /solve and its hint, a deep dive, a card, a study plan. An em dash
- * and `--` are read by the rule above, and every en dash is left as typed.
+ * `proseDashes` for a screen that draws working and code as well as prose:
+ * the tutor bubble, /solve and its hint, a deep dive, a card, a study plan.
+ * Only an em dash is read by the rule above. Every en dash and every `--` is
+ * left as typed.
  *
- * The en dash is the one of the three a model also types for a minus and for
- * a range, and between two words nothing on the line says which it is: `sin
- * A – sin B`, `revenue – cost`, `the difference a – b is 3` and `Monday –
- * Friday` have the shape of `fast – really fast`. The rule above reads all
- * of them as an aside (it says so, under what it gets wrong, knowingly), and
- * a quiz's explanation can carry that. A solver's own working cannot: `sin
- * A, sin B` is a list where a difference was written. So these screens give
- * up the en dash aside, which leaves a dash where a comma was meant, to never
- * write a comma where a minus was. A line with an en dash and no em dash or
- * `--` comes back byte for byte.
+ * The en dash is the one a model also types for a minus and for a range, and
+ * between two words nothing on the line says which it is: `sin A – sin B`,
+ * `revenue – cost`, `the difference a – b is 3` and `Monday – Friday` have
+ * the shape of `fast – really fast`. The rule above reads all of them as an
+ * aside (it says so, under what it gets wrong, knowingly), and a quiz's
+ * explanation can carry that. A solver's own working cannot: `sin A, sin B`
+ * is a list where a difference was written.
+ *
+ * Two hyphens are what a command, a comment and a decrement are typed with,
+ * and these screens draw those inside a sentence, where no fence marks them:
+ * `git checkout -- file.txt` came out `git checkout, file.txt`, which is not
+ * a command, `SELECT 1 -- one` lost its comment and `i -- each time` its
+ * decrement. The backticks round such a span cannot be what spares it: they
+ * are taken off as it is drawn, a plan is cleaned again each time it is read,
+ * and the second reading would find the same two hyphens with nothing round
+ * them. A model writes an aside with an em dash far more often than with two
+ * hyphens, and a command with two hyphens far more often than an aside.
+ *
+ * So these screens give up both, which leaves a dash where a comma was meant,
+ * to never write a comma where a minus or an option was. A line with no em
+ * dash in it comes back byte for byte. Left wrong, knowingly: an em dash
+ * typed inside a span of code is still read.
  */
-export function proseDashesKeepingEn(line: string): string {
-  return EM_OR_HYPHENS.test(line) ? read(line, false) : line;
+export function proseEmDashes(line: string): string {
+  return line.includes("\u2014") ? read(line, true) : line;
 }
 
-function read(line: string, enToo: boolean): string {
+function read(line: string, emOnly: boolean): string {
   const memo: LineMemo = { ends: null, operator: new Map(), run: { from: -1, to: -1, bond: false } };
   return line.replace(
     DASH,
     (whole: string, left: string, gapBefore: string, dash: string, gapAfter: string, right: string, at: number) => {
       const em = dash.startsWith("—");
       if (!em && !(gapBefore && gapAfter)) return whole;
-      if (!enToo && dash === "\u2013") return whole;
+      if (emOnly && !em) return whole;
       const before = line.slice(0, at);
       const after = line.slice(at + whole.length);
       if (!AFTER_A_PROSE_DASH.test(right)) return whole;

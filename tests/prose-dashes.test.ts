@@ -8,8 +8,8 @@
  * the owner names first when asked how AI text is told from a person's.
  *
  * The rule is lib/prose-dashes.ts now, and each cleaner is held to it here
- * with one set of lines: an aside loses its dashes, and a minus, a range and
- * a line of code keep theirs.
+ * with one set of lines: an aside loses its em dashes, and a minus, a range,
+ * a command typed inside a sentence and a line of code keep theirs.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ import { articleBlocks } from "../lib/article-blocks";
 import { codeLineAsProse, lineAsProse, proseLine } from "../lib/markdown-inline";
 import { plainProse } from "../lib/model-json";
 import { proseLinesOf } from "../lib/model-prose";
-import { proseDashes, proseDashesKeepingEn } from "../lib/prose-dashes";
+import { proseDashes, proseEmDashes } from "../lib/prose-dashes";
 import { replyLines } from "../lib/reply-lines";
 import { solveHintText } from "../lib/solve-hint-text";
 import { isPlanDayHeading, plainPlan } from "../lib/study-plan-text";
@@ -45,7 +45,31 @@ for (const [name, lines] of CLEANERS) {
   test(`${name} reads an aside's dashes as commas`, () => {
     assert.deepEqual(lines(ASIDE), [ASIDE_READ]);
     assert.deepEqual(lines("Mitosis makes two cells—meiosis makes four."), ["Mitosis makes two cells, meiosis makes four."]);
-    assert.deepEqual(lines("It is fast -- really fast -- and cheap."), ["It is fast, really fast, and cheap."]);
+  });
+
+  // Two hyphens are an option, a comment or a decrement on every screen that
+  // draws code inside a sentence, and its backticks are off before the dashes
+  // are read. The quiz's explanation reads them as an aside, as it did.
+  test(`${name} ${name === "plainProse" ? "reads" : "never reads"} two hyphens as an aside`, () => {
+    for (const [typed, drawn, asAside] of [
+      ["Use `git checkout -- file.txt` to discard the change.", "Use git checkout -- file.txt to discard the change.", "Use git checkout, file.txt to discard the change."],
+      ["Run `git log -- src` and read it.", "Run git log -- src and read it.", "Run git log, src and read it."],
+      ["The loop does i -- each time", "The loop does i -- each time", "The loop does i, each time"],
+      ["It is fast -- really fast -- and cheap.", "It is fast -- really fast -- and cheap.", "It is fast, really fast, and cheap."],
+    ]) {
+      assert.deepEqual(lines(typed), [name === "plainProse" ? asAside : drawn]);
+    }
+    if (name === "plainProse") return;
+    for (const [typed, drawn] of [
+      ["Write `SELECT 1 -- one` there.", "Write SELECT 1 -- one there."],
+      ["In Haskell a comment is `-- like this` and it runs to the end.", "In Haskell a comment is -- like this and it runs to the end."],
+      // Beside an em dash on the same line, the aside is read and the option is not.
+      ["Use `git checkout -- file.txt` — it discards the change.", "Use git checkout -- file.txt, it discards the change."],
+    ]) {
+      assert.deepEqual(lines(typed), [drawn]);
+      // Read again with its backticks gone, as a stored plan is on every visit.
+      assert.deepEqual(lines(drawn), [drawn]);
+    }
   });
 
   test(`${name} reads a Korean aside's dash as a comma`, () => {
@@ -84,7 +108,8 @@ for (const [name, lines] of CLEANERS) {
   });
 
   // A plan's fences were always taken off with its other backticks, and the
-  // stored copy is cleaned again on every read: see the test below.
+  // stored copy is cleaned again on every read: its em dash is read, and its
+  // two hyphens stay as they do on every line. See the test below.
   if (name !== "plainPlan") test(`${name} leaves a line of code its dashes`, () => {
     const out = lines(["The loop counts down — slowly.", "```", "a -- b — c", "```", "It ends at zero."].join("\n"));
     assert.deepEqual(out, ["The loop counts down, slowly.", "a -- b — c", "It ends at zero."]);
@@ -121,7 +146,7 @@ test("a study plan read twice is the plan read once", () => {
   ].join("\n");
   const once = plainPlan(plan);
   assert.equal(plainPlan(once), once);
-  assert.ok(once.endsWith("ΔG = ΔH − TΔS and 10–20 km\n\nleft, right, done"), once);
+  assert.ok(once.endsWith("ΔG = ΔH − TΔS and 10–20 km\n\nleft -- right, done"), once);
 });
 
 test("a heading, a bullet, a numbered step and a table cell are read by the same rule", () => {
@@ -131,8 +156,8 @@ test("a heading, a bullet, a numbered step and a table cell are read by the same
   assert.equal(lineAsProse("## Why — in short"), "Why, in short");
 });
 
-test("a line with no long dash comes back byte for byte", () => {
-  for (const line of ["  x - 3 = 7", "a - b", "well-known", "i-- and --i", "2 --> 3", "\tindented  twice"]) {
+test("a line with no em dash comes back byte for byte", () => {
+  for (const line of ["  x - 3 = 7", "a - b", "well-known", "i-- and --i", "2 --> 3", "\tindented  twice", "left -- right", "a – b  "]) {
     assert.equal(proseLine(line), line);
   }
 });
@@ -147,15 +172,17 @@ test("a line that ends on a dash after a word loses it, and a dash that is the w
 
 test("a line of code on a card keeps its dashes and still loses its marks", () => {
   assert.equal(codeLineAsProse("**left** -- right — done"), "left -- right — done");
-  assert.equal(proseLine("**left** -- right — done"), "left, right, done");
+  assert.equal(proseLine("**left** -- right — done"), "left -- right, done");
 });
 
-test("the quiz's explanation still reads a spaced en dash as an aside, and the rule without it reads the rest", () => {
+test("the quiz's explanation still reads a spaced en dash and two hyphens as an aside, and the rule without them reads the em dash", () => {
   assert.equal(plainProse("It is fast – really fast – and cheap."), "It is fast, really fast, and cheap.");
   assert.equal(proseDashes("It is fast – really fast – and cheap."), "It is fast, really fast, and cheap.");
-  assert.equal(proseDashesKeepingEn("It is fast – really fast – and cheap."), "It is fast – really fast – and cheap.");
-  assert.equal(proseDashesKeepingEn("fast — really fast -- and cheap"), "fast, really fast, and cheap");
-  assert.equal(proseDashesKeepingEn("a 10—fold increase in revenue – cost"), "a 10-fold increase in revenue – cost");
+  assert.equal(proseEmDashes("It is fast – really fast – and cheap."), "It is fast – really fast – and cheap.");
+  assert.equal(proseDashes("fast — really fast -- and cheap"), "fast, really fast, and cheap");
+  assert.equal(proseEmDashes("fast — really fast -- and cheap"), "fast, really fast -- and cheap");
+  assert.equal(proseEmDashes("git checkout -- file.txt"), "git checkout -- file.txt");
+  assert.equal(proseEmDashes("a 10—fold increase in revenue – cost"), "a 10-fold increase in revenue – cost");
 });
 
 test("proseDashes is the rule plainProse always had", () => {

@@ -48,7 +48,7 @@
 
 import { stripEmphasis } from "./markdown-inline";
 import { mathToPlain } from "./math-plain";
-import { proseDashesKeepingEn } from "./prose-dashes";
+import { proseEmDashes } from "./prose-dashes";
 import { rowText, tableLines, tableRow } from "./table-row";
 
 /**
@@ -282,9 +282,9 @@ function settled(raw: string): string | null {
 /**
  * One pass over one line.
  *
- * Its em dashes and `--` are read last (`proseDashesKeepingEn` in
- * lib/prose-dashes.ts, the rule the tutor is read by: an en dash in a task is
- * as often a range, `Mon – Wed: review cards`, and stays), after the dash a day
+ * Its em dashes are read last (`proseEmDashes` in lib/prose-dashes.ts, the
+ * rule the tutor is read by: an en dash in a task is as often a range, `Mon –
+ * Wed: review cards`, and `--` an option, and both stay), after the dash a day
  * label ends on has become its colon: `Day 1 — Glycolysis — the ten steps`
  * reads `Day 1: Glycolysis, the ten steps`, and is still a day. A task read
  * `Recall the cycle — out loud — twice` on a plan the student opens every day.
@@ -294,7 +294,9 @@ function settled(raw: string): string | null {
  * A plan has no code block to spare: the fences round one were always taken
  * off here with every other backtick, and the stored copy is cleaned again on
  * each read, when nothing says which lines they stood round. So every line is
- * read, the first time and each time after, and the answer does not move.
+ * read, the first time and each time after, and the answer does not move:
+ * which is one reason `--` is never read, since a second reading could not
+ * tell `git checkout -- file.txt` from an aside once its backticks were gone.
  */
 function cleaned(raw: string): string {
   const wasDay = isPlanDayHeading(raw);
@@ -305,6 +307,6 @@ function cleaned(raw: string): string {
   } else if (isPlanDayHeading(line)) {
     line = plainLine(raw, true);
   }
-  const read = proseDashesKeepingEn(line);
+  const read = proseEmDashes(line);
   return read === line || isPlanDayHeading(read) !== isPlanDayHeading(line) ? line : read;
 }
