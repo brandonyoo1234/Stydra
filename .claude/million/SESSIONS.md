@@ -14846,3 +14846,297 @@ New owner calls from w58:
      back empty and green-looking until it was set. A walk should fail
      when its fixture never renders.
    - Evidence caveats as in (b): single runs, the fake, headless Chrome.
+
+## Session 69 — w59, eleven fixes on the Mac: Write mode gets the quiz's feedback with Last card said on the last card and a second press before a share link is killed, an upgrade offer is counted when health has answered for it, an aside's em dash is read as a comma and "Great question!" comes off on the tutor, /solve, a deep dive, a card and a study plan, a quiz explanation that failed is drawn as a failure with Try again, Daily Review keeps every word whole on a 320 and a 360 px phone, a shared pack's title gets the whole row, a deep dive's pill and the profile header stay inside the screen, the phone stays awake while Live Notes records and a recap plays and a lecture over the limit can keep its first 80,000 characters, the recap player stops promising a premium voice, the typed tutor's conversation survives a reload, and an earned badge is said once with a ring and the next badge named — deployed onto a production whose Anthropic credit is still out
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w59 script (`8725da3e`): 11 picked by the planner,
+11 briefed, 11 built and landed. Lean wave: implementers and reviewers ran
+no whole suite. Four reviews came back blocking:
+- pack-write-fx-header-confirm ("Last card" said over the second-to-last
+  card): fixed on the branch (4fa43527), re-reviewed, passed.
+- prose-dashes-and-chatter, twice (an en dash, then a spaced `--` inside
+  inline code, read as an aside): both fixed by narrowing the rule to the
+  em dash on those screens (807ade6f, 7fa4facc). The second fix was read
+  by the integrator and not re-reviewed.
+- badge-moment (a 32 px drop when the badge line arrives): fixed on the
+  branch (39ac56c1), not re-reviewed.
+- review-words-whole (the header's wrap changed when the counter gained a
+  digit, dropping the card 20–48 px): **the fixer's change was never
+  committed** (its report reads "Waiting on the gate output before
+  committing"). The integrator took the uncommitted diff from the fixer's
+  worktree and committed it on main as `99bbe483` (`counterRoom(total)` in
+  `lib/review-session.ts`, the counter held at that many `ch`). Nobody
+  reviewed it; the integrator measured it (below).
+
+**The integrator changed one more file.** The first whole suite was 9965
+pass / **1 fail**: /try shipped 254,843 bytes of first scripts over a
+253,800 budget, because the cards /try draws now go through
+`lib/prose-dashes.ts` (1,964 bytes min+gz; 252,521 before). The budget in
+`tests/first-load-budget.test.ts` was raised to 256,200 with the reason
+beside it (`9b9e3d1c`). That is an owner call, listed in (c).
+
+Gate on the final tree: tsc 0 · eslint silent · **9966 pass / 0 fail / 0
+skipped** (Session 68: 9738; +228) as `STYDRA_GATE=1 npm test` after the
+normal-env build · build **87/87** (fake-env and normal-env). Main was
+`90e3fb1f` + the script commit; 19 cherry-picks, no conflicts, nothing
+dropped. Two dictionary keys were added (1,695 → 1,697,
+`dashboard.badgeUnlocked` and `nextBadge`, ten locales).
+- `pack-write-fx-header-confirm` 74489940, 04ccaa09, e6936167, 5af10a78,
+  4fa43527 → 65bbb5e5, e44fc29e, bdc83cc6, 89961db5, 767d641c ·
+  `offers-counted-on-answer` 79137e73 → 13a88abb ·
+  `prose-dashes-and-chatter` 09cfd749, 807ade6f, 7fa4facc → a64feebc,
+  fb5cb21d, d5e79e4d · `quiz-explain-retry` 0d051884 → 7ad6d8ff ·
+  `review-words-whole` b9accbbd → 69912d8a, plus 99bbe483 ·
+  `share-title-words` 0aa004c8 → 19f3289f · `pill-and-profile-overflow`
+  2f30c6a3 → 9ad1c2b0 · `notes-awake-and-trim` 92eee12c → e179e889 ·
+  `podcast-voice-promise` 80b5787e → 80c3d080 · `tutor-kept` 7e0519c0 →
+  05f7ddea · `badge-moment` 63dfdd88, 39ac56c1 → 9d49ef16, ed11f31d ·
+  budget 9b9e3d1c · briefs 8cb7bfe1 (`.claude/million/waves/w59-briefs/`).
+
+**Deploy.** The integrator pushed `90e3fb1f..8cb7bfe1` at 16:48 UTC on
+2026-10-13 (01:48 KST on the 14th); `stydra-qgi327cka`
+(dpl_C9yEJuneeXFtM1h8PVN462eiD2eJ) Ready (Production) by 16:50. Seen only
+by curl at 16:51 UTC: `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` has 149.99. No w59 item changes what a
+signed-out GET returns, so the markers are the served scripts (weak: they
+show the code shipped, not that it works): no fetched chunk carries
+"human-like" and one carries "built-in voice"; chunks carry
+`data-explain-retry`, `hyphens-auto`, the share header's
+`flex flex-col items-start gap-3 sm:flex-row`, the pill's
+`max-w-full wrap-anywhere`, `basis-[min-content]`, `badge-ring`,
+`stydra-tutor-thread`, `wakeLock`, `study-fx-draw`, "Halfway there", "Use
+the first" and "Badge unlocked"; one of /try's 21 scripts carries the
+chatter list. `npm run indexnow` ran once, at 16:52 UTC: "IndexNow 200:
+submitted 23 URLs for stydra.xyz". /api/generate and /api/try were never
+called on production or through a local server; no browser on production;
+no POST to production; the reminder cron was not triggered, no mail or
+push sent.
+
+**`/api/health/ai` still answers `{"ok":false}`.** No Anthropic call was
+made and the log was not read; Session 66's reason is assumed to stand.
+**Every AI route on production is still down until the owner adds
+credit.**
+
+**Every before/after read of w59 starts from about 16:50 UTC on 2026-10-13.**
+Evidence is under `scratchpad/w59/<item>/` and `scratchpad/w59/integrate/`
+(`<item>/merged.out`, `generic.out`, `authcount.out`, `test-final.out`,
+`indexnow.log`). Traffic is about 33 visitors a week with no paying
+customer: nothing below claims a funnel effect, only what the screen or
+the route now does.
+
+### (a) What shipped
+
+Merged-tree checks, on the local production build against the fake: `/`
+and `/try` render in en and si with no hydration warning and no console
+message; a hard /dashboard and /upload each read `auth/v1/user` once;
+/upgrade's HTML has 19.99, 39.99 and 149.99. The kill switch blocked
+nothing but the health route's own call to the provider.
+
+**pack-write-fx-header-confirm.** Before (dev): Write mode drew no
+feedback at all; Exit broke onto two lines in fr at 320 with 0 px either
+side of the label; one press of Stop sharing, New link or Cancel this
+link sent the write. After, merged, en 390x844 over 22 cards: Correct
+draws the tick (rise, pop, draw), a miss shakes, partial only reveals; the
+run badge counts 2 to 15 with sparks at 3, 5, 10 and 15; "Halfway there"
+on card 12 and "Last card" on card 22; Next answers in 2–3 ms. The first
+press of each sharing control writes nothing and shows Confirm and
+Cancel; the second sends PATCH `share_id` null, DELETE + POST, or DELETE.
+de and fr at 320x568, both modes: Exit one line at 44 px, 12 px either
+side, no overflow.
+
+**offers-counted-on-answer.** Before (dev): health 503 at 3 s on the home
+drew the checkout links, fired `upgrade_shown:home`, then withdrew them: a
+row for an offer that was taken away. After, merged, 390x844, health
+answering at 3 s: down, home: links 4 then 6 at 2.9 s, 0 at 3.5 s,
+`upgrade_shown` **0**; down, dashboard: 2 at 2.9 s, 0 at 3.4 s, 0 rows;
+ok, home: `upgrade_shown:home` once at 3.4 s; ok, dashboard:
+`upgrade_shown:nudge` once at 3.4 s. One health GET each. The links are
+still drawn and withdrawn; only the counting changed.
+
+**prose-dashes-and-chatter.** Before: five of six cleaners returned
+"Great question! … the cell — it adds a phosphate — so … I hope this
+helps!" byte for byte. After, merged (tsx on the merged lib, no browser):
+`replyLines` gives "ATP synthase, the last enzyme in the chain, uses the
+gradient." with the opener and the sign-off gone; `git checkout --
+file.txt`, "sin A – sin B" and "Monday – Friday" come back as typed.
+
+**quiz-explain-retry.** Before (dev): a 502 from the explain route was
+printed under "Why" as if it were the reason, with no way to ask again.
+After, merged, en 390x844, one 502 then a good answer: the panel says the
+AI could not be reached with a 96x44 Try again; pressing it shows
+"Explaining why…" and then the reason; 2 POSTs in all; the results row
+keeps the Why; Next stays at y 723; console empty.
+
+**review-words-whole.** Before (build of main): "Vergessen" drawn as
+"Verges" / "sen" with 55.6 px buttons, "Wiederholung", "quotidienne" and
+the Sinhala heading split. After, merged, ten locales at 320x568 and
+360x740: 20 rows, 0 failing: no heading or button word on two lines,
+rating buttons 44 px, the weak-spots title whole, no overflow. The
+integrator's counter fix, de at 360x740 over 13 cards of a 140-card
+queue: the counter is 75.6 px wide at every count and the header is the
+same height at 9, 10 and 11. (The header still differs by 16 px between
+cards whose pack names take one line and two; that is the pack line, as
+on main.)
+
+**share-title-words.** Before: "rearrangement" cut in two beside Share at
+320, the title nine lines. After, merged, 24 renders (en and de; 320, 360
+and 1280): below 640 px the title has the whole row (272 and 312 px wide)
+with Share under the count at 44 px tall; no word cut but the one 90
+letters long; no overflow; 1280 unchanged.
+
+**pill-and-profile-overflow.** Before: a 90-letter pack title ran the deep
+dive's pill to x 665 on a 320 px screen; de and pt Settings took three
+lines on /profile. After, merged: the pill ends at the panel's edge (263
+of 320, 303 of 360) with no page overflow; 15 /profile rows (en, si, fr,
+de, pt at 320, 360 and 1280): Settings and My packs one line each at 44
+px, nothing overlapping the logo, all three hit by their own centre.
+
+**notes-awake-and-trim.** Before: no wake lock anywhere; a 91,547-character
+lecture could only be trimmed by hand. After, merged, with a counting fake
+`navigator.wakeLock`: Live Notes holds one lock from Start, asks again
+after each hide, releases on Stop; the recap player holds one while
+speaking and none while paused, at the end, on stop or on an engine
+error; with no API nothing is asked. Over the limit, "Use the first
+80,000 characters" cuts to 79,654 at a sentence end, turns Generate on,
+keeps the draft through a reload, and offers "Put my notes back". en 390
+and si 320: 0 rows with a wrong verdict.
+
+**podcast-voice-promise.** Before: the Max wall and the recap player said
+a premium human-like voice was coming soon, in ten languages. After: the
+merged build's chunks hold "human-like" 0 times; `betaBody` is "Right now
+recaps use your device's built-in voice." No screen was walked.
+
+**tutor-kept.** Before (dev): a reload emptied the typed tutor and the
+next question went up with `history: []`. After, merged, 390x844: two
+questions and two replies are drawn again after a reload with 0 chat
+calls, the meter still 2/10, nothing spoken and nothing focused; the
+third question is posted with all four earlier turns and the meter reads
+3/10.
+
+**badge-moment.** Before (dev): a third badge changed "2/14" to "3/14"
+and nothing else, its tile off the right edge of a phone. After, merged,
+de 320 and en 375: the first visit says nothing; when a badge is earned
+the status line says "Badge unlocked: …" once, the strip scrolls the tile
+in (353 px) with a 2 px ring, the next badge is named with its count; a
+reload is quiet; a second account on the browser inherits nothing. Strip
+and the content under it moved **0 px** in all six measured unlocks.
+
+### (b) Unverified
+
+- **Nothing a signed-in or outage-only item does was exercised on
+  production**, and with the credit out nothing that calls the model can
+  be. No item has a behavioural marker a GET can read.
+- review-words-whole's counter fix (`99bbe483`) was written by the fixer,
+  committed by the integrator and reviewed by nobody. It was measured in
+  de at 360 on /review only; the reviewer's worst case (German /weak-spots
+  at 360 from card 9 to 10) and French at 320 were not walked.
+- The second prose-dashes fix and the badge fix were not re-reviewed.
+- prose-dashes-and-chatter and podcast-voice-promise were not looked at
+  in a browser on the merged tree; the wall button's place at 320x568
+  after the shorter sentence was never measured.
+- pack-write: the Sinhala recall header at 320 (the reviewer's mock put
+  it at three lines with 6–7 px gaps) was not measured.
+- quiz-explain-retry: only en 390 with one 502 was walked on the merged
+  tree; the long de/hi/fr timeout sentence at 320 and on desktop (the
+  reviewer's 20 px estimate), and Enter or Space on Try again, were not.
+- offers: the stored-answer and hung-route scenarios were not re-run on
+  the merged tree. The first batched run stalled in the harness and was
+  re-run one scenario at a time.
+- tutor-kept: only walk A at 390; the desktop rail and a reload
+  mid-stream were not walked on the merged tree.
+- "Before" numbers are the implementers', mostly on dev builds.
+- Session 64's two stand (`pg_policies` for card_progress unread; the
+  events fallback has only met the stub), and the day budget has still
+  never counted a real table (Session 66).
+- Single runs, headless Chrome only; no Safari, no Firefox, no device, no
+  real screen reader, microphone or wake lock.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided), and ahead of all of them: **add
+Anthropic credit.**
+
+Carried owner calls from Sessions 46–68, unchanged, except that w59
+closes half of one of Session 68's: `upgrade_shown` is no longer fired
+for an offer that a slow "down" answer then withdraws. The drawing itself
+(offers shown at 2.5 s, withdrawn on a late "down") is still the owner's
+call. The rest of Session 68's list and the planner's loose-ends triage
+stand as written there.
+
+New owner calls from w59:
+- **/try's first-load budget went from 253,800 to 256,200 bytes** to
+  carry the dash reader (/try is at 254,843). The alternative is to keep
+  that reader off /try's first scripts.
+- **The typed tutor's conversation is kept in the tab** (sessionStorage,
+  per account, up to 12 hours) and removed on sign-out from this device;
+  a restored quota-wall sentence can outlast an upgrade for that long.
+- **An opener or sign-off is cut from model text** on the tutor, /solve,
+  quiz explanations, grade feedback and the recap script ("Absolutely."
+  and "Sure." included), and **an aside's em dash is read as a comma** on
+  cards, deep dives and plans, so a quoted line of verse loses its dashes.
+  En dashes and `--` are left alone.
+- **The Daily Review heading is 20 px on every phone** (24 before), and a
+  **shared pack's title is 24 px with Share on its own row below 640 px**,
+  which moves the Save panel down about 40 px when the title was short.
+- **Live Notes and the recap player hold a screen wake lock**; a recap
+  that is queued and never starts keeps the screen on until paused.
+- **"Put my notes back"** was added beyond the brief; the cut tail is in
+  memory only and gone after a reload.
+- **The recap player still says "beta"** in its title and chips with the
+  promise gone.
+- **A checkout tap inside the 2.5 s before health answers is counted
+  with no `upgrade_shown`** for that surface.
+
+### (d) Next candidates
+
+1. **Credit, then the measure handoff** as Session 64 (d) 1 has it, now
+   w30–w59 (w59 from 16:50 UTC 10-13).
+2. **Session 64 (d) 2–4, Session 65 (d) 3–4, Session 66 (d) 3–4, Session
+   67 (d) 3–4 and Session 68 (d) 2–4 stand,** minus what w59 closed: the
+   badge unlock moment and the next-badge line; the two-press confirm on
+   Stop sharing and New link; the tutor conversation kept across a
+   reload; the counting half of the drawn-then-withdrawn offers. Still
+   there: share-versus-invite wording, `/blog`, per-locale social cards,
+   the 88 px shift when an outage ends, the paid-list failure that alerts
+   nobody, a server-side "you already have this" for a saved shared pack.
+3. **Dropped by the w59 planner:** the second-device "Open my copy" match
+   (wants a source column, owner DDL); a length cap on the Why panel
+   (needs real model output); "Ask the tutor about this" from a quiz miss
+   (ten locales of copy, AI down); the pack page's ProOffer adopting the
+   counted verdict (`useOfferClear` still counts there on the guess);
+   withholding the offers until health answers (owner's call, Session 68
+   (c)); the home greeting with a 20-letter Sinhala name and other
+   single-locale notes; the owner-only items.
+4. **Reviewers' notes, not acted on:**
+   - review-words-whole: have `99bbe483` reviewed and walk /weak-spots in
+     de at 360 across card 9 to 10; `break-words` on the h1 is unpinned.
+   - pack-write: the pencil alone on its line in de and fr at 320 and
+     the Sinhala header; the Cancel buttons' render is unpinned (a
+     mutant survives); Keep studying replays a graded card's animation.
+   - offers: count the impression on a checkout tap; no deadline where
+     `AbortSignal.timeout` is missing (iOS before 16); ja still orphans
+     one character at 320.
+   - prose: a streamed sign-off followed by more text is cut, put back
+     and cut again; "Good luck!" is not on the closer list; a guard in
+     `lib/study-plan-text.ts` that no input reaches; a reply wrapped
+     whole in one fence is read as prose; ", " put into Chinese text.
+   - quiz-explain-retry: a failure is not kept through a reload; Try
+     again sits inside the live region; no cap on retries.
+   - share-title-words and pill-and-profile-overflow: three surviving
+     class mutants on the share test; pt at 360 stacks the profile
+     buttons (144 px header) for want of 2 px.
+   - notes: `lib/wake-lock.ts` re-asks from `sentinel.released` only
+     (Chrome 84–86 lacks it); a late recognition result can land after
+     the cut.
+   - podcast: non-en locales are guarded by word lists, not exact pins;
+     two stale comments about a premium voice.
+   - tutor-kept: a thread stays in the tab if the session ends without
+     this device's sign-out; `failCode` is not restored.
+   - badge-moment: the ring has no test; an account with a lit badge and
+     no pack never hears First Pack; the line stays until a reload.
+   - The wave script's guard grep matches 587 test files (nearly every
+     test imports strip-comments) and cost two implementers about 90
+     minutes each; name the three guard files.
+   - Evidence caveats as in (b): single runs, the fake, headless Chrome.
