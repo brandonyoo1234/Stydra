@@ -26,10 +26,24 @@
  * in the wave's scratchpad at `w59/review-words-whole/out/` (`before-*.jsonl`
  * from main, `after-*.jsonl` from this change; `sweep.mjs` beside them is the
  * script).
+ *
+ * The wrapping row made one thing matter that had not: the counter's width.
+ * The row decides on the widths of the title's longest word and the Exit
+ * group, and "9 / 12" is one character narrower than "10 / 12". On a 360 px
+ * phone in German that character was the decision — the Mistake Journal's
+ * header was 46 px at card 9 and 94 at card 10, and Daily Review's 74 at card
+ * 99 and 94 at card 100 — so the card fell 20 to 48 px between two ratings,
+ * and rose again when the lap began at "1 / 2". The counter now holds the
+ * width of its widest value from the first card (`counterRoom`). Measured in
+ * headless Chrome against the built CSS and fonts, nine title/width/queue
+ * cases at every digit boundary and into the lap: one header height per case.
+ * `w59/rww-fix/out.jsonl` is that output and `run.mjs` beside it the script.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { START, counterRoom, rateCard, sessionCounter, type SessionState } from "../lib/review-session";
+import type { Ease } from "../lib/spaced-repetition";
 import { src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -132,4 +146,78 @@ test("the Exit slot is still reserved before anything is rated, in a group that 
   assert.ok(group.includes("shrink-0"), `the Exit group can be squeezed: ${group.join(" ")}`);
   // On a line of its own it stays at the right edge, where it is on a wide one.
   assert.ok(group.includes("ml-auto"), `the wrapped group sits at the left: ${group.join(" ")}`);
+});
+
+/** Every counter a session of `total` cards draws, rated `ease(i)` at card i, lap included. */
+function counters(total: number, ease: (i: number) => Ease): string[] {
+  const seen: string[] = [];
+  let s: SessionState = START;
+  for (let guard = 0; !s.finished; guard++) {
+    assert.ok(guard <= total * 2, "the session never finishes");
+    const c = sessionCounter(s, total);
+    seen.push(`${c.at} / ${c.of}`);
+    const next = rateCard({ ...s, flipped: true }, ease(s.current), total);
+    assert.ok(next, `card ${s.current} of ${total} could not be rated`);
+    s = next;
+  }
+  return seen;
+}
+
+test("the room kept for the counter is its widest value in the session, and no narrower one", () => {
+  // In `ch` of a monospace face a character is 1, so a string's length is its width.
+  assert.equal(counterRoom(1), "1 / 1".length);
+  assert.equal(counterRoom(9), "9 / 9".length);
+  assert.equal(counterRoom(10), "10 / 10".length);
+  assert.equal(counterRoom(99), "99 / 99".length);
+  assert.equal(counterRoom(100), "100 / 100".length);
+  assert.equal(counterRoom(1000), "1000 / 1000".length);
+  // An empty queue draws nothing, and its room is still a width.
+  assert.equal(counterRoom(0), 5);
+
+  const forgot: Record<string, (i: number) => Ease> = {
+    none: () => "easy",
+    all: () => "hard",
+    two: (i) => (i < 2 ? "hard" : "medium"),
+  };
+  for (const total of [1, 2, 9, 10, 11, 12, 99, 100, 101, 120]) {
+    const room = counterRoom(total);
+    for (const [which, ease] of Object.entries(forgot)) {
+      const seen = counters(total, ease);
+      // Nothing the session draws is wider than the room: the group's width,
+      // and so the row's decision to wrap, is the same on every card.
+      const over = seen.filter((c) => c.length > room);
+      assert.deepEqual(over, [], `${total} cards, ${which} forgotten: wider than ${room}ch`);
+      // And the room is not padding: the last card of the pass fills it.
+      assert.ok(seen.includes(`${total} / ${total}`), `${total} cards: the pass never reached its end`);
+      assert.equal(`${total} / ${total}`.length, room, `${total} cards: ${room}ch is wider than anything drawn`);
+    }
+  }
+});
+
+test("the counter holds that room from the first card, sized from the whole queue and not from what it shows", () => {
+  const at = SESSION.indexOf("{counter.at} / {counter.of}</span>");
+  assert.notEqual(at, -1, "the review draws no counter");
+  assert.equal(SESSION.indexOf("{counter.at} / {counter.of}", at + 1), -1, "two counters on the review");
+  const open = SESSION.lastIndexOf("<span", at);
+  const span = tag(SESSION, open);
+
+  // `total`, not `counter.of`: during the lap `of` is the two or three cards
+  // being looked at again, and a room sized from it would give the width back
+  // at "1 / 2" and move the card up under the thumb.
+  assert.match(span, /minWidth: `\$\{counterRoom\(total\)\}ch`/, `the counter's width follows its digits: ${span}`);
+  assert.match(SESSION, /const total = cards\.length;/, "`total` is no longer the queue's length");
+
+  const cls = classes(open);
+  // 1ch is one digit only in the monospace face.
+  assert.ok(cls.includes("mono"), `ch is not a digit's width: ${cls.join(" ")}`);
+  assert.ok(cls.includes("text-sm"), `the counter's size: ${cls.join(" ")}`);
+  // The spare room goes on the left, so the number ends at the page's edge.
+  assert.ok(cls.includes("text-right"), `a short counter floats off the right edge: ${cls.join(" ")}`);
+  assert.ok(cls.includes("whitespace-nowrap") && cls.includes("shrink-0"), `the counter can be squeezed: ${cls.join(" ")}`);
+  assert.ok(!cls.some((c) => /^(w-|max-w-|truncate|overflow-)/.test(c)), `the counter is clipped or capped: ${cls.join(" ")}`);
+
+  // Still inside the Exit group, which is what the row measures.
+  const exit = SESSION.indexOf("data-exit");
+  const group = SESSION.lastIndexOf("<div", SESSION.lastIndexOf("<a ", exit));
+  assert.equal(SESSION.lastIndexOf("<div", open), group, "the counter left the Exit group");
 });

@@ -143,6 +143,25 @@ export function sessionCounter(s: SessionState, total: number): { at: number; of
 }
 
 /**
+ * How wide the "n / m" is at its widest in this session, in `ch` of its
+ * monospace face: both numbers as long as `total`, and the " / " between.
+ *
+ * The header row wraps when the title's longest word and the Exit group cannot
+ * sit side by side, and the counter is part of that group. Left to its own
+ * width it gained a digit at card 10 and at card 100, and on a narrow phone
+ * that one character was what sent the group to a line of its own: the card
+ * dropped 48 px under the student's thumb between two ratings (German Mistake
+ * Journal at 360 px), and came back up when the second look began at "1 / 2".
+ * Held at this width from the first card, the row decides once.
+ *
+ * `total` is the bound for the lap as well: it shows `looks + 1` of
+ * `again.length`, and no card is dealt a second look twice.
+ */
+export function counterRoom(total: number): number {
+  return 2 * String(total).length + 3;
+}
+
+/**
  * Cards this session took out of the mistake journal.
  *
  * The journal is every card whose *latest* rating is "hard" — the query is

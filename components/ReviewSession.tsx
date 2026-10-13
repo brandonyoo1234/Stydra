@@ -35,7 +35,7 @@ import { exitTo, leftOnForgot, quizPackFor } from "@/lib/review-next-steps";
 import { proseLinesOf } from "@/lib/model-prose";
 import { localDateKey } from "@/lib/dates";
 import { isShortcutBlocked, pressesAButton, ratingKey } from "@/lib/keyboard";
-import { START, armsBackGuard, flipCard, focusIsLost, followsInTab, leaveBy, onSecondLook, pressExit, rateCard, retired, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
+import { START, armsBackGuard, counterRoom, flipCard, focusIsLost, followsInTab, leaveBy, onSecondLook, pressExit, rateCard, retired, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
 import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
 import { Icon, type IconName } from "@/components/Icon";
@@ -1140,7 +1140,13 @@ export function ReviewSession({
               className={`btn-ghost inline-flex min-h-11 items-center whitespace-nowrap px-3 text-sm${session.rated > 0 ? "" : " invisible"}`}>
               {t("pack.exit")}
             </a>
-            <span className="mono tnum shrink-0 whitespace-nowrap text-sm" style={{ color: S.muted }}>{counter.at} / {counter.of}</span>
+            {/* As wide as it will ever be in this session, from the first
+                card. The row above wraps on this group's width, so a counter
+                that grew a digit at card 10 moved the group to its own line
+                and the card down 48 px between two ratings. Right-aligned, so
+                the number stays at the edge it has always been at. */}
+            <span className="mono tnum shrink-0 whitespace-nowrap text-right text-sm"
+              style={{ color: S.muted, minWidth: `${counterRoom(total)}ch` }}>{counter.at} / {counter.of}</span>
           </div>
         </div>
         <div className="relative h-1.5 w-full rounded-full" style={{ background: S.border }}>
