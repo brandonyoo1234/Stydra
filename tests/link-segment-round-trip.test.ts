@@ -98,7 +98,7 @@ const HAZARDS = [
  */
 const UNREACHABLE = new Set([".", ".."]);
 
-const MINTED = Array.from({ length: 24 }, () => newShareId());
+const MINTED = Array.from({ length: 24 }, (_, i) => newShareId(i * 4099 + 1));
 
 const CORPUS: string[] = (() => {
   const next = rng(20260820);
@@ -182,8 +182,10 @@ test("and the raw spelling asks for something else, in three different ways", ()
   for (const id of MINTED) {
     assert.equal(askedFor("/api/share/", `/api/share/${id}`), id);
     // The alphabet, not the length: what makes a minted id need no encoding
-    // is that every character it can hold is one a path can hold.
-    assert.match(id, /^[0-9a-z]+$/);
+    // is that every character it can hold is one a path can hold. The hyphen
+    // after the pack's number is one of those — unreserved, and left alone.
+    assert.match(id, /^[0-9a-z-]+$/);
+    assert.equal(encodeURIComponent(id), id);
   }
 });
 

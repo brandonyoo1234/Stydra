@@ -3402,7 +3402,8 @@ function PackScreen({ id }: { id: string }) {
       // Inside the try: `crypto.getRandomValues` is undefined outside a secure
       // context, so on any plain-http origin this threw before the request was
       // ever made and left Share spinning with nothing said.
-      const shareId = newShareId();
+      // Minted for this pack: the id names the row it opens (lib/share-link.ts).
+      const shareId = newShareId(pack.id);
       // shareId is generated locally, so showing the URL without checking the
       // write handed out links to /share/<id> that nothing resolves — the
       // recipient saw "pack not found" and the sharer had no idea why.

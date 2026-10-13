@@ -145,14 +145,18 @@ test("only the pack's owner is offered the stop sharing button", () => {
   );
 });
 
-test("a share id is twelve characters a student can read back", () => {
-  const id = newShareId();
+// What a share id is made of besides its pack's number, which is in front of
+// it since tests/share-id-bound.test.ts. These tests are about the random part.
+const random = (): string => newShareId(42).slice("42-".length);
+
+test("a share id ends in twelve characters a student can read back", () => {
+  const id = random();
   assert.equal(id.length, 12);
   assert.match(id, /^[0-9abcdefghjkmnpqrstvwxyz]{12}$/, "i, l, o and u are left out on purpose");
 });
 
 test("two share ids are not the same share id", () => {
-  const ids = new Set(Array.from({ length: 2000 }, newShareId));
+  const ids = new Set(Array.from({ length: 2000 }, random));
   assert.equal(ids.size, 2000);
 });
 
@@ -176,7 +180,7 @@ test("every character of a share id is equally likely", () => {
   // alphabet four characters would come up 1/8 more often than the other 32 —
   // not fatal, but it is entropy paid for and thrown away.
   const counts = new Map<string, number>();
-  for (const c of Array.from({ length: 4000 }, newShareId).join("")) {
+  for (const c of Array.from({ length: 4000 }, random).join("")) {
     counts.set(c, (counts.get(c) ?? 0) + 1);
   }
   assert.equal(counts.size, 32, "some character never appears");

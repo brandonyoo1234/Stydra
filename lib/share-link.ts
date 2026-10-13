@@ -27,30 +27,71 @@ import { wroteNothing } from "@/lib/wrote";
  */
 const ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 
-/** Characters per id: 12 × 5 bits = 60 bits. */
+/** Random characters per id: 12 × 5 bits = 60 bits. */
 const LENGTH = 12;
 
 /**
- * A fresh share id.
- *
- * This is a bearer token — the URL is the only thing standing between a pack
- * and anyone on the internet — so it comes from `crypto.getRandomValues` rather
- * than `Math.random()`. `Math.random()` is a plain PRNG whose internal state can
- * be recovered from a few of its outputs, which for a token generator means
- * ids minted near each other are related. Nobody has been attacked this way,
- * but the cost of not being able to be is a single line.
- *
- * Ids already in the database are shorter and stay valid: nothing anywhere
- * checks a share id's length or shape beyond an upper bound, so this changes
- * what is minted from now on and nothing else.
+ * The one shape `newShareId` mints: the pack's id in decimal with no leading
+ * zero, a hyphen, and twelve characters of the alphabet. Anchored at both ends
+ * and case-sensitive, and `[1-9]\d{0,15}` rather than `\d+` so that what it
+ * accepts is exactly what `String(packId)` writes for a row id.
  */
-export function newShareId(): string {
+const BOUND = /^([1-9]\d{0,15})-[0-9a-hjkmnp-tv-z]{12}$/;
+
+/**
+ * A fresh share id for one pack: `<packId>-<twelve random characters>`.
+ *
+ * The random part is a bearer token — the URL is the only thing standing
+ * between a pack and anyone on the internet — so it comes from
+ * `crypto.getRandomValues` rather than `Math.random()`. `Math.random()` is a
+ * plain PRNG whose internal state can be recovered from a few of its outputs,
+ * which for a token generator means ids minted near each other are related.
+ * Nobody has been attacked this way, but the cost of not being able to be is a
+ * single line.
+ *
+ * The pack's id in front is not a secret and adds no entropy. It is there
+ * because a share id is public by design and `share_id` is a column an owner
+ * writes on their own row from the browser: anyone who has opened a link can
+ * write the same string onto a pack of theirs, and a reader that asks "which
+ * pack carries this id" then finds two and can answer for neither. With the
+ * pack named in the id the reader asks for that row alone (`boundPackId`, used
+ * by lib/shared-pack.ts), and a copy anywhere else is a row the question never
+ * reaches.
+ *
+ * Ids already in the database have no hyphen and stay valid: the reader looks
+ * them up the way it always did. This changes what is minted from now on.
+ */
+export function newShareId(packId: number): string {
+  // Before the random source is touched: an id minted for no pack would parse
+  // as unbound and quietly go back to being a link a copy can kill.
+  if (!Number.isSafeInteger(packId) || packId < 1) {
+    throw new RangeError("a share id is minted for a pack");
+  }
   const bytes = new Uint8Array(LENGTH);
   crypto.getRandomValues(bytes);
   // % 32 with a 32-character alphabet leaves every character equally likely.
   // With base-36 it would not: 256 % 36 is 4, so four of the characters would
   // come up more often than the rest.
-  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
+  const random = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
+  return `${packId}-${random}`;
+}
+
+/**
+ * The pack a share id was minted for, or null for an id that names none.
+ *
+ * Null is not "invalid": every link shared before ids carried a pack is twelve
+ * characters with no hyphen, and those are looked up by the string alone, as
+ * before. Strict in the other direction, because the number this returns goes
+ * into a query as a row id — anything that is not exactly the minted shape
+ * (a leading zero, an exponent, a sign, a second hyphen, a digit string no
+ * number holds exactly) is treated as an opaque string and reaches no row by
+ * number.
+ */
+export function boundPackId(shareId: string): number | null {
+  const match = BOUND.exec(shareId);
+  if (!match) return null;
+  const packId = Number(match[1]);
+  return Number.isSafeInteger(packId) ? packId : null;
 }
 
 /**

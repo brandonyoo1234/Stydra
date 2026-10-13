@@ -11,6 +11,7 @@ import {
 } from "@/lib/pack-shape";
 import { isMissingColumn } from "@/lib/pack-counts";
 import { cardsLeft } from "@/lib/pack-edit";
+import { boundPackId } from "@/lib/share-link";
 
 /**
  * A pack looked up by its share id. Server-only — see lib/supabase-admin.ts.
@@ -78,10 +79,19 @@ const UNAVAILABLE = { status: "unavailable" } as const;
  *   client is built here rather than passed in because three call sites
  *   getting it right independently is what went wrong in the first place.
  * @returns `missing` for a share id that resolves to anything other than
- *   exactly one pack — unknown, revoked, or (a share id is random, so this
- *   shouldn't happen) colliding. Two packs behind one link have no right
- *   answer; "not available" beats picking whichever row PostgREST returned
- *   first and showing a stranger's notes.
+ *   exactly one pack — unknown, revoked, or colliding. Two packs behind one
+ *   link have no right answer; "not available" beats picking whichever row
+ *   PostgREST returned first and showing a stranger's notes.
+ *
+ *   A collision is not an accident of randomness. A share id is public — it
+ *   is the link — and `share_id` is a column any owner can write on their own
+ *   row, so a second row carrying somebody else's id is one request away. For
+ *   an id that names its pack (`boundPackId`, every id minted since) the read
+ *   therefore asks for that row and no other: a copy on another pack cannot
+ *   match and cannot crowd the true row out, and the answer is one row or
+ *   none. An id from before that carries no pack and is still looked up by
+ *   the string alone, where a copy does still answer `missing`; closing that
+ *   takes a unique index on `packs.share_id`, which is the owner's to add.
  */
 export async function readSharedPack(
   context: string,
@@ -100,11 +110,17 @@ export async function readSharedPack(
   // limit(2), not .single(): PostgREST answers .single() with the same PGRST116
   // for "no rows" and "more than one row", and those are different facts. Two is
   // all it takes to tell them apart.
-  const { data, error } = await client
+  //
+  // The bound is written before the row filter so that the read is one chain
+  // ending in a number, which is what tests/unbounded-reads.test.ts looks for.
+  // The order means nothing to PostgREST: both are query parameters.
+  const packId = boundPackId(shareId);
+  const read = client
     .from("packs")
     .select("id, user_id, title, flashcards, study_guide, key_concepts")
     .eq("share_id", shareId)
     .limit(2);
+  const { data, error } = await (packId === null ? read : read.eq("id", packId));
 
   if (error) {
     console.error(`[${context}] share lookup failed: ${error.message}`);
@@ -215,11 +231,11 @@ export async function readShareOpens(
   // limit(2) and the same length check as the pack read: a share id matching
   // two rows has no right answer, and a count read off whichever row PostgREST
   // returned first would be a number about a pack the owner isn't looking at.
-  const { data, error } = await client
-    .from("packs")
-    .select(OPENS_COLUMN)
-    .eq("share_id", shareId)
-    .limit(2);
+  // And the same row filter as the pack read, so that a copy of a bound id on
+  // another pack cannot blank the sender's count either.
+  const packId = boundPackId(shareId);
+  const read = client.from("packs").select(OPENS_COLUMN).eq("share_id", shareId).limit(2);
+  const { data, error } = await (packId === null ? read : read.eq("id", packId));
 
   if (error) {
     // Only the missing column teaches this anything. A timeout or a policy
@@ -266,10 +282,15 @@ export async function countShareOpen(
   const client = db === undefined ? adminClient(context) : db;
   if (!client) return;
 
-  const { error } = await client
+  // One row for a bound id, the row the count above was read from. Without
+  // the pack in the filter this wrote the sender's number onto every pack
+  // somebody had copied the id to.
+  const packId = boundPackId(shareId);
+  const write = client
     .from("packs")
     .update({ [OPENS_COLUMN]: before + 1 })
     .eq("share_id", shareId);
+  const { error } = await (packId === null ? write : write.eq("id", packId));
 
   // The write names the column in its payload, so PostgREST answers a missing
   // one from its schema cache (PGRST204) rather than from Postgres. Latched
