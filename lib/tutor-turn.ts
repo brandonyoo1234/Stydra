@@ -174,3 +174,27 @@ export function withWallLifted<T extends Turn>(turns: readonly T[]): readonly T[
   if (turns[turns.length - 2]?.role !== "user") return turns;
   return [...turns.slice(0, -1), { ...last, retryable: true as const }];
 }
+
+/**
+ * What the transcript is once a read has found the account on a paid plan:
+ * `withWallLifted` when that read is the purchase, and the array it was handed
+ * when it is not.
+ *
+ * `meterShown` is how the tutor knows which. Only the free plan has a count of
+ * replies, so a count on screen is a free account, and a paid plan landing over
+ * it is the plan having just been bought. With no count the account was paid
+ * already (or the count never came back), and its wall is the fair use month or
+ * a feature of the plan above: asked again, the route refuses again. The plan
+ * hook reports "pro" to such an account on every stale tab return, so without
+ * this each return drew a Try again that could not work under a sentence
+ * saying the month is spent, and each press of it set up the next.
+ *
+ * `code` is what refused the last turn: a text the route would not read is
+ * refused on any plan (`planWallCode`).
+ */
+export function liftsWall<T extends Turn>(
+  { meterShown, code, turns }: { meterShown: boolean; code: string | null | undefined; turns: readonly T[] },
+): readonly T[] {
+  if (!meterShown || !planWallCode(code)) return turns;
+  return withWallLifted(turns);
+}

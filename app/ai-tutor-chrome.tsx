@@ -25,7 +25,7 @@ import { scrollBehavior } from "@/lib/reduced-motion";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { forgetTutor, readTutor, saveTutor } from "@/lib/tutor-store";
-import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn, questionTooLong, planWallCode, withoutWalls, withWallLifted, TUTOR_QUESTION_MAX_CHARS } from "@/lib/tutor-turn";
+import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn, questionTooLong, withoutWalls, liftsWall, TUTOR_QUESTION_MAX_CHARS } from "@/lib/tutor-turn";
 import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
 import { PartialAnswer } from "@/components/PartialAnswer";
@@ -532,11 +532,15 @@ function useAITutor() {
   // wall's sentence. A wall is not retryable, so the buyer had no Try again
   // and typed the question a second time. Only for a turn the plan refused
   // (`failCode`): a text the route would not read is refused on any plan.
+  //
+  // And only when the count was on screen, which is this read being the
+  // purchase. A Pro or Max account has no count, so the hook is told no plan
+  // and reports "pro" again on every stale tab return; that account's wall is
+  // the fair use month, which a second ask meets again (`liftsWall`).
   usePlanRefresh(userId, usage ? "free" : null, (next) => {
     if (!isPaid(next)) return;
     setUsage(null);
-    if (!planWallCode(failCode)) return;
-    const open = withWallLifted(messages);
+    const open = liftsWall({ meterShown: usage !== null, code: failCode, turns: messages });
     if (open === messages) return;
     setLiftedWall(open[open.length - 1]);
     setMessages([...open]);

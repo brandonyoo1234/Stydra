@@ -16,6 +16,13 @@
  * The decisions are lib/tutor-turn.ts and are tested as functions. The plan
  * callback is run around the real hook, and what the component does with both
  * is pinned in its source, comments stripped.
+ *
+ * And the account that was paid all along. Its wall is the fair use month, it
+ * has no count of replies, and so the plan hook, told no plan, reported "pro"
+ * to it on every stale return to the tab: each one drew Try again under "this
+ * month's fair-use limit", the route refused the press, and the next return
+ * drew it again. `liftsWall` is the one place the wall is lifted, and it asks
+ * whether the count was on screen.
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -30,6 +37,7 @@ import { usePlanRefresh } from "../lib/use-plan-refresh";
 import { isPaid } from "../lib/paid-return";
 import { recentHistory } from "../lib/tutor-history";
 import {
+  liftsWall,
   planWallCode,
   retryableFailure,
   retryQuestion,
@@ -173,20 +181,63 @@ test("nothing else is touched: the same array comes back", () => {
   assert.equal(withWallLifted(empty), empty);
 });
 
-/** The tutor's own plan wiring, around the real hook. */
-function tutor(turns: Turn[], failCode: string | null) {
+// ── whose wall it is ────────────────────────────────────────────────────────
+
+const AT_THE_WALL = [ask("q1"), answer("a1"), ask("refused"), wall()];
+
+test("a paid account at the fair use month is handed its own transcript back, whatever the code", () => {
+  // No count of replies on screen is every paid plan. Each of these is refused
+  // again when asked again, so there is nothing for Try again to do.
+  for (const code of ["rate_month", "rate_month_pro", "max_required", "quota_chat_free"]) {
+    assert.equal(liftsWall({ meterShown: false, code, turns: AT_THE_WALL }), AT_THE_WALL, code);
+  }
+  assert.equal(retryQuestion(liftsWall({ meterShown: false, code: "rate_month", turns: AT_THE_WALL })), null);
+});
+
+test("a free account's quota wall is lifted when the plan lands: the last turn retryable, the rest as it was", () => {
+  const lifted = liftsWall({ meterShown: true, code: "quota_chat_free", turns: AT_THE_WALL });
+  assert.notEqual(lifted, AT_THE_WALL);
+  assert.deepEqual(lifted, withWallLifted(AT_THE_WALL));
+  assert.deepEqual(lifted[lifted.length - 1], { ...wall(), retryable: true });
+  assert.deepEqual(lifted.slice(0, -1), AT_THE_WALL.slice(0, -1));
+  assert.equal(retryQuestion(lifted), "refused");
+  assert.equal(AT_THE_WALL[3].retryable, undefined, "the turn it was handed is not written on");
+});
+
+test("with the count on screen, a refusal no plan ends and a thread with nothing to resend are still left alone", () => {
+  for (const code of ["text_too_long", "text_missing", "ai_unavailable", "rate_burst", "", null, undefined]) {
+    assert.equal(liftsWall({ meterShown: true, code, turns: AT_THE_WALL }), AT_THE_WALL, String(code));
+  }
+  const answered = [ask("q1"), answer("a1")];
+  assert.equal(liftsWall({ meterShown: true, code: "quota_chat_free", turns: answered }), answered);
+  const already = [ask("q1"), dropped()];
+  assert.equal(liftsWall({ meterShown: true, code: "quota_chat_free", turns: already }), already);
+});
+
+/**
+ * The tutor's own plan wiring, around the real hook. `meter` is the count of
+ * replies the tutor read on mount: null on every paid plan.
+ */
+function tutor(turns: Turn[], failCode: string | null, meter: { used: number; quota: number } | null = { used: 10, quota: 10 }) {
+  let lifts = 0;
   const host = hookHost((p: { userId: string | null }) => {
-    const [usage, setUsage] = useState<{ used: number; quota: number } | null>({ used: 10, quota: 10 });
+    const [usage, setUsage] = useState<{ used: number; quota: number } | null>(meter);
     const [messages, setMessages] = useState<readonly Turn[]>(turns);
     usePlanRefresh(p.userId, usage ? "free" : null, (next) => {
       if (!isPaid(next)) return;
       setUsage(null);
-      if (!planWallCode(failCode)) return;
-      const open = withWallLifted(messages);
+      const open = liftsWall({ meterShown: usage !== null, code: failCode, turns: messages });
       if (open === messages) return;
+      lifts++;
       setMessages([...open]);
     });
-    return { usage, canRetry: retryQuestion(messages) !== null };
+    return {
+      usage,
+      canRetry: retryQuestion(messages) !== null,
+      lifts: () => lifts,
+      /** Try again pressed and refused: the question back on the thread over a new wall. */
+      refuse: () => setMessages((m) => [...withoutFailedTurn(m), ask("refused"), wall()]),
+    };
   });
   host.render({ userId: USER });
   return host;
@@ -228,6 +279,50 @@ test("a refused text is refused on any plan, so buying does not put a button und
   open.unmount();
 });
 
+test("Pro at the fair use month: no return to the tab puts Try again under the wall", async (t) => {
+  mockClock(t);
+  freshTab("pro");
+  const fairUse: Turn = { role: "assistant", content: "You've reached this month's fair-use limit for this feature.", failed: true };
+  const open = tutor([ask("q1"), answer("a1"), ask("refused"), fairUse], "rate_month", null);
+  await advance(t, 0);
+  assert.equal(open.flush().canRetry, false);
+  const before = db.reads;
+  for (let back = 1; back <= 3; back++) {
+    // Past the staleness window, so the return reads the plan and is told "pro".
+    await advance(t, 11_000);
+    tabReturn();
+    await advance(t, 0);
+    assert.equal(open.flush().canRetry, false, `return ${back} drew a Try again the route refuses`);
+  }
+  assert.ok(db.reads > before, "no return read the plan, so nothing was tested");
+  assert.equal(open.flush().lifts(), 0);
+  open.unmount();
+});
+
+test("bought from the wall, then back at it: the purchase lifts the wall once and no later return does", async (t) => {
+  mockClock(t);
+  freshTab("free");
+  const open = tutor([ask("q1"), answer("a1"), ask("refused"), wall()], "quota_chat_free");
+  await advance(t, 0);
+  markUpgradeStarted();
+  db.plan = "pro";
+  tabReturn();
+  await advance(t, 2_000);
+  assert.equal(open.flush().canRetry, true);
+  assert.equal(open.flush().lifts(), 1);
+  // Try again, refused: the new plan's own ceiling, say. A wall with no button, as on any paid account.
+  open.flush().refuse();
+  assert.equal(open.flush().canRetry, false);
+  for (let back = 1; back <= 2; back++) {
+    await advance(t, 11_000);
+    tabReturn();
+    await advance(t, 0);
+    assert.equal(open.flush().canRetry, false, `return ${back} after the purchase lifted the wall again`);
+  }
+  assert.equal(open.flush().lifts(), 1);
+  open.unmount();
+});
+
 // ── the component ───────────────────────────────────────────────────────────
 
 test("the tutor writes down the thread without its wall, and forgets a thread that was only the wall", () => {
@@ -248,8 +343,14 @@ test("the tutor writes down the thread without its wall, and forgets a thread th
 test("the tutor marks the wall retryable when the plan lands paid, and only then", () => {
   assert.match(
     chrome,
-    /usePlanRefresh\(userId, usage \? "free" : null, \(next\) => \{\s*if \(!isPaid\(next\)\) return;\s*setUsage\(null\);\s*if \(!planWallCode\(failCode\)\) return;\s*const open = withWallLifted\(messages\);\s*if \(open === messages\) return;\s*setLiftedWall\(open\[open\.length - 1\]\);\s*setMessages\(\[\.\.\.open\]\);\s*\}\);/,
+    /usePlanRefresh\(userId, usage \? "free" : null, \(next\) => \{\s*if \(!isPaid\(next\)\) return;\s*setUsage\(null\);\s*const open = liftsWall\(\{ meterShown: usage !== null, code: failCode, turns: messages \}\);\s*if \(open === messages\) return;\s*setLiftedWall\(open\[open\.length - 1\]\);\s*setMessages\(\[\.\.\.open\]\);\s*\}\);/,
   );
-  assert.equal(chrome.split("withWallLifted(").length - 1, 1, "the wall is lifted somewhere that has not heard of a paid plan");
+  // The one lift is the helper's, which has been told whether the count was on
+  // screen. Neither it nor what it wraps is reached any other way.
+  assert.equal(chrome.split("liftsWall(").length - 1, 1, "the wall is lifted somewhere that has not heard of a paid plan");
+  assert.equal(chrome.split("withWallLifted").length - 1, 0, "the wall is lifted without asking whose wall it is");
+  const turn = withoutComments(src("lib/tutor-turn.ts"));
+  assert.equal(turn.split("withWallLifted(").length - 1, 1, "called once, inside liftsWall (its definition is generic, so it has no such paren)");
+  assert.match(turn, /if \(!meterShown \|\| !planWallCode\(code\)\) return turns;\s*return withWallLifted\(turns\);/);
   assert.equal(chrome.split("setLiftedWall(").length - 1, 1);
 });
