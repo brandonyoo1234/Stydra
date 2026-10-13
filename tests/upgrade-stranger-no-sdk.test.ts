@@ -71,6 +71,54 @@ test("the address is read before storage, so a store that throws is never the an
   assert.equal(asked, 0);
 });
 
+/**
+ * The page calls `knownStranger()` bare, so the reader it runs with is the
+ * default one, and every test above hands in its own. These put a store on
+ * `globalThis` and let the default read it: a default that answered "empty"
+ * without looking would call every subscriber on a plain address a stranger.
+ */
+function withBrowser<T>(storage: PropertyDescriptor | null, where: { search: string; hash: string } | null, run: () => T): T {
+  const had = {
+    localStorage: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
+    window: Object.getOwnPropertyDescriptor(globalThis, "window"),
+  };
+  const put = (name: "localStorage" | "window", d: PropertyDescriptor | null | undefined) => {
+    Reflect.deleteProperty(globalThis, name);
+    if (d) Object.defineProperty(globalThis, name, { ...d, configurable: true });
+  };
+  put("localStorage", storage);
+  put("window", where ? { value: { location: where } } : null);
+  try {
+    return run();
+  } finally {
+    put("localStorage", had.localStorage);
+    put("window", had.window);
+  }
+}
+// Methods on the prototype and entries as own properties, as a Storage has them.
+const holding = (...names: string[]): PropertyDescriptor => ({
+  value: Object.assign(Object.create({ getItem: () => null, setItem: () => {}, key: () => null }), Object.fromEntries(names.map((n) => [n, "x"]))),
+});
+
+test("called bare, as the page calls it, it reads this browser's own storage and address", () => {
+  assert.equal(withBrowser(holding("theme", "sb-x-auth-token"), NOWHERE, () => knownStranger()), false, "a stored token was not seen");
+  assert.equal(withBrowser(holding("stydra-lang", "sb-x-auth-token.0", "sb-x-auth-token.1"), NOWHERE, () => knownStranger()), false);
+  assert.equal(withBrowser(holding("stydra-lang", "theme"), NOWHERE, () => knownStranger()), true, "a readable store with no token is the stranger this is for");
+  assert.equal(withBrowser(holding(), NOWHERE, () => knownStranger()), true);
+  assert.equal(withBrowser(holding(), { search: "?code=x", hash: "" }, () => knownStranger()), false, "the address the default reads is the window's");
+});
+
+test("called bare, a store that refuses is not an empty one, however it refuses", () => {
+  const insecure = () => { throw new DOMException("The operation is insecure.", "SecurityError"); };
+  // Safari with storage blocked: naming `localStorage` is what throws.
+  assert.equal(withBrowser({ get: insecure }, NOWHERE, () => knownStranger()), false);
+  // A store that can be named and not listed.
+  assert.equal(withBrowser({ value: new Proxy({}, { ownKeys: insecure }) }, NOWHERE, () => knownStranger()), false);
+  // No such global at all.
+  assert.equal(withBrowser(null, NOWHERE, () => knownStranger()), false);
+  assert.equal(withBrowser({ value: null }, NOWHERE, () => knownStranger()), false);
+});
+
 const PAGE = withoutComments(src("app/upgrade/page.tsx"));
 const loadAt = PAGE.indexOf("await loadSupabase()");
 const effect = PAGE.slice(PAGE.lastIndexOf("useEffect(", loadAt), PAGE.indexOf("}, [reloadKey]);", loadAt));
