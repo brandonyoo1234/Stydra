@@ -779,6 +779,17 @@ export default function TryPage() {
    */
   const [sampleShown, setSampleShown] = useState(false);
   /**
+   * Whether the sample on screen was asked for from an outage's alert, over
+   * notes the visitor had typed. That press leaves the box alone, because the
+   * sentence above it has just said the notes stay there, and so two things
+   * under it change: the sample is not announced as "Reading your notes…",
+   * which with their own text in the box would be a claim about that text,
+   * and "Paste my own notes" goes back to the box without emptying it.
+   * Written by `runSample` on every run, so it is never left over from an
+   * earlier sample.
+   */
+  const [ownNotesKept, setOwnNotesKept] = useState(false);
+  /**
    * Where the cards on screen came from, when a run didn't put them there.
    *
    * Two visits read the stash back — the load, for somebody who went away and
@@ -1363,6 +1374,19 @@ export default function TryPage() {
       setError(null);
       await sample(lang);
     })();
+  }
+
+  /**
+   * The sample, pressed inside an outage's alert.
+   *
+   * Not `startSample`: that one pastes our paragraph into the box, and this
+   * visitor's notes are in it under a sentence promising they stay. The cards
+   * are the same six, read from the same chunk without a model call, which is
+   * why this is the one button in that alert that works while the AI is down.
+   * `runSample` takes the alert away itself.
+   */
+  function sampleOverNotes() {
+    void sample(readerLocale(locale), true);
   }
 
   // "Make 6 cards on “the french revolution” instead", once pressed: the same
@@ -2062,7 +2086,7 @@ export default function TryPage() {
    * After the last card, the panel under the cards says what this was and
    * asks for their notes; the real demo is still theirs to spend.
    */
-  async function runSample(packLocale: Locale = locale) {
+  async function runSample(packLocale: Locale = locale, overNotes = false) {
     // Asked of the page rather than read off this render, for the press that
     // arrives before the visitor's dictionary does — see `readerLocale`.
     track("demo_sample", { locale: readerLocale(locale) });
@@ -2075,6 +2099,7 @@ export default function TryPage() {
     setCards([]);
     setTitle("");
     setSampleShown(true);
+    setOwnNotesKept(overNotes);
     setFromStash(null);
     // Same rule as the real run: the sample's first card arrives face up only
     // when the sample has finished arriving.
@@ -2854,12 +2879,31 @@ export default function TryPage() {
                   single-flight guard as the button it stands in for. Never
                   for a cap — see lib/demo-retry.ts — where the account is
                   the only way on and stays the only button. */}
+              {/* Only when the health route has said the AI is down, which is
+                  when the note above has just told this visitor that neither
+                  button under it can build: the press fails the same way and
+                  the account meets the same outage. The sample costs no model
+                  call, so it is the one way to a card from here, and it is
+                  the filled button for that reason; the other two step back
+                  to outlines. Never for a cap or a failure of another kind,
+                  where `aiDown` is not asked. From the topic box as well:
+                  the same alert, the same dead end. */}
+              {aiDown && (
+                <button
+                  type="button"
+                  onClick={sampleOverNotes}
+                  disabled={streaming || reading}
+                  className="btn-glow inline-flex min-h-11 items-center px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {t("growth.try.sampleCta")}
+                </button>
+              )}
               {offerRetry && (
                 <button
                   type="button"
                   onClick={() => void generate()}
                   disabled={streaming || reading}
-                  className="btn-glow inline-flex min-h-11 items-center px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                  className={`${aiDown ? "btn-ghost" : "btn-glow"} inline-flex min-h-11 items-center px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed`}
                 >
                   {t("common.retry")}
                 </button>
@@ -2890,7 +2934,7 @@ export default function TryPage() {
                    — see the primary's `min-h-11`. */
                 /* The second button when the press is on offer beside it, and
                    the only one — filled, as it was — when it is not. */
-                className={`${offerRetry ? "btn-ghost" : "btn-glow"} inline-flex min-h-11 items-center px-5 py-3 text-sm`}
+                className={`${offerRetry || aiDown ? "btn-ghost" : "btn-glow"} inline-flex min-h-11 items-center px-5 py-3 text-sm`}
               >
                 {accountId ? t("growth.try.signedInNoticeCta") : t("growth.try.createAccount")}
               </Link>
@@ -2944,7 +2988,10 @@ export default function TryPage() {
                   a silence; changed text rather than moving pixels, so there
                   is nothing here for reduced motion to stop. Wraps inside its
                   own width instead of squeezing a long title. */}
-              {streaming && (
+              {/* Not over a sample asked for from an outage: the box still
+                  holds the visitor's notes, and these cards are not read from
+                  them. */}
+              {streaming && !(sampleShown && ownNotesKept) && (
                 <span
                   role="status"
                   className="max-w-[45%] shrink-0 text-right text-xs"
@@ -3089,7 +3136,13 @@ export default function TryPage() {
                         onClick={() => {
                           setCards([]);
                           setTitle("");
-                          setNotes("");
+                          // Our paragraph, pasted by the sample's own button.
+                          // Not when what is in the box is theirs: a sample
+                          // asked for from an outage's alert left their notes
+                          // where the alert said they would stay
+                          // (`ownNotesKept`), and those are the notes this
+                          // button is asking for.
+                          if (!ownNotesKept) setNotes("");
                           setSampleShown(false);
                           setFromStash(null);
                           setError(null);
@@ -3100,9 +3153,12 @@ export default function TryPage() {
                           // behind it goes too — the same rule "Try other
                           // notes" applies to the pack. Restoring notes this
                           // visitor just chose to clear is the one thing a
-                          // draft must never do.
-                          clearPendingNotes();
-                          setDraftStashed(false);
+                          // draft must never do. Kept with the notes it is a
+                          // draft of, when those were kept.
+                          if (!ownNotesKept) {
+                            clearPendingNotes();
+                            setDraftStashed(false);
+                          }
                           // The topic box can be open over the sample: its
                           // line is still on screen above this panel. There is
                           // no textarea to focus then, so the box goes back to

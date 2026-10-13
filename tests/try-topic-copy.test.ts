@@ -416,7 +416,10 @@ test("one button asks \"No notes on you?\", not two", () => {
     assert.ok(!d.sampleCta.includes(lead.replace(/[?？]$/, "")), `${locale}: the sample button repeats the topic line's question`);
   }
   assert.equal(all(PAGE, 't("uploads.topicHint")').length, 1);
-  assert.equal(all(PAGE, 't("growth.try.sampleCta")').length, 1);
+  // Twice since w60, and still once under the topic line: the other is inside
+  // an outage's alert (tests/try-outage-sample.test.ts), which is not on
+  // screen with an empty box.
+  assert.equal(all(PAGE, 't("growth.try.sampleCta")').length, 2);
 });
 
 // ── "Paste my own notes" from topic mode ────────────────────────────────────

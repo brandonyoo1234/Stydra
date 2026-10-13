@@ -99,7 +99,7 @@ function offer(state: { offerAccount: boolean; offerRetry: boolean; hasPack?: bo
   assert.ok(at > 0, "the alert's offer is gone");
   assert.equal(PAGE.indexOf("{offerAccount && !hasPack && (", at + 1), -1, "the offer is drawn twice");
   const expr = block(PAGE, at).slice(1, -1);
-  const names = ["React", "Link", "t", "generate", "offerAccount", "offerRetry", "hasPack", "streaming", "reading", "accountId", "carry", "topicOpen", "draftStashed", "DRAFT_SIGNUP", "signupPath"];
+  const names = ["React", "Link", "t", "generate", "offerAccount", "offerRetry", "hasPack", "streaming", "reading", "accountId", "carry", "topicOpen", "draftStashed", "DRAFT_SIGNUP", "signupPath", "aiDown", "sampleOverNotes"];
   const js = ts.transpileModule(`exports.make = (${names.join(", ")}) => (${expr});`, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React },
   }).outputText;
@@ -123,6 +123,10 @@ function offer(state: { offerAccount: boolean; offerRetry: boolean; hasPack?: bo
     true,
     "/auth?mode=signup&draft=1",
     () => "/auth?mode=signup",
+    // Not an outage the health route has confirmed: that row, with its third
+    // button, is tests/try-outage-sample.test.ts.
+    false,
+    () => {},
   );
   const found: ReactElement<Props>[] = [];
   const walk = (n: ReactNode) => {
