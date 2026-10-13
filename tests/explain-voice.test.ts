@@ -114,7 +114,8 @@ test("an aside that opens after a number closes the same way it opened", () => {
     ["About 50% — half — is lost.", "About 50%, half, is lost."],
     ["Ca²⁺ — the calcium ion — binds here.", "Ca²⁺, the calcium ion, binds here."],
     ["CO₂ — carbon dioxide — is a gas.", "CO₂, carbon dioxide, is a gas."],
-    ["1914 — 전쟁이 시작된 해 — 유럽이 바뀌었어요.", "1914, 전쟁이 시작된 해, 유럽이 바뀌었어요."],
+    // In Korean the pair still matches, both dashes kept as typed.
+    ["1914 — 전쟁이 시작된 해 — 유럽이 바뀌었어요.", "1914 — 전쟁이 시작된 해 — 유럽이 바뀌었어요."],
     ["The answer is 12 — you added instead.", "The answer is 12, you added instead."],
     // A range or a minus beside an aside: the fact keeps its dash, the aside
     // gets its commas. Mixed, and right.
@@ -153,14 +154,16 @@ test("a line that opens on a minus or on the hash sign itself keeps it", () => {
   assert.equal(plainProse("- Three ATP"), "- Three ATP");
 });
 
-test("a dash between two thoughts is still a comma, in every language", () => {
+test("a dash between two thoughts is still a comma, in every language that has no dash of its own", () => {
   for (const [said, shown] of [
     ["the mitochondria — the powerhouse", "the mitochondria, the powerhouse"],
     ["It is the matrix (not the membrane) — \"inside\", not on it.", "It is the matrix (not the membrane), \"inside\", not on it."],
-    ["세포 — 생명의 단위", "세포, 생명의 단위"],
-    ["**정답**은 미토콘드리아 — 세포의 발전소예요.", "정답은 미토콘드리아, 세포의 발전소예요."],
-    ["細胞 — 生命の単位です。", "細胞, 生命の単位です。"],
-    ["細胞——生命の単位です。", "細胞, 生命の単位です。"],
+    // Korean, Japanese and Chinese keep theirs: `, ` is not their comma
+    // (lib/prose-dashes.ts, pinned in tests/prose-dashes.test.ts).
+    ["세포 — 생명의 단위", "세포 — 생명의 단위"],
+    ["**정답**은 미토콘드리아 — 세포의 발전소예요.", "정답은 미토콘드리아 — 세포의 발전소예요."],
+    ["細胞 — 生命の単位です。", "細胞 — 生命の単位です。"],
+    ["細胞——生命の単位です。", "細胞——生命の単位です。"],
     ["La célula —la unidad de la vida— es pequeña.", "La célula, la unidad de la vida, es pequeña."],
     ["La mitochondrie – la centrale de la cellule – produit l'ATP.", "La mitochondrie, la centrale de la cellule, produit l'ATP."],
     // The formula's clause ends at its full stop; the aside after it is prose.

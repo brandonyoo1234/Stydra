@@ -69,6 +69,9 @@
  *     knowingly: an aside that opens on a listed word and then a plain noun
  *     (`Day 2—day trips are optional`) is hyphenated.
  *
+ * And before any of it, a dash beside Chinese, Japanese or Korean text is
+ * that language's own punctuation and stays (`besideCjk`, below).
+ *
  * An unspaced en dash and a lone hyphen are never touched, as before. What
  * this still gets wrong, knowingly. A dash is left standing where a comma was
  * meant when prose puts two things that read as symbols either side of it:
@@ -304,6 +307,49 @@ function asideAfterAQuantity(before: string, after: string): boolean {
   return !(endsOnSymbols(before) && SYMBOLS_AFTER.test(after));
 }
 
+/*
+ * Chinese, Japanese and Korean keep every dash as typed.
+ *
+ * `——` is Chinese's own dash and `—` or `―` Japanese's, and neither language
+ * writes a comma as `, `: its comma is `，` or `、`, a full character wide with
+ * no space after it. So `光合作用——植物将光能转化为化学能的过程——发生在叶绿体中。`
+ * came out `光合作用, 植物将…的过程, 发生在叶绿体中。`, half-width Latin
+ * punctuation in the middle of a sentence that had been punctuated correctly.
+ * Korean lost more than the mark: `과정 — 은` came out `과정, 은`, the
+ * particle cut off the noun it belongs to. Writing `，` in its place would be
+ * a guess at which of the two commas was meant, and at whether a pause was
+ * meant at all, so the dash is left byte for byte.
+ *
+ * A dash is theirs when the character on EITHER side of it is: a Han
+ * character, a kana, a Hangul syllable or jamo, or the punctuation and
+ * full-width forms those languages are set with (`」——「`, `）——（`). One side
+ * is enough, so `ATP — 合成酶` and `1914 — 전쟁이 시작된 해 — 유럽이` keep
+ * theirs. The curly and straight quotes Chinese shares with English say
+ * nothing by themselves, so past ONE of them the next character is asked:
+ * `“选择”——“机会成本”` is kept, `“choice”—“cost”` is not.
+ *
+ * Only the two characters either side are read, whatever the line's length.
+ * Left wrong, knowingly: an aside in Latin letters set inside such a sentence
+ * behind a bracket (`細胞 (cell) — the unit of life — は`) gets a comma for its
+ * first dash, which has Latin on both sides, and keeps its second.
+ */
+const CJK = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}\\u3000-\\u303F\\uFF00-\\uFFEF";
+const IS_CJK = new RegExp(`[${CJK}]`, "u");
+const CJK_THEN_A_QUOTE = new RegExp(`[${CJK}][\\p{Pe}\\p{Pf}\\p{Pi}\\u0022\\u0027]$`, "u");
+const A_QUOTE_THEN_CJK = new RegExp(`^[\\p{Ps}\\p{Pi}\\p{Pf}\\u0022\\u0027][${CJK}]`, "u");
+
+/**
+ * Whether the dash between `left` and `right` sits in Chinese, Japanese or
+ * Korean text. `at` is where the dash's match starts in `line` and `end`
+ * where it stops, so `left` ends at `at` and `right` starts at `end`.
+ */
+function besideCjk(line: string, left: string, right: string, at: number, end: number): boolean {
+  if (IS_CJK.test(left) || IS_CJK.test(right)) return true;
+  // Three units back hold the quote and the character before it, a pair of
+  // surrogates included; three forward, the same the other way.
+  return CJK_THEN_A_QUOTE.test(line.slice(Math.max(0, at - 3), at)) || A_QUOTE_THEN_CJK.test(line.slice(end, end + 3));
+}
+
 /** What every dash this rule reads is written with: an em dash, an en dash, or two hyphens. */
 const ANY_DASH = /[\u2014\u2013]|--/;
 
@@ -352,6 +398,7 @@ function read(line: string, emOnly: boolean): string {
       const em = dash.startsWith("—");
       if (!em && !(gapBefore && gapAfter)) return whole;
       if (emOnly && !em) return whole;
+      if (besideCjk(line, left, right, at, at + whole.length)) return whole;
       const before = line.slice(0, at);
       const after = line.slice(at + whole.length);
       if (!AFTER_A_PROSE_DASH.test(right)) return whole;

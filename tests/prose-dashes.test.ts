@@ -41,6 +41,53 @@ const CLEANERS: [string, (text: string) => string[]][] = [
 const ASIDE = "Hexokinase traps glucose in the cell — it adds a phosphate — so it cannot leave.";
 const ASIDE_READ = "Hexokinase traps glucose in the cell, it adds a phosphate, so it cannot leave.";
 
+/** Lines whose dashes are Chinese, Japanese or Korean punctuation, and stay. */
+const CJK_KEPT = [
+  "光合作用——植物将光能转化为化学能的过程——发生在叶绿体中。",
+  "光合成—植物が光を使う過程—は葉緑体で起こる。",
+  "세포 호흡 — 포도당을 분해하는 과정 — 은 미토콘드리아에서 일어난다.",
+  "ATP 合成酶——链中最后一个酶——利用梯度。",
+  "유사분열은 세포 두 개를 만들어요 — 감수분열은 네 개를 만들죠.",
+  // One side is enough: Latin letters or a number before, Han or Hangul after.
+  "ATP — 合成酶",
+  "ATP合成酶 — the last enzyme — 利用梯度。",
+  "1914 — 전쟁이 시작된 해 — 유럽이 바뀌었어요.",
+  "カルビン回路—ATPを使う。",
+  // Their brackets and full-width forms either side, and no letter.
+  "「光合作用」——「呼吸作用」的逆过程。",
+  "（见上文）——（见下文）",
+  // A curly or straight quote says nothing, so the character past it is asked,
+  // on either side alone.
+  "他说“选择”——“机会成本”的来源。",
+  '他说"选择"——"机会成本"的来源。',
+  "这就是“选择”——the core idea.",
+  "The core idea——“选择”",
+];
+
+test("the dash rule itself leaves Chinese, Japanese and Korean dashes byte for byte, both ways it is asked", () => {
+  // The last has full-width brackets beside the dash and no Han character
+  // within reach. It is asked of the rule only: a study plan reads a short
+  // line that ends on a dash as a day's label (lib/study-plan-text.ts).
+  for (const kept of [...CJK_KEPT, "见（1）——（2）"]) {
+    assert.equal(proseDashes(kept), kept);
+    assert.equal(proseEmDashes(kept), kept);
+  }
+  // A spaced en dash and two hyphens are read by `proseDashes` alone, and it keeps these too.
+  for (const kept of ["세포 – 생명의 단위 – 분열해요.", "細胞 -- 生命の単位 -- は分裂します。"]) assert.equal(proseDashes(kept), kept);
+  for (const read of [proseDashes, proseEmDashes]) {
+    assert.equal(read("ATP synthase — the last enzyme — uses the gradient."), "ATP synthase, the last enzyme, uses the gradient.");
+    // A quote with Latin letters past it is still an aside's.
+    assert.equal(read("He said “choice”—“cost” came later."), "He said “choice”, “cost” came later.");
+    // Two characters away is too far: the Han word is not beside this dash.
+    assert.equal(read("The word 細胞 means cell — the unit of life — in Japanese."), "The word 細胞 means cell, the unit of life, in Japanese.");
+    // Scripts with no dash of their own keep the comma: Greek, Cyrillic, Thai.
+    assert.equal(read("το κύτταρο — η μονάδα της ζωής"), "το κύτταρο, η μονάδα της ζωής");
+    assert.equal(read("Клетка — единица жизни"), "Клетка, единица жизни");
+    // Left wrong, knowingly: a Latin aside behind a bracket gets one of each.
+    assert.equal(read("細胞 (cell) — the unit of life — は分裂します。"), "細胞 (cell), the unit of life — は分裂します。");
+  }
+});
+
 for (const [name, lines] of CLEANERS) {
   test(`${name} reads an aside's dashes as commas`, () => {
     assert.deepEqual(lines(ASIDE), [ASIDE_READ]);
@@ -72,9 +119,15 @@ for (const [name, lines] of CLEANERS) {
     }
   });
 
-  test(`${name} reads a Korean aside's dash as a comma`, () => {
-    assert.deepEqual(lines("유사분열은 세포 두 개를 만들어요 — 감수분열은 네 개를 만들죠."), [
-      "유사분열은 세포 두 개를 만들어요, 감수분열은 네 개를 만들죠.",
+  // Chinese and Japanese write their own dash and a full-width comma, and a
+  // Korean particle belongs to the noun before the dash: `과정, 은` cut it off.
+  // Each of these came out with an ASCII comma and a space in it.
+  test(`${name} leaves a Chinese, Japanese or Korean dash as typed`, () => {
+    for (const kept of CJK_KEPT) assert.deepEqual(lines(kept), [kept]);
+    // The guard reads the dash's neighbours and nothing else: the same line in
+    // Latin letters still gets its commas.
+    assert.deepEqual(lines("ATP synthase — the last enzyme — uses the gradient."), [
+      "ATP synthase, the last enzyme, uses the gradient.",
     ]);
   });
 

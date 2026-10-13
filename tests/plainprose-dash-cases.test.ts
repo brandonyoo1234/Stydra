@@ -12,7 +12,8 @@
  *   `the C — H bond`     came out `the C, H bond`       (a bond)
  *
  * The other half of the file is what must not move: an aside is still a pair
- * of commas, in every language, when only one side of its dash is a symbol.
+ * of commas when only one side of its dash is a symbol, in every language but
+ * Chinese, Japanese and Korean, whose dashes are their own and stay.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -82,8 +83,10 @@ test("a symbol on one side only is still an aside", () => {
     // meets the article.
     ["το κύτταρο — η μονάδα της ζωής — διαιρείται", "το κύτταρο, η μονάδα της ζωής, διαιρείται"],
     ["la célula y — a veces — el núcleo", "la célula y, a veces, el núcleo"],
-    ["세포는 — 생명의 단위 — 분열해요.", "세포는, 생명의 단위, 분열해요."],
-    ["細胞 — 生命の単位 — は分裂します。", "細胞, 生命の単位, は分裂します。"],
+    // Korean and Japanese keep the dash they were typed with (lib/prose-dashes.ts:
+    // `, ` is not their comma, and the Korean particle after it was cut off).
+    ["세포는 — 생명의 단위 — 분열해요.", "세포는 — 생명의 단위 — 분열해요."],
+    ["細胞 — 生命の単位 — は分裂します。", "細胞 — 生命の単位 — は分裂します。"],
     // A number, a spaced en dash and a word: an aside, as before.
     ["pH 7 – neutral – is the middle.", "pH 7, neutral, is the middle."],
   ] as const) {
@@ -271,8 +274,12 @@ test("the long lines come out as the short ones do", () => {
   assert.equal(plainProse("a 10—fold rise. ".repeat(5625)), "a 10-fold rise. ".repeat(5625).trim());
   assert.equal(plainProse("CO2—carbon dioxide ".repeat(4500)), "CO2, carbon dioxide ".repeat(4500).trim());
   assert.equal(plainProse("the cell — a unit ".repeat(4500)), "the cell, a unit ".repeat(4500).trim());
-  const tokens = ("あ".repeat(300) + "—").repeat(40);
-  assert.equal(plainProse(tokens), ("あ".repeat(300) + ", ").repeat(39) + "あ".repeat(300));
+  // A script written without spaces is one token. Thai has no dash of its own
+  // and gets the comma; kana keeps the dash it was typed with.
+  const tokens = ("ก".repeat(300) + "—").repeat(40);
+  assert.equal(plainProse(tokens), ("ก".repeat(300) + ", ").repeat(39) + "ก".repeat(300));
+  const kana = ("あ".repeat(300) + "—").repeat(40);
+  assert.equal(plainProse(kana), kana.slice(0, -1));
 });
 
 /**
