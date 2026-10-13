@@ -80,7 +80,7 @@ export function YearlyAlt({
   if (!offer) return null;
 
   return (
-    <CheckoutLink plan="pro" billing="yearly" userId={userId} email={email} surface={`${surface}_yearly`}
+    <CheckoutLink plan="pro" billing="yearly" userId={userId} email={email} surface={`${surface}_yearly`} alt
       className={className} style={{ color: S.primary, ...style }}>
       {t("common.orYearly", { price: offer.price, percent: offer.percent })}
     </CheckoutLink>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { S } from "@/lib/theme-tokens";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
@@ -14,6 +14,7 @@ import { listPriceUsd } from "@/lib/plan";
 import { track } from "@/lib/pixel-boot";
 import { readCookie } from "@/lib/funnel";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
+import { buyBlocked, NOT_PENDING, paidPending, type PaidPending } from "@/lib/paid-pending";
 
 /**
  * Meta's own cookies, read here because here is where they still exist.
@@ -64,6 +65,37 @@ function parseMetaCookies(snapshot: string): CheckoutMeta {
   const [fbp, fbc, ua] = snapshot.split("\n");
   return { fbp: fbp || null, fbc: fbc || null, ua: ua || null };
 }
+
+/** The server has no tab and no receipt: every button is drawn, and hydrates, as a button. */
+function serverPaidPending(): PaidPending {
+  return NOT_PENDING;
+}
+
+/**
+ * Has a receipt already brought this account to this tab, with the plan still
+ * on its way? Read the way the cookies below are read, and for the same
+ * reason: the record is in sessionStorage, the server has none, and the first
+ * client render has to produce the markup the server sent. React hydrates
+ * against `serverPaidPending` and re-reads here straight after.
+ *
+ * Nothing subscribes. The record is written and forgotten by the home
+ * (app/signed-in-home.tsx), which is another page: every screen that draws a
+ * button mounts after the write, and the snapshot is read again on every
+ * render of this one.
+ */
+function usePaidPending(userId: string | null | undefined): PaidPending {
+  return useSyncExternalStore(noSubscription, () => paidPending(userId), serverPaidPending);
+}
+
+/**
+ * The sentence that stands where a buy button would have, for an account that
+ * has paid (components/PaidPendingLine.tsx). Fetched when it is first owed and
+ * not before: this file is in the first scripts of every screen that sells
+ * anything, and the sentence is drawn for one hour of one account. Until it
+ * arrives nothing is drawn, which is the safe half of the change already: the
+ * button is gone.
+ */
+const PaidPendingLine = lazy(() => import("@/components/PaidPendingLine").then((m) => ({ default: m.PaidPendingLine })));
 
 /**
  * The only way to send someone to Lemon Squeezy.
@@ -143,6 +175,7 @@ export function CheckoutLink({
   email,
   billing = "monthly",
   surface,
+  alt = false,
   className,
   style,
   children,
@@ -181,13 +214,26 @@ export function CheckoutLink({
    * disagree about which one this is.
    */
   billing?: Billing;
+  /**
+   * A second way to buy, drawn under a button that is itself a CheckoutLink:
+   * the yearly line (components/YearlyAlt.tsx). For an account that has just
+   * paid, the button above becomes the sentence and this draws nothing, so the
+   * sentence is not printed twice, one under the other. Every refusal still
+   * applies to it; it only leaves the saying to its neighbour.
+   */
+  alt?: boolean;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
+  // The account a press resolved, when the screen did not know it and that
+  // account turned out to have paid already: see the refusal in `go` below.
+  const [paidBuyer, setPaidBuyer] = useState<string | null>(null);
   const inApp = useInAppBrowser();
   const period = billingFor(plan, billing);
+  // Has this account just paid? Then nothing below may lead to a checkout.
+  const paid = usePaidPending(userId ?? paidBuyer);
 
   // The cookies, read the way a render is allowed to read something outside
   // React.
@@ -227,6 +273,15 @@ export function CheckoutLink({
       const supabase = await loadSupabase().catch(() => null);
       const user = supabase ? (await supabase.auth.getSession()).data.session?.user : undefined;
       if (user) {
+        // The same refusal as the anchor's, at the last moment it can be made:
+        // this screen did not know its viewer, so only now is there an id to
+        // ask the record about. They have paid and the plan is on its way; the
+        // button gives way to the sentence and nothing is opened, marked or
+        // reported.
+        if (buyBlocked(user.id)) {
+          setPaidBuyer(user.id);
+          return;
+        }
         // The plan-refresh listener spots a purchase by the href of the anchor
         // that was clicked (lib/use-plan-refresh.ts), and there is no anchor on
         // this path. Marking it by hand means someone who comes back to a page
@@ -246,6 +301,10 @@ export function CheckoutLink({
       setPending(false);
     }
   });
+
+  // Before either branch, so no href to the checkout is built, let alone
+  // drawn, for an account whose payment has already arrived.
+  if (paid !== NOT_PENDING) return alt ? null : <Suspense fallback={null}><PaidPendingLine late={paid === "late"} /></Suspense>;
 
   if (userId) {
     const href = checkoutUrl(plan, userId, email, meta, period);
@@ -385,10 +444,16 @@ export function CopyCheckoutLink({
   // Held only to put on screen when the clipboard refused it — see below.
   const [refused, setRefused] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
+  const paid = usePaidPending(userId);
 
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
   async function copy() {
+    // The press asks again, as the button above does on its own late path: a
+    // page restored from the back/forward cache was drawn before the receipt
+    // came to this tab, and a second checkout for an account that has paid is
+    // not handed to anybody.
+    if (buyBlocked(userId)) return;
     // Built on the press and not during the render, for the reason the anchor
     // above uses `useSyncExternalStore`: the cookies do not exist on the
     // server. Nothing about this URL is in the markup, so there is no
@@ -424,6 +489,12 @@ export function CopyCheckoutLink({
     setRefused(ok ? null : href);
     reportCopy(timer, setState, ok ? "ok" : "failed");
   }
+
+  // This account has paid and the plan is on its way: there is no checkout to
+  // hand to whoever holds the card. Nothing is drawn, and not the sentence a
+  // second time: this sits under a CheckoutLink on the one screen that draws
+  // it (/upgrade), and that button has already become the sentence.
+  if (paid !== NOT_PENDING) return null;
 
   return (
     <div className={className} style={style}>
