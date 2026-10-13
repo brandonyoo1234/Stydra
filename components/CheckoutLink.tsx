@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { S } from "@/lib/theme-tokens";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
@@ -78,13 +78,57 @@ function serverPaidPending(): PaidPending {
  * client render has to produce the markup the server sent. React hydrates
  * against `serverPaidPending` and re-reads here straight after.
  *
- * Nothing subscribes. The record is written and forgotten by the home
- * (app/signed-in-home.tsx), which is another page: every screen that draws a
- * button mounts after the write, and the snapshot is read again on every
- * render of this one.
+ * The record is written and forgotten by the home (app/signed-in-home.tsx),
+ * which is another page, and most screens that draw a button mount after the
+ * write. Not all of them: see `subscribePaidPending`.
  */
 function usePaidPending(userId: string | null | undefined): PaidPending {
-  return useSyncExternalStore(noSubscription, () => paidPending(userId), serverPaidPending);
+  return useSyncExternalStore(subscribePaidPending, () => paidPending(userId), serverPaidPending);
+}
+
+/**
+ * The moments a page that was drawn before the receipt can learn of it.
+ *
+ * Storage does not announce a write made in the same tab, so there is no
+ * event that is the record itself. What there is: the page being shown again
+ * (`pageshow`, which is the back/forward cache handing back a screen exactly
+ * as it was left, Buy button and all, after Back through the receipt), the
+ * tab or the window coming back to the front (`visibilitychange`, `focus`),
+ * and another tab changing storage (`storage`). At each of them React reads
+ * the snapshot again, and a button whose account has paid since becomes the
+ * sentence.
+ *
+ * This and not only the refusal on the press below, because a middle-click
+ * and a cmd-click open the href without a click event for anybody to refuse.
+ *
+ * And one moment that is this file's own: a press that was refused (see
+ * `press` in CheckoutLink). The link that was pressed knows the account has
+ * paid, and every other Buy link on the screen is as stale as it was, so the
+ * refusal tells them all (`reaskPaidPending`) and /upgrade is not left saying
+ * the payment is received beside a live link to the other plan.
+ *
+ * Exported for tests/paid-pending-no-buy.test.ts, which has no browser to
+ * fire these in.
+ */
+const reaskers = new Set<() => void>();
+
+function reaskPaidPending(): void {
+  for (const onChange of [...reaskers]) onChange();
+}
+
+export function subscribePaidPending(onChange: () => void): () => void {
+  reaskers.add(onChange);
+  window.addEventListener("pageshow", onChange);
+  window.addEventListener("focus", onChange);
+  window.addEventListener("storage", onChange);
+  document.addEventListener("visibilitychange", onChange);
+  return () => {
+    reaskers.delete(onChange);
+    window.removeEventListener("pageshow", onChange);
+    window.removeEventListener("focus", onChange);
+    window.removeEventListener("storage", onChange);
+    document.removeEventListener("visibilitychange", onChange);
+  };
 }
 
 /**
@@ -94,8 +138,19 @@ function usePaidPending(userId: string | null | undefined): PaidPending {
  * anything, and the sentence is drawn for one hour of one account. Until it
  * arrives nothing is drawn, which is the safe half of the change already: the
  * button is gone.
+ *
+ * And if it never arrives, nothing goes on being drawn. A tab older than the
+ * last deploy asks for a file that is no longer served, and a phone between
+ * two networks gets no answer; a lazy component whose import rejected throws
+ * on every render, there is no boundary between here and the route's crash
+ * screen, and this is drawn on every selling page in the minutes after
+ * somebody paid.
  */
-const PaidPendingLine = lazy(() => import("@/components/PaidPendingLine").then((m) => ({ default: m.PaidPendingLine })));
+const PaidPendingLine = lazy(() =>
+  import("@/components/PaidPendingLine")
+    .then((m): { default: ComponentType<{ late: boolean }> } => ({ default: m.PaidPendingLine }))
+    .catch(() => ({ default: () => null })),
+);
 
 /**
  * The only way to send someone to Lemon Squeezy.
@@ -322,8 +377,22 @@ export function CheckoutLink({
      *
      * Beside it, the page this press came from (lib/checkout-origin.ts), so
      * the home the receipt sends them to can offer the way back to it.
+     *
+     * Before either, the record is asked once more. This anchor carries its
+     * href in the markup, and the render that put it there may be older than
+     * the receipt: a page handed back by the back/forward cache, a tab left
+     * open on /upgrade while the payment was made in another. The other two
+     * ways to a checkout ask on the press (`go` above, `copy` below) and so
+     * does this one. An account that has paid goes nowhere, nothing is marked
+     * or reported, and every Buy link on the screen is told to read the
+     * record again, which draws the sentence where this one was.
      */
-    const press = () => {
+    const press = (e: MouseEvent<HTMLAnchorElement>) => {
+      if (buyBlocked(userId)) {
+        e.preventDefault();
+        reaskPaidPending();
+        return;
+      }
       markUpgradeStarted();
       recordCheckout(plan, userId, email, period, surface);
       rememberCheckoutOrigin(userId, hereNow());

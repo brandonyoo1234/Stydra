@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { useI18n } from "@/app/language-provider";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
@@ -68,8 +68,12 @@ export function NewTabLink({
    * checkout here, because the tab that opens is Lemon Squeezy's and nothing
    * of ours runs in it. It must not do anything a slow or failed call could
    * delay: the navigation is the browser's and it does not wait.
+   *
+   * It is handed the event, because the one thing it may do about the
+   * navigation is refuse it: CheckoutLink stops a press on a link that was
+   * drawn before the account paid.
    */
-  onClick?: () => void;
+  onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;

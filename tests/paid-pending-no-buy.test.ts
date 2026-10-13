@@ -18,8 +18,14 @@
  * - the source, for the one path that cannot be run here (the press that
  *   resolves a session and then navigates), and for the rule that the server
  *   and the first client render draw the button.
+ *
+ * w61 added the page that was drawn before the receipt: restored from the
+ * back/forward cache, or a tab left open. Its anchor is already on screen with
+ * the checkout address in it, so the anchor asks again on the press, and the
+ * snapshot is asked again whenever the page is shown, focused or told of a
+ * storage change.
  */
-import { test, before, after, beforeEach } from "node:test";
+import { test, before, after, beforeEach, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { Suspense, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -28,6 +34,8 @@ import { LOCALES } from "../lib/i18n/config";
 import { checkoutUrl } from "../lib/checkout";
 import { PAID_ARRIVAL_KEY, PAID_ARRIVAL_TTL_MS, forgetPaidArrival, recordPaidArrival, recordWaitedOut, type ArrivalStore } from "../lib/paid-arrival";
 import { NOT_PENDING, buyBlocked, paidPending } from "../lib/paid-pending";
+import { UPGRADE_KEY } from "../lib/plan-refresh";
+import { CHECKOUT_ORIGIN_KEY } from "../lib/checkout-origin";
 import { PaidPendingLine } from "../components/PaidPendingLine";
 import { scopedKey } from "../lib/user-scope";
 import { hookHost } from "./hook-host";
@@ -121,6 +129,14 @@ before(() => {
 after(() => {
   if (had) Object.defineProperty(globalThis, "sessionStorage", had);
   else delete (globalThis as Record<string, unknown>).sessionStorage;
+});
+// A press that goes through reports a checkout, and the report asks the auth
+// client for a session (lib/funnel.ts `sendSignedIn`). A client first built
+// inside the stand-in browser further down opens the channel it tells its
+// other tabs through, and that holds this process open after the last test.
+// Built and settled here, where there is no window, it opens nothing.
+before(async () => {
+  await (await import("../lib/supabase")).supabase.auth.getSession();
 });
 beforeEach(() => session.held.clear());
 
@@ -249,7 +265,7 @@ test("the server, and so the first client render, draws the button whatever the 
 
   const code = withoutComments(src("components/CheckoutLink.tsx"));
   assert.match(code, /function serverPaidPending\(\): PaidPending \{\s*return NOT_PENDING;\s*\}/);
-  assert.match(code, /return useSyncExternalStore\(noSubscription, \(\) => paidPending\(userId\), serverPaidPending\);/);
+  assert.match(code, /return useSyncExternalStore\(subscribePaidPending, \(\) => paidPending\(userId\), serverPaidPending\);/);
 });
 
 test("the link for whoever holds the card is not drawn, and not handed over, for an account that has paid", async (t) => {
@@ -290,6 +306,120 @@ test("the link for whoever holds the card is not drawn, and not handed over, for
   assert.equal(urls(free.flush()).filter((u) => u.includes("lemonsqueezy")).length, 1, "the control did not reach the fallback field, so the assertion above proves nothing");
 });
 
+// ── a page drawn before the receipt ──────────────────────────────────────
+
+const DESKTOP_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+const INSTAGRAM_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22A3354 Instagram 350.0.0.31.90";
+
+/**
+ * As much of a browser as one press of the anchor touches, for one test: a
+ * location to remember, a second store for the origin and the funnel's own id,
+ * consent already given so a report is not refused for a reason other than the
+ * one under test, and the user agent that picks the anchor's branch.
+ */
+function browser(t: TestContext, userAgent: string): ReturnType<typeof tab> {
+  const local = tab();
+  const fakes: Record<string, unknown> = {
+    window: { location: { pathname: "/pack/4240", search: "", href: "https://stydra.test/pack/4240", protocol: "https:" }, localStorage: local, setTimeout, clearTimeout, addEventListener: () => {}, removeEventListener: () => {} },
+    document: { cookie: "stydra_consent=granted", addEventListener: () => {}, removeEventListener: () => {}, documentElement: { lang: "en", getAttribute: () => null } },
+    navigator: { userAgent },
+    localStorage: local,
+  };
+  const was = Object.keys(fakes).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const);
+  for (const [k, value] of Object.entries(fakes)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  t.after(() => {
+    for (const [k, d] of was) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete (globalThis as Record<string, unknown>)[k];
+    }
+  });
+  return local;
+}
+
+for (const [branch, userAgent, drawnAs] of [
+  ["the new-tab link", DESKTOP_UA, "NewTabLink"],
+  ["the same-tab anchor of an in-app browser", INSTAGRAM_UA, "a"],
+] as const) {
+  test(`a Buy link drawn before the receipt refuses the press that comes after it: ${branch}`, async (t) => {
+    const { CheckoutLink, subscribePaidPending } = await load();
+    const local = browser(t, userAgent);
+    // Two other Buy links on the same screen, one of which has since left it.
+    let told = 0;
+    let toldGone = 0;
+    const leave = subscribePaidPending(() => void told++);
+    subscribePaidPending(() => void toldGone++)();
+    const host = hookHost(CheckoutLink);
+    const drawn = host.render({ plan: "pro", userId: ALICE, email: "a@example.test", surface: "upgrade", children: "Get Pro" });
+    assert.equal(typeName(drawn), drawnAs);
+    assert.equal(urls(drawn).length, 1, "the link under test carries no checkout address");
+    const press = (drawn as ReactElement<{ onClick: (e: { preventDefault(): void }) => void }>).props.onClick;
+    let prevented = 0;
+    const event = { preventDefault: () => void prevented++ };
+
+    // The control: with no receipt the press is the browser's to follow, and
+    // it leaves the mark, the origin and a funnel row's worth of traces.
+    press(event);
+    assert.equal(prevented, 0, "a free account's press was stopped");
+    assert.equal(told, 0, "a press that went through asked every link to draw itself again");
+    assert.ok(session.held.has(UPGRADE_KEY), "the control press did not mark the checkout, so the assertions below prove nothing");
+    assert.ok(local.held.has(scopedKey(CHECKOUT_ORIGIN_KEY, ALICE) ?? ""), "the control press did not remember where it came from");
+    assert.ok(local.held.size >= 2, "the control press reported nothing: no funnel id was minted for it");
+
+    // The receipt comes to this tab while the link is still on screen.
+    session.held.clear();
+    local.held.clear();
+    recordPaidArrival(ALICE);
+    press(event);
+    assert.equal(prevented, 1, "the press went through to a second checkout for an account that has paid");
+    assert.deepEqual([...session.held.keys()], [scopedKey(PAID_ARRIVAL_KEY, ALICE)], "a refused press marked a checkout as started");
+    assert.deepEqual([...local.held.keys()], [], "a refused press was remembered or reported as a checkout");
+    assert.equal(told, 1, "the other Buy link on the screen was not told: it stays live beside the sentence");
+    assert.equal(toldGone, 0, "a link that left the screen is still being told");
+    // And what the next render draws is the sentence, with no address in it.
+    const after = host.flush();
+    assert.ok(sentence(after), `after the refusal the link was drawn ${typeName(after)}`);
+    assert.deepEqual(urls(after), []);
+    leave();
+  });
+}
+
+test("the record is asked again when the page is shown, focused, made visible or told of a storage change", async (t) => {
+  const { subscribePaidPending } = await load();
+  assert.equal(typeof subscribePaidPending, "function", "nothing subscribes: a page restored from the back/forward cache keeps the button it was drawn with");
+
+  type Call = [target: string, verb: "add" | "remove", type: string, listener: unknown];
+  const calls: Call[] = [];
+  const target = (name: string) => ({
+    addEventListener: (type: string, listener: unknown) => void calls.push([name, "add", type, listener]),
+    removeEventListener: (type: string, listener: unknown) => void calls.push([name, "remove", type, listener]),
+  });
+  const was = (["window", "document"] as const).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const);
+  for (const k of ["window", "document"]) Object.defineProperty(globalThis, k, { value: target(k), configurable: true, writable: true });
+  t.after(() => {
+    for (const [k, d] of was) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete (globalThis as Record<string, unknown>)[k];
+    }
+  });
+
+  const onChange = () => {};
+  const WANT = ["document visibilitychange", "window focus", "window pageshow", "window storage"];
+  const stop = subscribePaidPending(onChange);
+  assert.deepEqual(calls.map(([where, verb, type]) => `${verb} ${where} ${type}`).sort(), WANT.map((w) => `add ${w}`));
+  assert.ok(calls.every(([, , , listener]) => listener === onChange), "a listener other than React's own was added: the snapshot is not re-read");
+
+  // Middle-click and cmd-click fire no onClick, so these four are the only
+  // thing between a restored page and a second checkout in a new tab.
+  calls.length = 0;
+  stop();
+  assert.deepEqual(calls.map(([where, verb, type]) => `${verb} ${where} ${type}`).sort(), WANT.map((w) => `remove ${w}`), "a listener outlives the button it re-renders");
+  assert.ok(calls.every(([, , , listener]) => listener === onChange));
+
+  // The cookies still do not announce themselves, and nothing listens for them.
+  const code = withoutComments(src("components/CheckoutLink.tsx"));
+  assert.match(code, /const cookieSnapshot = useSyncExternalStore\(noSubscription, readMetaCookies, serverMetaCookies\);/);
+});
+
 // ── the source ───────────────────────────────────────────────────────────
 
 test("the record is read through lib/paid-arrival.ts and nothing here writes it", () => {
@@ -319,6 +449,15 @@ test("all three ways to a checkout sit behind the record: the anchor, the copied
   assert.ok(refusal > 0 && anchor > refusal, "the anchor's href is built before the record is asked");
   assert.match(link, /const paid = usePaidPending\(userId \?\? paidBuyer\);/);
 
+  // The anchor again, on the press: a page drawn before the receipt still has
+  // the href in its markup. Asked first, the navigation stopped, a render
+  // asked for (which is the refusal above, now true), and nothing after it.
+  const onPress = link.slice(link.indexOf("const press = ("), link.indexOf("if (inApp) {"));
+  assert.match(onPress, /^const press = \(e: MouseEvent<HTMLAnchorElement>\) => \{\s*if \(buyBlocked\(userId\)\) \{\s*e\.preventDefault\(\);\s*reaskPaidPending\(\);\s*return;\s*\}\s*markUpgradeStarted\(\);/, "the anchor's press does not ask the record before it marks and reports");
+  assert.match(code, /function reaskPaidPending\(\): void \{\s*for \(const onChange of \[\.\.\.reaskers\]\) onChange\(\);\s*\}/);
+  assert.equal([...link.matchAll(/onClick=\{press\}/g)].length, 2, "one of the anchor's two branches lost the press");
+  assert.match(withoutComments(src("components/NewTabLink.tsx")), /onClick\?: \(e: MouseEvent<HTMLAnchorElement>\) => void;/, "NewTabLink hides the event, so its caller cannot stop the navigation");
+
   // The late redirect: asked with the id the press resolved, before any mark,
   // any report and the navigation, and it returns.
   const go = link.slice(link.indexOf("const go = useSingleFlight("), refusal);
@@ -338,7 +477,10 @@ test("all three ways to a checkout sit behind the record: the anchor, the copied
 
 test("the sentence is fetched when it is owed, and is not in the first scripts of every screen that sells", () => {
   const code = withoutComments(src("components/CheckoutLink.tsx"));
-  assert.match(code, /const PaidPendingLine = lazy\(\(\) => import\("@\/components\/PaidPendingLine"\)\.then\(\(m\) => \(\{ default: m\.PaidPendingLine \}\)\)\);/);
+  // With a catch: a tab older than a deploy, or a dropped connection, cannot
+  // fetch the sentence, and a rejected lazy component with no boundary above
+  // it is the route's crash screen, minutes after paying. It draws nothing.
+  assert.match(code, /const PaidPendingLine = lazy\(\(\) =>\s*import\("@\/components\/PaidPendingLine"\)\s*\.then\(\(m\): \{ default: ComponentType<\{ late: boolean \}> \} => \(\{ default: m\.PaidPendingLine \}\)\)\s*\.catch\(\(\) => \(\{ default: \(\) => null \}\)\),?\s*\);/);
   const statics = [...code.matchAll(/^import [^;]*? from "([^"]+)";/gm)].map((m) => m[1]);
   for (const heavy of ["@/components/PaidPendingLine", "@/app/language-provider", "@/components/CopyEmail"]) {
     assert.ok(!statics.includes(heavy), `components/CheckoutLink.tsx imports ${heavy} at the top: /upgrade's first-load budget pays for a sentence it almost never draws`);
