@@ -328,12 +328,18 @@ function asideAfterAQuantity(before: string, after: string): boolean {
  * nothing by themselves, so past ONE of them the next character is asked:
  * `“选择”——“机会成本”` is kept, `“choice”—“cost”` is not.
  *
+ * Kana is named by its two blocks and not by script, because the marks a
+ * katakana word is spelled with belong to no script: the long-vowel mark `ー`
+ * that ends `エネルギー` and `コンピューター` is shared by both kana, and so is
+ * the `・` between two loanwords. Asked by script, `エネルギー — ATP — を使う`
+ * came out `エネルギー, ATP — を使う`, one of each.
+ *
  * Only the two characters either side are read, whatever the line's length.
  * Left wrong, knowingly: an aside in Latin letters set inside such a sentence
  * behind a bracket (`細胞 (cell) — the unit of life — は`) gets a comma for its
  * first dash, which has Latin on both sides, and keeps its second.
  */
-const CJK = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}\\u3000-\\u303F\\uFF00-\\uFFEF";
+const CJK = "\\p{Script=Han}\\p{Script=Hangul}\\u3000-\\u303F\\u3040-\\u30FF\\uFF00-\\uFFEF";
 const IS_CJK = new RegExp(`[${CJK}]`, "u");
 const CJK_THEN_A_QUOTE = new RegExp(`[${CJK}][\\p{Pe}\\p{Pf}\\p{Pi}\\u0022\\u0027]$`, "u");
 const A_QUOTE_THEN_CJK = new RegExp(`^[\\p{Ps}\\p{Pi}\\p{Pf}\\u0022\\u0027][${CJK}]`, "u");

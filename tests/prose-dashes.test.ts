@@ -53,6 +53,16 @@ const CJK_KEPT = [
   "ATP合成酶 — the last enzyme — 利用梯度。",
   "1914 — 전쟁이 시작된 해 — 유럽이 바뀌었어요.",
   "カルビン回路—ATPを使う。",
+  // Katakana alone beside the dash, with Latin letters on its other side.
+  "クエン酸サイクル—ATPを作る。",
+  "ATP—エネルギーの通貨。",
+  // A loanword ends on the long-vowel mark, which is no script's own letter.
+  "エネルギー—ATPの形で蓄える。",
+  "エネルギー — ATP — を使う。",
+  "カロリー—energy—の単位。",
+  "コンピューター — a machine — は計算する。",
+  // Hiragana alone, the same way.
+  "ATP — これがエネルギーの通貨です。",
   // Their brackets and full-width forms either side, and no letter.
   "「光合作用」——「呼吸作用」的逆过程。",
   "（见上文）——（见下文）",
