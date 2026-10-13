@@ -25,6 +25,7 @@ import { SUPPORT_EMAIL } from "./tap-sizes";
 import { TrustLine } from "./trust-line";
 import { BILLING_PREPAINT_CSS, billingPrepaintScript, showAskedBilling } from "./billing-prepaint";
 import { restampAuthMark } from "./auth-mark";
+import { knownStranger } from "./known-stranger";
 import LoadFailed from "@/components/LoadFailed";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
@@ -169,6 +170,18 @@ export default function UpgradePage() {
   useEffect(() => {
     let alive = true;
     void (async () => {
+      // Nobody to ask about, so nobody is asked. A browser holding no session
+      // token, on an address that is not finishing a sign-in, is a signed-out
+      // reader by what is already on this device, and the buy buttons are
+      // drawn on this pass instead of after the auth SDK has been downloaded
+      // to say the same thing. Before anything is awaited: the client strips
+      // a sign-in from the address once it has read it. Whenever the store
+      // cannot be read, or holds a token, the question still goes to the
+      // client below. See ./known-stranger.
+      if (knownStranger()) {
+        setSignedOut(true);
+        return;
+      }
       // The client is fetched here, after the prices are on the screen, not
       // imported at the top of the file: this is the page an advert, a share
       // and a mail land a stranger on, and the import put the whole auth SDK
