@@ -152,16 +152,16 @@ export type PlanRefreshOptions = {
 
 /**
  * A plan above free is known for `id`: the receipt's record has nothing left
- * to wait for, on whichever screen learned it (lib/paid-forget.ts).
+ * to wait for, on whichever screen learned it (lib/paid-settle.ts).
  *
  * Fetched on that news and not imported: this hook is in the root layout's
  * loading wrapper, so a static import is in every page's first scripts, for a
  * record that stands for an hour of one account. A tab that cannot fetch it
- * leaves the record to its hour, as before.
+ * leaves the buttons to the record's hour, as before.
  */
 function paidKnown(id: string, plan: string | null | undefined): void {
   if (planRank(plan) <= planRank("free")) return;
-  void import("./paid-forget").then((m) => m.forgetOnPaidPlan(id, plan)).catch(() => {});
+  void import("./paid-settle").then((m) => m.settleOnPaidPlan(id, plan)).catch(() => {});
 }
 
 /**

@@ -32,7 +32,7 @@ import { renderToString } from "react-dom/server";
 
 import { LOCALES } from "../lib/i18n/config";
 import { checkoutUrl } from "../lib/checkout";
-import { PAID_ARRIVAL_FORGOTTEN, PAID_ARRIVAL_KEY, PAID_ARRIVAL_TTL_MS, forgetPaidArrival, recordPaidArrival, recordWaitedOut, type ArrivalStore } from "../lib/paid-arrival";
+import { PAID_ARRIVAL_SETTLED, PAID_ARRIVAL_KEY, PAID_ARRIVAL_TTL_MS, forgetPaidArrival, recordPaidArrival, recordWaitedOut, type ArrivalStore } from "../lib/paid-arrival";
 import { NOT_PENDING, buyBlocked, paidPending } from "../lib/paid-pending";
 import { UPGRADE_KEY } from "../lib/plan-refresh";
 import { CHECKOUT_ORIGIN_KEY } from "../lib/checkout-origin";
@@ -404,7 +404,7 @@ for (const [branch, userAgent, drawnAs] of [
   });
 }
 
-test("the record is asked again when the page is shown, focused, made visible, told of a storage change or told the record was forgotten", async (t) => {
+test("the record is asked again when the page is shown, focused, made visible, told of a storage change or told the record was settled", async (t) => {
   const { subscribePaidPending } = await load();
   assert.equal(typeof subscribePaidPending, "function", "nothing subscribes: a page restored from the back/forward cache keeps the button it was drawn with");
 
@@ -425,10 +425,10 @@ test("the record is asked again when the page is shown, focused, made visible, t
 
   const onChange = () => {};
   // The last is this tab's own news that a plan read found the account paid
-  // and dropped the record (lib/paid-forget.ts): `storage` tells every tab but
+  // and settled the record (lib/paid-settle.ts): `storage` tells every tab but
   // the one that wrote.
-  assert.equal(PAID_ARRIVAL_FORGOTTEN, "stydra-paid-forgotten");
-  const WANT = ["document visibilitychange", "window focus", "window pageshow", "window storage", `window ${PAID_ARRIVAL_FORGOTTEN}`];
+  assert.equal(PAID_ARRIVAL_SETTLED, "stydra-paid-settled");
+  const WANT = ["document visibilitychange", "window focus", "window pageshow", "window storage", `window ${PAID_ARRIVAL_SETTLED}`];
   const stop = subscribePaidPending(onChange);
   assert.deepEqual(calls.map(([where, verb, type]) => `${verb} ${where} ${type}`).sort(), WANT.map((w) => `add ${w}`));
   assert.ok(calls.every(([, , , listener]) => listener === onChange), "a listener other than React's own was added: the snapshot is not re-read");
@@ -449,10 +449,10 @@ test("the record is asked again when the page is shown, focused, made visible, t
 
 test("the record is read through lib/paid-arrival.ts and nothing here writes it", () => {
   const lib = withoutComments(src("lib/paid-pending.ts"));
-  assert.match(lib, /import \{ paidArrivalStands, paidArrivalWaitedOut, type ArrivalStore \} from "\.\/paid-arrival";/);
-  assert.match(lib, /if \(!paidArrivalStands\(userId, now, store\)\) return NOT_PENDING;/);
+  assert.match(lib, /import \{ paidArrivalAwaited, paidArrivalWaitedOut, type ArrivalStore \} from "\.\/paid-arrival";/);
+  assert.match(lib, /if \(!paidArrivalAwaited\(userId, now, store\)\) return NOT_PENDING;/);
   for (const code of [lib, withoutComments(src("components/CheckoutLink.tsx"))]) {
-    assert.ok(!/recordPaidArrival|forgetPaidArrival|forgetOnPaidPlan|recordWaitedOut|sessionStorage/.test(code), "the record is the home's to write, and a plan read's to forget (lib/paid-forget.ts)");
+    assert.ok(!/recordPaidArrival|forgetPaidArrival|settlePaidArrival|settleOnPaidPlan|recordWaitedOut|sessionStorage/.test(code), "the record is the home's to write and forget, and a plan read's to settle (lib/paid-settle.ts)");
   }
   // The key the home writes under is the key this reads: one scope, one name.
   const s = tab();

@@ -15,7 +15,7 @@ import { track } from "@/lib/pixel-boot";
 import { readCookie } from "@/lib/funnel";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { buyBlocked, NOT_PENDING, paidPending, type PaidPending } from "@/lib/paid-pending";
-import { PAID_ARRIVAL_FORGOTTEN } from "@/lib/paid-arrival";
+import { PAID_ARRIVAL_SETTLED } from "@/lib/paid-arrival";
 
 /**
  * Meta's own cookies, read here because here is where they still exist.
@@ -109,9 +109,9 @@ function usePaidPending(userId: string | null | undefined): PaidPending {
  * the payment is received beside a live link to the other plan.
  *
  * And one that runs the other way: a plan read on this screen found the
- * account paid and dropped the record (lib/paid-forget.ts), in this tab, which
+ * account paid and settled the record (lib/paid-settle.ts), in this tab, which
  * `storage` does not report. It says so by name, and a sentence that outlived
- * its record goes.
+ * its wait goes.
  *
  * Exported for tests/paid-pending-no-buy.test.ts, which has no browser to
  * fire these in.
@@ -127,14 +127,14 @@ export function subscribePaidPending(onChange: () => void): () => void {
   window.addEventListener("pageshow", onChange);
   window.addEventListener("focus", onChange);
   window.addEventListener("storage", onChange);
-  window.addEventListener(PAID_ARRIVAL_FORGOTTEN, onChange);
+  window.addEventListener(PAID_ARRIVAL_SETTLED, onChange);
   document.addEventListener("visibilitychange", onChange);
   return () => {
     reaskers.delete(onChange);
     window.removeEventListener("pageshow", onChange);
     window.removeEventListener("focus", onChange);
     window.removeEventListener("storage", onChange);
-    window.removeEventListener(PAID_ARRIVAL_FORGOTTEN, onChange);
+    window.removeEventListener(PAID_ARRIVAL_SETTLED, onChange);
     document.removeEventListener("visibilitychange", onChange);
   };
 }

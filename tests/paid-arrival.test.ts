@@ -75,7 +75,7 @@ test("a reload inside the hour still finds the arrival, for the account that pai
   // The reload is a new page reading the same tab's storage a little later.
   assert.equal(paidArrivalStands(ALICE, T0 + 5_000, s), true, "the reload forgot the receipt");
   assert.equal(paidArrivalStands(ALICE, T0 + 20 * MINUTE, s), true, "a reload during a second wait forgot the receipt");
-  assert.deepEqual(readPaidArrival(ALICE, T0 + 5_000, s), { at: T0, late: false });
+  assert.deepEqual(readPaidArrival(ALICE, T0 + 5_000, s), { at: T0, late: false, settled: false });
   // So the home the reload mounts is pending, as the arrival's was.
   assert.equal(checkoutPending(paidArrivalStands(ALICE, T0 + 5_000, s), "free"), true);
   assert.equal(checkoutPending(paidArrivalStands(ALICE, T0 + 5_000, s), null), true);
@@ -90,7 +90,7 @@ test("the next account on the same tab has no receipt", () => {
   assert.deepEqual([...s.held.keys()], [scopedKey(PAID_ARRIVAL_KEY, ALICE)]);
   forgetPaidArrival(BOB, s);
   recordWaitedOut(BOB, T0 + 6_000, s);
-  assert.deepEqual(readPaidArrival(ALICE, T0 + 7_000, s), { at: T0, late: false });
+  assert.deepEqual(readPaidArrival(ALICE, T0 + 7_000, s), { at: T0, late: false, settled: false });
   // And nobody at all is not an account.
   recordPaidArrival(null, T0, s);
   recordPaidArrival("", T0, s);
@@ -129,11 +129,11 @@ test("the wait that ran out stays run out across a reload, and keeps the receipt
   assert.equal(paidArrivalWaitedOut(ALICE, T0 + 10 * MINUTE, s), true, "the reload promised a minute again");
   assert.equal(paidArrivalStands(ALICE, T0 + 10 * MINUTE, s), true, "the late line's reload ended the protection");
   // The hour is the receipt's, not restarted by the wait ending.
-  assert.deepEqual(readPaidArrival(ALICE, T0 + 10 * MINUTE, s), { at: T0, late: true });
+  assert.deepEqual(readPaidArrival(ALICE, T0 + 10 * MINUTE, s), { at: T0, late: true, settled: false });
   assert.equal(paidArrivalStands(ALICE, T0 + PAID_ARRIVAL_TTL_MS, s), false);
   // A second receipt is a second arrival, with a wait of its own.
   recordPaidArrival(ALICE, T0 + 30 * MINUTE, s);
-  assert.deepEqual(readPaidArrival(ALICE, T0 + 31 * MINUTE, s), { at: T0 + 30 * MINUTE, late: false });
+  assert.deepEqual(readPaidArrival(ALICE, T0 + 31 * MINUTE, s), { at: T0 + 30 * MINUTE, late: false, settled: false });
 });
 
 test("the wait running out writes nothing where no arrival stands", () => {
@@ -148,12 +148,12 @@ test("the wait running out writes nothing where no arrival stands", () => {
 test("anything else in the slot is not a receipt", () => {
   const s = tab();
   const key = scopedKey(PAID_ARRIVAL_KEY, ALICE)!;
-  for (const junk of ["", " ", "late", "true", "NaN", "-5", "1e3", `${T0} soon`, `${T0} late late`, `{"at":${T0}}`, `${T0}.5`]) {
+  for (const junk of ["", " ", "late", "true", "NaN", "-5", "1e3", `${T0} soon`, `${T0} late late`, "paid", `${T0} paid late`, `${T0} paid paid`, `${T0}  paid`, `{"at":${T0}}`, `${T0}.5`]) {
     s.held.set(key, junk);
     assert.equal(paidArrivalStands(ALICE, T0 + 1, s), false, `"${junk}" was read as a receipt`);
   }
   s.held.set(key, ` ${T0} late `);
-  assert.deepEqual(readPaidArrival(ALICE, T0 + 1, s), { at: T0, late: true });
+  assert.deepEqual(readPaidArrival(ALICE, T0 + 1, s), { at: T0, late: true, settled: false });
 });
 
 test("a store that throws is no record, and nothing here throws with it", () => {
@@ -246,12 +246,12 @@ test("the wait that ran out in one tab has run out in the other, on the receipt'
   browser(() => device, (inTab) => {
     inTab(receipt, () => recordPaidArrival(ALICE, T0));
     inTab(receipt, () => recordWaitedOut(ALICE, T0 + 9 * MINUTE));
-    assert.deepEqual(inTab(pressed, () => readPaidArrival(ALICE, T0 + 10 * MINUTE)), { at: T0, late: true }, "the other tab promised a minute again");
+    assert.deepEqual(inTab(pressed, () => readPaidArrival(ALICE, T0 + 10 * MINUTE)), { at: T0, late: true, settled: false }, "the other tab promised a minute again");
     assert.equal(device.held.get(KEY), `${T0} late`, "the stored form changed");
     // And from the tab that never saw the receipt.
     inTab(receipt, () => recordPaidArrival(ALICE, T0 + 20 * MINUTE));
     inTab(pressed, () => recordWaitedOut(ALICE, T0 + 29 * MINUTE));
-    assert.deepEqual(inTab(receipt, () => readPaidArrival(ALICE, T0 + 30 * MINUTE)), { at: T0 + 20 * MINUTE, late: true });
+    assert.deepEqual(inTab(receipt, () => readPaidArrival(ALICE, T0 + 30 * MINUTE)), { at: T0 + 20 * MINUTE, late: true, settled: false });
     assert.equal(pressed.held.size + receipt.held.size, 0);
   });
 });
@@ -308,7 +308,7 @@ test("a browser that keeps nothing in localStorage has the record in the receipt
     const pressed = tab();
     browser(device, (inTab) => {
       assert.doesNotThrow(() => inTab(receipt, () => recordPaidArrival(ALICE, T0)), how);
-      assert.deepEqual(inTab(receipt, () => readPaidArrival(ALICE, T0 + 5_000)), { at: T0, late: false }, `localStorage ${how}: the reload forgot the receipt`);
+      assert.deepEqual(inTab(receipt, () => readPaidArrival(ALICE, T0 + 5_000)), { at: T0, late: false, settled: false }, `localStorage ${how}: the reload forgot the receipt`);
       assert.doesNotThrow(() => inTab(receipt, () => recordWaitedOut(ALICE, T0 + 9 * MINUTE)), how);
       assert.equal(inTab(receipt, () => paidArrivalWaitedOut(ALICE, T0 + 10 * MINUTE)), true, `localStorage ${how}`);
       assert.equal(receipt.held.get(KEY), `${T0} late`);
@@ -345,7 +345,7 @@ test("a copy left in one tab from when localStorage refused does not outvote the
     stale.held.set(KEY, `${T0} late`);
     // A later receipt is the one being waited on, in that tab as in any other.
     inTab(tab(), () => recordPaidArrival(ALICE, T0 + 20 * MINUTE));
-    assert.deepEqual(inTab(stale, () => readPaidArrival(ALICE, T0 + 21 * MINUTE)), { at: T0 + 20 * MINUTE, late: false });
+    assert.deepEqual(inTab(stale, () => readPaidArrival(ALICE, T0 + 21 * MINUTE)), { at: T0 + 20 * MINUTE, late: false, settled: false });
     // Of one receipt's two, the one that knows the wait ended.
     stale.held.set(KEY, `${T0 + 20 * MINUTE} late`);
     assert.equal(inTab(stale, () => paidArrivalWaitedOut(ALICE, T0 + 21 * MINUTE)), true);
@@ -355,7 +355,7 @@ test("a copy left in one tab from when localStorage refused does not outvote the
     // An expired copy says nothing, whichever store it is in.
     stale.held.set(KEY, `${T0 - PAID_ARRIVAL_TTL_MS} late`);
     device.held.set(KEY, String(T0));
-    assert.deepEqual(inTab(stale, () => readPaidArrival(ALICE, T0 + MINUTE)), { at: T0, late: false });
+    assert.deepEqual(inTab(stale, () => readPaidArrival(ALICE, T0 + MINUTE)), { at: T0, late: false, settled: false });
     // And the tab's next write that the browser keeps takes its own copy away.
     stale.held.set(KEY, String(T0));
     inTab(stale, () => recordWaitedOut(ALICE, T0 + 9 * MINUTE));

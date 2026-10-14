@@ -34,7 +34,14 @@
  *   the buyer who did as the late line says would be sold the plan again at
  *   minute ten. Past the hour the mark has gone too, nothing is still asking,
  *   and the home is an ordinary one.
- * - Gone the moment a read says paid. A reload after that is a plain paid home.
+ * - Gone the moment the home reads paid. A reload after that is a plain paid
+ *   home.
+ * - Settled, and not gone, when any other screen reads paid first
+ *   (lib/paid-settle.ts). The record says two things: that nothing may be sold
+ *   to this account, and that the home owes it "You're on Pro" and the way
+ *   back to where the button was pressed. A paid read on Upload ends the
+ *   first. Only the home can pay the second, so the record stays for the home
+ *   to find, marked as no longer waiting, and the buy buttons stop asking.
  *
  * It also keeps one more fact: that the long wait already ran its length. A
  * reload then shows the line with the address to write to at once, not "this
@@ -58,6 +65,16 @@ export const PAID_ARRIVAL_TTL_MS = MARK_TTL_MS;
 
 /** Written after the moment once the long wait has run out. */
 const LATE = "late";
+
+/**
+ * Written last once a read off the home has said paid: nothing is waited for,
+ * and the home has not said so yet. lib/paid-settle.ts writes it, onto the
+ * record where it lies.
+ */
+export const SETTLED = "paid";
+
+/** A record as stored: the moment, then either word or both, in that order. */
+const STORED = new RegExp(`^(\\d+)( ${LATE})?( ${SETTLED})?$`);
 
 /** The three calls this needs from a `Storage`. */
 export type ArrivalStore = {
@@ -99,10 +116,9 @@ function places(store: ArrivalStore | null): ArrivalStore[] {
 
 /** What one stored value says at `now`, or null: empty, not this file's, or not standing. */
 function parse(raw: string | null, now: number): PaidArrival | null {
-  const [stamp, flag, ...rest] = (raw ?? "").trim().split(" ");
-  if (!/^\d+$/.test(stamp) || rest.length > 0 || (flag !== undefined && flag !== LATE)) return null;
-  if (!writtenWithin(stamp, PAID_ARRIVAL_TTL_MS, now)) return null;
-  return { at: Number(stamp), late: flag === LATE };
+  const m = STORED.exec((raw ?? "").trim());
+  if (!m || !writtenWithin(m[1], PAID_ARRIVAL_TTL_MS, now)) return null;
+  return { at: Number(m[1]), late: m[2] !== undefined, settled: m[3] !== undefined };
 }
 
 /**
@@ -130,6 +146,8 @@ export type PaidArrival = {
   at: number;
   /** The long wait has already run out once for this arrival. */
   late: boolean;
+  /** A screen other than the home has read the account as paid since. */
+  settled: boolean;
 };
 
 /**
@@ -154,19 +172,36 @@ export function readPaidArrival(
     }
     // Two standing records are two receipts, or one before and after its wait
     // ran out: the later receipt is the one being waited on, and of one
-    // receipt's two the one that knows the wait ended.
-    if (here && (!found || here.at > found.at || (here.at === found.at && here.late))) found = here;
+    // receipt's two the one that knows more: that the plan came, and then that
+    // the wait ended.
+    if (here && (!found || here.at > found.at || (here.at === found.at && (here.settled || (here.late && !found.settled))))) found = here;
   }
   return found;
 }
 
-/** Did a receipt bring `userId` to this browser within the hour, with no paid read since? */
+/**
+ * Did a receipt bring `userId` to this browser within the hour, with no paid
+ * read on the home since? The home's question: it owes this account its
+ * confirmation, whether or not another screen already read the plan.
+ */
 export function paidArrivalStands(
   userId: string | null | undefined,
   now: number = Date.now(),
   store: ArrivalStore | null = BROWSER,
 ): boolean {
   return readPaidArrival(userId, now, store) !== null;
+}
+
+/**
+ * Is `userId`'s plan still being waited for: a standing arrival that no screen
+ * has read as paid? The buy buttons' question (lib/paid-pending.ts).
+ */
+export function paidArrivalAwaited(
+  userId: string | null | undefined,
+  now: number = Date.now(),
+  store: ArrivalStore | null = BROWSER,
+): boolean {
+  return readPaidArrival(userId, now, store)?.settled === false;
 }
 
 /** Has the long wait already run out for `userId`'s standing arrival? */
@@ -208,19 +243,19 @@ export function recordWaitedOut(
   const key = scopedKey(PAID_ARRIVAL_KEY, userId);
   const standing = readPaidArrival(userId, now, store);
   if (!key || !standing) return;
-  keep(places(store), key, `${standing.at} ${LATE}`);
+  keep(places(store), key, `${standing.at} ${LATE}${standing.settled ? ` ${SETTLED}` : ""}`);
 }
 
 /**
- * Said on the window after a read that found the account paid dropped its
- * record (lib/paid-forget.ts). Storage tells every tab but the one that wrote,
+ * Said on the window after a read that found the account paid settled its
+ * record (lib/paid-settle.ts). Storage tells every tab but the one that wrote,
  * and the links drawn in that one (components/CheckoutLink.tsx) are the ones
  * still saying the payment is on its way.
  */
-export const PAID_ARRIVAL_FORGOTTEN = "stydra-paid-forgotten";
+export const PAID_ARRIVAL_SETTLED = "stydra-paid-settled";
 
 /**
- * Drop `userId`'s arrival: a read said paid. Never throws.
+ * Drop `userId`'s arrival: the home read paid and has said so. Never throws.
  *
  * Signing out does not call this and does not need to: the key carries the
  * account's id, so the next account on this browser never reads it.

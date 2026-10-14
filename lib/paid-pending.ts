@@ -15,10 +15,11 @@
  * not in that file so they can be called with a fake store and a fixed clock,
  * with no React and no browser.
  *
- * The record is the home's to write. Any screen whose plan read says paid
- * forgets it (lib/paid-forget.ts); nothing here does either.
+ * The record is the home's to write and to forget. Any screen whose plan read
+ * says paid settles it (lib/paid-settle.ts), which is the end of the wait as
+ * far as this file is concerned; nothing here does any of the three.
  */
-import { paidArrivalStands, paidArrivalWaitedOut, type ArrivalStore } from "./paid-arrival";
+import { paidArrivalAwaited, paidArrivalWaitedOut, type ArrivalStore } from "./paid-arrival";
 
 /**
  * "" while the account may be sold to; otherwise which of the home's two
@@ -42,7 +43,7 @@ export function paidPending(
   now?: number,
   store?: ArrivalStore | null,
 ): PaidPending {
-  if (!paidArrivalStands(userId, now, store)) return NOT_PENDING;
+  if (!paidArrivalAwaited(userId, now, store)) return NOT_PENDING;
   return paidArrivalWaitedOut(userId, now, store) ? "late" : "pending";
 }
 
