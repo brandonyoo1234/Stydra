@@ -1299,7 +1299,7 @@ const es: Dictionary = {
     streakBack: "Qué bueno verte de vuelta. Día 1 de una racha nueva.",
     // w65 review-finish-offer: the one Pro line on the daily review's
     // finish, for a free account; both numbers from PLAN_CARDS.
-    finishOffer: "Con Pro, cada paquete se crea con {cards} tarjetas en lugar de {free}, y el tutor con IA no tiene límite mensual.",
+    finishOffer: "Con Pro, cada pack se crea con {cards} tarjetas en lugar de {free}, y el tutor con IA no tiene límite mensual.",
   },
   quiz: {
     pickTitle: "Ponte a prueba",

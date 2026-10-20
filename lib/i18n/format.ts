@@ -119,6 +119,52 @@ export function forgetLocaleData(): void {
   localeData.clear();
 }
 
+// Sinhala's two words, for a runtime with no Sinhala. Desktop Chrome's ICU has
+// no `si` (see hasLocaleData above), and
+// `Intl.RelativeTimeFormat("si-LK")` there resolves quietly to English, which
+// would print "tomorrow" inside a Sinhala sentence. Copied from what Node 24
+// (ICU 78) prints for si-LK with `numeric: "auto"`; tests/next-review.test.ts
+// holds them against that runtime's own Intl.
+const SI_RELATIVE_DAY = ["අද", "හෙට"] as const;
+
+const dayWords = new Map<Locale, Intl.RelativeTimeFormat | null>();
+
+/**
+ * "today" (0) or "tomorrow" (1) in the reader's language, or "" when this
+ * runtime cannot say it in that language — the caller then prints the date,
+ * never an English word in another language's sentence.
+ */
+export function formatRelativeDay(locale: Locale, offset: 0 | 1): string {
+  let rtf = dayWords.get(locale);
+  if (rtf === undefined) {
+    try {
+      const tag = bcp47(locale);
+      rtf = Intl.RelativeTimeFormat.supportedLocalesOf([tag]).length > 0
+        ? new Intl.RelativeTimeFormat(tag, { numeric: "auto" })
+        : null;
+    } catch {
+      rtf = null;
+    }
+    dayWords.set(locale, rtf);
+  }
+  if (rtf) {
+    try {
+      return rtf.format(offset, "day");
+    } catch {
+      return "";
+    }
+  }
+  return locale === "si" ? SI_RELATIVE_DAY[offset] : "";
+}
+
+/**
+ * Forget which runtimes could name the day. For tests, which swap Intl's
+ * answer underneath it; nothing in the app has a reason to call this.
+ */
+export function forgetDayWords(): void {
+  dayWords.clear();
+}
+
 // Sunday first, the order `Date#getDay` counts in. Thursday carries a
 // zero-width joiner inside its first letter, written as the escape so an editor
 // cannot quietly drop it — it is part of the spelling.

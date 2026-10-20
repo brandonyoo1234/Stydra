@@ -1,6 +1,6 @@
 import { dateFromKey, dayAfterKey, dayKey, localDateKey } from "./dates";
-import { formatDate } from "./i18n/format";
-import { bcp47, type Locale } from "./i18n/config";
+import { formatDate, formatRelativeDay } from "./i18n/format";
+import { type Locale } from "./i18n/config";
 import { studyableCards, type QueuePack } from "./review-queue";
 
 /**
@@ -149,55 +149,15 @@ export function reviewDayLabel(locale: Locale, day: string, today: string = loca
   const key = dayKey(day);
   const offset = key === "" ? null : key === dayKey(today) ? 0 : key === dayAfterKey(today) ? 1 : null;
   if (offset !== null) {
-    const word = relativeDay(locale, offset);
+    const word = formatRelativeDay(locale, offset);
     if (word) return word;
   }
   const d = dateFromKey(day);
   return d ? formatDate(locale, d, { weekday: "short", month: "short", day: "numeric" }) : "";
 }
 
-// Sinhala's two words, for a runtime with no Sinhala. Desktop Chrome's ICU has
-// no `si` (lib/i18n/format.ts documents the measurement), and
-// `Intl.RelativeTimeFormat("si-LK")` there resolves quietly to English, which
-// would print "tomorrow" inside a Sinhala sentence. Copied from what Node 24
-// (ICU 78) prints for si-LK with `numeric: "auto"`; tests/next-review.test.ts
-// holds them against that runtime's own Intl.
-const SI_RELATIVE_DAY = ["අද", "හෙට"] as const;
-
-const dayWords = new Map<Locale, Intl.RelativeTimeFormat | null>();
-
-/**
- * "today" (0) or "tomorrow" (1) in the reader's language, or "" when this
- * runtime cannot say it in that language — the caller then prints the date,
- * never an English word in another language's sentence.
- */
-function relativeDay(locale: Locale, offset: 0 | 1): string {
-  let rtf = dayWords.get(locale);
-  if (rtf === undefined) {
-    try {
-      const tag = bcp47(locale);
-      rtf = Intl.RelativeTimeFormat.supportedLocalesOf([tag]).length > 0
-        ? new Intl.RelativeTimeFormat(tag, { numeric: "auto" })
-        : null;
-    } catch {
-      rtf = null;
-    }
-    dayWords.set(locale, rtf);
-  }
-  if (rtf) {
-    try {
-      return rtf.format(offset, "day");
-    } catch {
-      return "";
-    }
-  }
-  return locale === "si" ? SI_RELATIVE_DAY[offset] : "";
-}
-
 /**
  * Forget which runtimes could name the day. For tests, which swap Intl's
- * answer underneath it; nothing in the app has a reason to call this.
+ * answer underneath it; the formatter itself lives in lib/i18n/format.ts.
  */
-export function forgetDayWords(): void {
-  dayWords.clear();
-}
+export { forgetDayWords } from "./i18n/format";

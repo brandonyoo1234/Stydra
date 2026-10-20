@@ -29,6 +29,7 @@ import { readPlan } from "@/lib/profile";
 import { checkoutPending } from "@/lib/plan-refresh";
 import { paidArrivalStands } from "@/lib/paid-arrival";
 import { ReviewFinishOffer } from "@/components/ReviewFinishOffer";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
  * and one they have, which is the pair worth looking at. Same affordance the
@@ -193,6 +194,9 @@ export default function ReviewPage() {
   // the plan still says Free, and selling it again is a second subscription
   // (lib/plan-refresh.ts, as the home asks it).
   const pending = useMemo(() => checkoutPending(paidArrivalStands(userId), plan), [userId, plan]);
+  // Told when the plan changes, like every screen that keeps one: back from
+  // the offer's checkout, the finish stops selling what was just bought.
+  usePlanRefresh(userId, plan, setPlan);
   // Every reminder sends a student here, so a free student finishing a second
   // session is the likeliest buyer this app meets, and this finish named no
   // price. One offer, to a free plan read and nobody else: a failed read
