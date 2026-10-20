@@ -476,7 +476,7 @@ test("the homepages print the same first payment the upgrade page does", () => {
   }
   assert.equal(launchPriceLabel(PRICE_USD.pro, labelOf("en", PRICE_KEY.pro), 0), null, "no discount, no line");
 
-  for (const file of ["app/landing-page.tsx", "components/LocalizedLanding.tsx"]) {
+  for (const file of ["app/landing-page.tsx", "components/LocalizedLanding.tsx", "components/OnboardingPlans.tsx"]) {
     const code = withoutComments(src(file));
     for (const plan of PLANS.filter((p) => PRICE_USD[p] > 0)) {
       const discounted = (Math.round(PRICE_USD[plan] * (100 - DISCOUNT_PERCENT)) / 100).toFixed(2);

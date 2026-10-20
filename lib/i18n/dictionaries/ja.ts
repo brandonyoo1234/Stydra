@@ -1163,6 +1163,11 @@ const ja: Dictionary = {
     lvlMaster: "達人",
   },
   onboarding: {
+    // w64 onboarding-plans-step: the one-time plans step after a new
+    // account saves its name (components/OnboardingPlans.tsx).
+    plansHeading: "プランを選ぶ",
+    plansSub: "現在は無料プランです。今すぐアップグレードしてもっと使うことも、このまま続けて好きなときにアップグレードすることもできます。",
+    plansStayFree: "無料で続ける",
     enterUsername: "ユーザー名を入力してください。",
     usernameMin: "ユーザー名は3文字以上必要です。",
     usernameMax: "ユーザー名は20文字未満である必要があります。",

@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { sharedGetUser } from "@/lib/shared-user";
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { DemoPackOffer } from "@/components/DemoPackOffer";
@@ -11,6 +12,7 @@ import { ownsAnyPack } from "@/lib/owns-pack";
 import { useI18n } from "@/app/language-provider";
 import {
   isUsernameTaken,
+  readPlan,
   readProfile,
   saveProfileWithOptional,
   DUPLICATE_KEY,
@@ -50,6 +52,17 @@ import {
   saveOnboardingDraft,
 } from "@/lib/onboarding-draft";
 
+// The plans step's own chunk, fetched only once a name is saved: the name form
+// is the first screen of every new account and carries none of the checkout
+// code. See components/OnboardingPlans.tsx.
+const OnboardingPlans = dynamic(() => import("@/components/OnboardingPlans"), { ssr: false });
+
+/**
+ * Where onboarding stands. 1 is the name form, "plans" the one-time plans
+ * step a new account sees once its name is saved, 2 the first-pack step.
+ */
+type Step = 1 | "plans" | 2;
+
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
@@ -74,7 +87,10 @@ function Onboarding() {
   const [userId, setUserId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<KeyedFieldMsg | null>(null);
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState<Step>(1);
+  // The address the save read off the session, for the plans step's checkout
+  // form. Null is not a broken state: the checkout is built without it.
+  const [email, setEmail] = useState<string | null>(null);
   // Step 2's one question. Empty is a complete answer.
   const [examInput, setExamInput] = useState("");
   // Step 2's subject box, for the student with no notes in hand. Empty is not
@@ -349,11 +365,20 @@ function Onboarding() {
         });
       }
 
-      if (next) {
-        router.replace(next);
+      // The plans, once, before the pack or step 2 — to an account the
+      // database says is on Free. A paid or comped account is not sold a
+      // second plan, and a plan read that failed is not taken as Free (see
+      // readPlan), so both go straight on as they always did. The step is
+      // shown from here and nowhere else: a named account never reaches this
+      // save (the effect above sends it on), so it is once per account with
+      // no mark to keep.
+      setEmail(session?.user?.email ?? null);
+      const plan = await readPlan(supabase, uid);
+      if (plan === "free") {
+        setStep("plans");
         return;
       }
-      setStep(2);
+      leaveNameStep();
     } catch (e) {
       // Whatever the calls above don't hand back as a value — storage a browser
       // refuses to read, a client that throws on a dead network. Every one of
@@ -364,6 +389,17 @@ function Onboarding() {
     } finally {
       setSaving(false);
     }
+  }
+
+  // Where a saved name goes on to: the pack /claim saved for them when there is
+  // one, step 2 otherwise. The plans step's "Continue with Free" calls this,
+  // and so does a save that skips the plans step.
+  function leaveNameStep() {
+    if (next) {
+      router.replace(next);
+      return;
+    }
+    setStep(2);
   }
 
   // Both of these write a row, and both used to be guarded by state that reads
@@ -428,6 +464,10 @@ function Onboarding() {
     userId: userId ?? undefined,
     refusalCode: "app_onboarding_step2",
   });
+
+  if (step === "plans" && userId) {
+    return <OnboardingPlans userId={userId} email={email} onContinue={leaveNameStep} />;
+  }
 
   if (step === 2) {
     return (

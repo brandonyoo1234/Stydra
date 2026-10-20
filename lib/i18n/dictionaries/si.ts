@@ -1200,6 +1200,11 @@ const si: Dictionary = {
     lvlMaster: "ප්‍රවීණයා",
   },
   onboarding: {
+    // w64 onboarding-plans-step: the one-time plans step after a new
+    // account saves its name (components/OnboardingPlans.tsx).
+    plansHeading: "ඔබේ සැලැස්ම තෝරන්න",
+    plansSub: "ඔබ දැන් නොමිලේ සැලැස්මේ සිටී. වැඩිපුර ලබා ගැනීමට දැන් උසස් කරන්න, නැතහොත් දිගටම යන්න — ඕනෑම වේලාවක උසස් කළ හැක.",
+    plansStayFree: "නොමිලේ ඉදිරියට යන්න",
     enterUsername: "කරුණාකර පරිශීලක නාමයක් ඇතුළත් කරන්න.",
     usernameMin: "පරිශීලක නාමය අවම වශයෙන් අක්ෂර 3ක් විය යුතුය.",
     usernameMax: "පරිශීලක නාමය අක්ෂර 20කට අඩු විය යුතුය.",

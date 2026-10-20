@@ -1195,6 +1195,11 @@ const pt: Dictionary = {
     lvlMaster: "Mestre",
   },
   onboarding: {
+    // w64 onboarding-plans-step: the one-time plans step after a new
+    // account saves its name (components/OnboardingPlans.tsx).
+    plansHeading: "Escolha seu plano",
+    plansSub: "Você está no plano Grátis. Faça upgrade agora para ter mais, ou continue e faça upgrade quando quiser.",
+    plansStayFree: "Continuar no Grátis",
     enterUsername: "Digite um nome de usuário.",
     usernameMin: "O nome de usuário deve ter pelo menos 3 caracteres.",
     usernameMax: "O nome de usuário deve ter menos de 20 caracteres.",

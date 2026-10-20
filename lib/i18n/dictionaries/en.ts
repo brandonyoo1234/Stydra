@@ -1552,6 +1552,11 @@ const en = {
     lvlMaster: "Master",
   },
   onboarding: {
+    // w64 onboarding-plans-step: the one-time plans step after a new
+    // account saves its name (components/OnboardingPlans.tsx).
+    plansHeading: "Choose your plan",
+    plansSub: "You’re on Free. Upgrade now for more, or keep going and upgrade whenever you like.",
+    plansStayFree: "Continue with Free",
     enterUsername: "Please enter a username.",
     usernameMin: "Username must be at least 3 characters.",
     usernameMax: "Username must be under 20 characters.",

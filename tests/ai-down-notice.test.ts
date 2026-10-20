@@ -587,6 +587,8 @@ test("no other screen fetches the health route", () => {
     "app/notes/page.tsx",
     "app/deepdive/page.tsx",
     "app/podcast/page.tsx",
+    // Onboarding's one-time plans step: hides its buy buttons on the verdict.
+    "components/OnboardingPlans.tsx",
   ]);
   const users = sources()
     .filter(([, source]) => /\b(?:useAiDown|useAiVerdict|useOfferClear|useOfferVerdict|watchAiHealth)\(/.test(withoutComments(source)))

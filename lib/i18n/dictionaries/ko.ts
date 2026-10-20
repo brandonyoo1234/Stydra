@@ -1284,6 +1284,11 @@ const ko: Dictionary = {
     lvlMaster: "마스터",
   },
   onboarding: {
+    // w64 onboarding-plans-step: the one-time plans step after a new
+    // account saves its name (components/OnboardingPlans.tsx).
+    plansHeading: "플랜 선택",
+    plansSub: "지금은 무료 플랜입니다. 지금 업그레이드해 더 많이 쓰거나, 계속 진행하고 원할 때 업그레이드하세요.",
+    plansStayFree: "무료로 계속하기",
     enterUsername: "사용자 이름을 입력해 주세요.",
     usernameMin: "사용자 이름은 3자 이상이어야 합니다.",
     usernameMax: "사용자 이름은 20자 미만이어야 합니다.",

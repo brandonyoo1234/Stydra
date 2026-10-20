@@ -238,6 +238,7 @@ test("every upgrade button in the app is a CheckoutLink", () => {
     "components/UpgradeWall.tsx",
     "components/UpgradePrompt.tsx",
     "components/UpgradeNudge.tsx",
+    "components/OnboardingPlans.tsx",
   ];
   for (const f of selling) {
     const code = src(f);

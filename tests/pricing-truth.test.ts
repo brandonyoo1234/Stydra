@@ -370,6 +370,10 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   // thing: whether a link to the plans goes under the refusal, which it does
   // for a free account only. Nothing is withheld here; /api/quiz already said no.
   { file: "app/quiz/[id]/page.tsx", withholds: null },
+  // Onboarding reads the plan once, after the name saves, to decide whether the
+  // one-time plans step (components/OnboardingPlans.tsx) is shown: free only.
+  // It withholds nothing: "Continue with Free" is always on screen.
+  { file: "app/onboarding/page.tsx", withholds: null },
 ];
 
 const COMPARES_PLAN = /\bplan\w*\s*[!=]==\s*"(free|pro|max)"/;
