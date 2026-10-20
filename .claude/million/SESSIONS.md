@@ -15915,3 +15915,203 @@ New owner calls from w63:
    account (CLS 0.004, shared loading-wrapper); SharePromptCard's
    per-render localStorage read (unmeasured); owner items restated by
    the loose-ends auditor (not code-shippable).
+
+## Session 74 — w64, two fixes on the Mac, integrated by the run's own integrator: a new free account sees the plans once, full screen, right after it saves its name, with a small Continue with Free at the bottom, and a signed-out reader in TikTok's, Instagram's or Facebook's browser gets a one-tap Open in Safari / Open in Chrome on /try and /auth — deployed and checked by curl, with a merged-tree browser walk
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24).
+The w64 script (`56336719`): two lenses (paywall-moment, organic-arrival),
+planner picked 2 (owner on Pro; the auditors' 3 candidates had two
+duplicates, merged). 2 built, 2 reviewed: the webview item SHIP; the
+plans step had two blocking findings (cards jumped when the health check
+answered; the outage-gate test passed on nothing), both fixed by the fix
+agent (`a5e0543d`) with 8 mutants killed. Both cherry-picked cleanly, no
+conflict, no repair commit.
+
+Gate on the merged tree (main `7f80d78c`, origin/main `32a0700c`
+confirmed unmoved by fetch): tsc 0 · build **87/87** · eslint silent ·
+`STYDRA_GATE=1 npm test` **10139 pass / 0 fail** (Session 73: 10123;
++16). en.ts keys 1,697 → **1,700** (HANDOFF-CONVERSION.md matches). First
+loads (gzip): `/` 239,039 · `/try` 254,815 (budget 256,200) · `/auth`
+231,809 (budget 234,000) · `/upgrade` 232,463 (budget 232,700; **237 B
+spare**, was 290).
+
+- `onboarding-plans-step` d32c8e20, a5e0543d → 6d82350b, 8dfef7ae ·
+  `webview-escape-signed-out` b67139e4 → 7f80d78c · briefs ce73301a
+  (`.claude/million/waves/w64-briefs/`).
+
+**Merged-tree walk** (local `next start` on 3797 built against a fake
+Supabase on 3798 with a brand-new account and no profile row, `.env.local`
+held aside for the build and restored after; dummy https yearly URL;
+headless Chrome on 9797 with its own profile, host-resolver kill switch,
+Fetch interception failing every non-local request and
+/api/generate|try|handoff, /api/events and /api/health/ai answered by the
+harness, non-http navigations recorded and cancelled; **0 blocked**).
+Harness and output: `/Users/brandon/.stydra-waves/w64/integrate/` (h/,
+check.json). Item results below; also `/`, `/si`, `/try?lang=en|si` with
+no hydration warning or console error, a hard `/dashboard` and `/upload`
+each sent one GET to `auth/v1/user`, and /upgrade's HTML has 19.99 (×4),
+39.99 (×2) and 149.99 (×1). `.next` rebuilt with the normal env after.
+
+**Deploy.** Pushed `32a0700c..ce73301a` at 11:05 UTC on 2026-10-20;
+`stydra-b69uyoviz` (dpl_HLcvanwF9MH1XgnMonmQ8HSWaaZB) Ready (Production)
+by 11:07. Curl only, at 11:07 UTC: `/api/health/ai` `{"ok":true}`; `/`,
+`/try`, `/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200;
+`/upgrade` has 149.99. Marker: `/auth?mode=signup` now carries
+`data-escape-reserve` (×3) and the `data-auth-escape` prepaint (main: 0).
+The plans step is signed-in only, no curl marker. `npm run indexnow` ran
+once, at 11:07 UTC: "IndexNow 200: submitted 23 URLs for stydra.xyz". No
+/api/generate or /api/try, no browser on production, no POST, no cron,
+mail or push, no model call.
+
+**Every before/after read of w64 starts from about 11:07 UTC on 2026-10-20.**
+
+### (0) Why no one has paid yet
+
+**The plain answer: almost nobody ever sees a price, and the few who sign
+up mostly come once and leave.** The numbers this wave started from
+(production, read-only SQL, 2026-10-20, aggregates only):
+
+- **Sign-ups are few.** 1 account in the last 7 days, 5 in 14, 12 in 30
+  (6 Google, 6 email). 112 ever. The owner's sense that organic posting
+  brings "many" sign-ups is not in the database: 9 distinct visitors in 7
+  days, 131 in 30, about 16–21 a week since 09-28 (84 in the week of
+  09-07).
+- **The in-app browser loses people at the door.** 34 of 131 visitors
+  were inside TikTok/Instagram/Facebook. 28 of them reached /auth and 4
+  made an account (about 1 in 7); normal browsers did 6 of 32. In an
+  app's browser Google sign-in cannot work, and half of all sign-ups use
+  Google.
+- **People who sign up rarely come back.** Of the 30-day cohort, 7 made a
+  pack, 7 studied, 1 studied on a second day. Per account per month, 33 of
+  51 made exactly 1 pack (last 45 days: 7 of 13). Almost nobody reaches the
+  free limit of 3 packs, so the walls that ask for money never fire.
+- **So almost nobody is shown a price.** Before this wave, onboarding
+  showed no price at all, and every other offer waited for a second pack,
+  a scroll to the bottom of a pack, or a return visit. upgrade_shown: 63 in
+  30 days from 13 people. initiate_checkout: 2. purchase: 0, ever. Plans:
+  79 free, 1 pro (the owner's comp).
+
+**What this wave fixed.** (1) Every new free account now sees Free / Pro /
+Max full screen, once, right after it names itself — the owner's idea —
+with a small Continue with Free. At about 10–12 sign-ups a month that
+roughly doubles the people who see a price. (2) A reader in an app's
+browser can now press one button on /try or /auth to reopen the same page
+in Safari or Chrome, where Google sign-in works and the session lasts.
+
+**What remains.** Too little traffic; first-day-only use (1 in 7 come back
+on a second day); and checkout-to-paid is unmeasurable at 2 starts a month.
+
+**"If I keep posting organically, will someone pay now?"** Not reliably.
+A plans screen with a visible free option typically converts a low
+single-digit percent of viewers; at ~10 new accounts a month that is
+roughly 0.1–0.3 sales a month. A first sale is now possible on the day
+someone signs up, which it barely was before, but posting at today's
+volume (~1 sign-up a week) will not produce steady sales. The lever is
+more sign-ups (volume) and getting students back on day two, not price.
+
+**Owner decisions the evidence points to:**
+- **Free trial: yes, but small, and only after this screen.** Evidence: 2
+  checkout starts a month means a trial can only lift the last step, and
+  the bigger leak is that no one sees a price. Recommended (both auditors,
+  MILLION-PLAN market#7): a 7-day, card-required trial on the **yearly**
+  variant only, shown on the new plans step. It takes three changes in
+  one deploy: trial days on the Lemon Squeezy variant, `TRIAL_DAYS.pro=7`
+  (lib/plan.ts:503) and `'on_trial'` in `LIVE` (lib/subscription.ts:36),
+  held together by tests/trial-contract.test.ts:305-317. **Do not switch
+  the trial on in Lemon Squeezy first**: every trialist would arrive as
+  on_trial and stay Free. HANDOFF #no-trial records the switch was turned
+  off on purpose; this is the owner's call.
+- **Price: no change.** Nobody reaches a price to refuse it; there is no
+  price signal to act on.
+- **Free allowance (3 packs/month): no change.** It is not binding (most
+  accounts make 1 pack); tightening it creates no walls anyone hits.
+- **Measurement (owner step):** the production check constraint on
+  funnel_events still lacks first_study and checkout_intent; re-run
+  `db/funnel-events.sql`. Until then those events are re-filed as
+  page_view with refusal_code `ev_first_study` /
+  `ev_checkout_intent:pricing_page` (app/api/events/route.ts:417-466) —
+  query those, not zero.
+
+### (a) What shipped
+
+**onboarding-plans-step.** New `components/OnboardingPlans.tsx`, lazily
+loaded by `app/onboarding/page.tsx`: after the name saves, a `readPlan`
+says Free → a full-screen "Choose your plan" with Pro, Max and Free (phone
+order Pro, Max, Free), attributed CheckoutLinks, YearlyAlt and
+CheckoutTrust, and a sticky 44 px Continue with Free that goes to
+`?next=` or step 2. Paid, comped or an unread plan skip it; a named
+account never reaches it. Buy parts are held invisible and inert until
+the health check answers (no jump) and removed in an outage. 3 new keys
+in all ten locales. Before (implementer, main): name save → step 2, 0
+lemonsqueezy hrefs, no upgrade_shown; `?next=/pack/abc123` → straight to
+the pack. After, merged, 360x740: h1 "Choose your plan", 3 hrefs (Get Pro,
+$149.99/year, Get Max), each with `checkout[custom][user_id]`, `_blank`;
+Continue at 690–734 of 740, scrollWidth 360; events
+complete_registration → upgrade_shown:onboarding_plans (once) →
+page_view app_onboarding_step2 after Continue; `?next=` → /pack/abc123;
+TikTok UA target "" with the uid kept; plan=pro lands on step 2 with no
+hrefs. Implementer also: si translated, 320x568 Continue 518–562,
+initiate_checkout with refusal_code onboarding_plans on Get Pro.
+
+**webview-escape-signed-out.** `components/BrowserHint.tsx` offers the
+press whenever the reader is in a known app browser (`handsOff = kind !==
+null`); signed out it calls `leaveFor(escapeUrl(kind, href, UA))` on the
+tokenless Copy-link address, no /api/handoff; signed-in `handOff` is
+unchanged. `lib/webview-prepaint.ts` reserves the press's height in /auth's
+prepainted line under 40rem. Before (implementer, 16 cases): only × and
+Copy link. After, merged, 360x740: TikTok iOS "Open in Safari" (44 px)
+above Copy link, press → `x-safari-http://…/try?lang=en` and
+`…/auth?mode=signup&lang=en`; Instagram Android "Open in Chrome" →
+`intent://…#Intent;scheme=http;package=com.android.chrome;end`; Chrome
+Android no strip; 0 /api/handoff. Implementer also: CLS 0 in all cases
+incl. /auth at 6x CPU, Copy link's top 706 before and after hydration.
+
+### (b) Unverified
+
+- No real device: the escapes are captured and cancelled in headless
+  Chrome; the owner's 2026-09-28 device test is what says they open.
+- The no-jump hold on the plans step rests on how it is built and the
+  mutant tests; no walk measured it with a slow health answer.
+- si/hi at 320 px on the plans step; the panel's blank frame while its
+  chunk loads in a slow webview (reviewer note).
+- At ≥640 px in an app's browser Copy link moves sideways once.
+- Any funnel effect: none can be claimed yet.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided). **Anthropic credit:** health says
+ok; `npm run ai-spend` after a few days. Carried owner calls from
+Sessions 46–73, unchanged (incl. /upgrade's budget, now 237 B spare).
+
+New owner calls from w64:
+- **Free trial** (above): yearly-only 7-day card-required, three changes
+  in one deploy, never Lemon Squeezy first.
+- **Re-run `db/funnel-events.sql`** so first_study and checkout_intent
+  are accepted.
+- **Plans step leads with the monthly price** with the year as a link
+  under it; the brief said lead with the year (as /upgrade does). Confirm.
+- **voice-tutor's strip** now also offers the tokenless press; a
+  signed-in tutor user who presses it is signed out in the real browser.
+
+### (d) Next candidates
+
+1. **The measure handoff** (Session 64 (d) 1), w30–w64 (w64 from 11:07
+   UTC 10-20): read upgrade_shown where refusal_code='onboarding_plans'
+   against complete_registration, the first-pack rate against 7 of 10,
+   and webview /auth → complete_registration against 4 of 28.
+2. **Session 64–73 (d) 2–5 stand.**
+3. **Second-day return** — the lever behind the paywall that no wave has
+   pulled since the reminders.
+4. **Reviewers' notes, not acted on:**
+   - plans: preload the panel's chunk when the name form mounts (blank
+     frame after Saving…); `sticky bottom-0` on Continue has no test;
+     si/hi at 320 unwalked; aiDownNote says "subscribe now" while buttons
+     are hidden (same as home).
+   - escape: `data-auth-escape` is never removed from `<html>`, unlike
+     HINT_CLEAR_ATTR; the reused stuck sentence ends "you'll sign in there
+     once", slightly off for a signed-out reader; voice-tutor might want
+     `variant='return'`; tests/handoff and notes-webview-exit edited
+     outside the owned set (pins needed; signed-in guard still asserted).
+5. **Dropped by the w64 planner:** the free trial and the free allowance
+   (owner calls, above); the measurement note (above).
