@@ -36,6 +36,7 @@
  * `?billing=yearly` is already right, and anything else is "they didn't say".
  */
 import { billingNamed, type Billing } from "@/lib/checkout";
+import { addressCarriesSignIn } from "@/lib/auth-hint";
 
 /** On <html>: the link asked for the month and React has not caught up yet. */
 export const ASKED_ATTR = "data-billing-asked";
@@ -92,4 +93,45 @@ export function showAskedBilling(settled: Billing | null, host: Host = window): 
   const root = host.document.documentElement;
   if (settled === null && asksForMonthly(host.location.search)) root.setAttribute(ASKED_ATTR, "monthly");
   else root.removeAttribute(ASKED_ATTR);
+}
+
+/**
+ * On <html>: this address is finishing a sign-in, so the layout's "out" is a
+ * guess about to be wrong.
+ *
+ * app/upgrade/page.tsx draws a stranger's buy links in the server's HTML,
+ * shown on `data-auth="out"`, which app/layout.tsx stamps from storage before
+ * the first paint. The one reader that stamp is wrong for is the one arriving
+ * on `?code=` or `#access_token=`: no token is stored yet because the client
+ * has not read the address. This mark hides the links from them, as the page's
+ * own session read (./known-stranger) already refuses to call them a stranger.
+ */
+export const PENDING_ATTR = "data-auth-pending";
+
+/**
+ * The inline script that puts the mark up, run while the HTML is parsed. Plain
+ * ES5, and the same test as `addressCarriesSignIn` in lib/auth-hint.ts:
+ * tests/upgrade-first-paint-buy.test.ts runs both over the same addresses.
+ * Rendered whether or not there is a year; the links are drawn either way.
+ */
+export function signInPendingScript(): string {
+  return (
+    `(function(){try{var l=location,h=l.hash,f=new URLSearchParams(h.charAt(0)==="#"?h.slice(1):h);` +
+    `if(new URLSearchParams(l.search).has("code")||f.get("access_token")||f.has("error_description"))` +
+    `document.documentElement.setAttribute(${JSON.stringify(PENDING_ATTR)},"");}catch(e){}})();`
+  );
+}
+
+/**
+ * The same mark from a layout effect, for the page React drew itself, where no
+ * inline script runs; and off again once the session read has settled and no
+ * guessed link is left on the page.
+ */
+export function showSignInPending(
+  unread: boolean,
+  host: { location: { search: string; hash: string }; document: Host["document"] } = window,
+): void {
+  const root = host.document.documentElement;
+  if (unread && addressCarriesSignIn(host.location)) root.setAttribute(PENDING_ATTR, "");
+  else root.removeAttribute(PENDING_ATTR);
 }

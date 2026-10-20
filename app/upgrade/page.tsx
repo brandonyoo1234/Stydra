@@ -23,7 +23,9 @@ import { CheckoutLink, CopyCheckoutLink } from "@/components/CheckoutLink";
 import { CopyEmail } from "@/components/CopyEmail";
 import { SUPPORT_EMAIL } from "./tap-sizes";
 import { TrustLine } from "./trust-line";
-import { BILLING_PREPAINT_CSS, billingPrepaintScript, showAskedBilling } from "./billing-prepaint";
+import {
+  BILLING_PREPAINT_CSS, billingPrepaintScript, showAskedBilling, signInPendingScript, showSignInPending,
+} from "./billing-prepaint";
 import { restampAuthMark } from "./auth-mark";
 import { knownStranger } from "./known-stranger";
 import LoadFailed from "@/components/LoadFailed";
@@ -52,6 +54,24 @@ const SURFACE = "pricing_page";
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 const LINE = `1px solid ${S.border}`;
+
+/**
+ * The two halves of the guess the server's HTML is drawn on, before anybody
+ * has read the session.
+ *
+ * app/layout.tsx stamps `data-auth` on <html> before the first paint: "out"
+ * when storage holds no session token, "in" when it does, nothing at all when
+ * storage could not be read. ./billing-prepaint adds `data-auth-pending` when
+ * the address is finishing a sign-in, for which "out" is about to stop being
+ * true. A stranger's buy links are real links in the HTML, shown only on a
+ * plain "out"; the sleeping silhouette is shown everywhere else, so exactly
+ * one of the two stands. Literals, because Tailwind finds classes by reading
+ * source; the same pattern app/share/[share_id]/first-paint.ts draws its doors
+ * with. Once the session read settles, the branches below draw the truth and
+ * neither of these is on the page.
+ */
+const GUESS_OUT = "[html[data-auth=in]_&]:hidden [html:not([data-auth])_&]:hidden [html[data-auth-pending]_&]:hidden";
+const GUESS_IN = "[html[data-auth=out]:not([data-auth-pending])_&]:hidden";
 
 /**
  * The store behind `?plan=`, read the way lib/use-campaign-carry.ts reads the
@@ -280,6 +300,15 @@ export default function UpgradePage() {
   // has closed.
   const paying = plan !== null && planRank(plan) > planRank("free");
   const offering = signedOut || plan === null || plan === "free";
+  // Nothing has been heard from the session yet, and nothing has failed: the
+  // pass the server's HTML is, where the buy links are drawn on the layout's
+  // guess (GUESS_OUT above) beside the silhouette that stands for every other
+  // reader.
+  const unread = !signedOut && plan === null && !planFailed;
+  // The pending mark the inline script puts up on a hard load, put up on a
+  // client-side arrival too and taken off once the guess is over. See
+  // ./billing-prepaint.
+  useLayoutEffect(() => { showSignInPending(unread); }, [unread]);
 
   // Which of Pro's two prices this reader is being quoted. One boolean, read
   // by the price, the note under it, the discount line, the button's amount
@@ -336,6 +365,9 @@ export default function UpgradePage() {
   // an offer at all. The standing price is true of everyone.
   const proFirst = launchPriceLabel(pro.usd, proLabel);
   const proCta = proFirst ? `${t("landing.pricing.proCta")} · ${proFirst}` : t("landing.pricing.proCta");
+  // The same, for the month's copy of the card while `twin` stands.
+  const twinFirst = twin && launchPriceLabel(twin.usd, proLabel);
+  const twinCta = twinFirst ? `${t("landing.pricing.proCta")} · ${twinFirst}` : t("landing.pricing.proCta");
   // Max's card announces a first-month price too, so its button carries the
   // same number Pro's does. A discount stated on one card and withheld from
   // the button beside it reads as the smaller of the two offers.
@@ -396,6 +428,28 @@ export default function UpgradePage() {
   const buy = (paid: PaidPlan, label: string, className: string) => (
     <>
       {signedOut ? (
+        signupLink(paid, label, className, billing)
+      ) : (
+        <CheckoutLink plan={paid} userId={userId} email={email} billing={billing} surface={SURFACE} className={className}>
+          {label}
+        </CheckoutLink>
+      )}
+      {userId && (
+        <CopyCheckoutLink plan={paid} userId={userId} email={email} billing={billing} surface={SURFACE}
+          label={t("upgrade.payer.copy")} copied={t("upgrade.payer.copied")}
+          failed={t("upgrade.payer.failed")} note={t("upgrade.payer.note")} />
+      )}
+    </>
+  );
+
+  /**
+   * A signed-out reader's buy button: the account first, carrying the card and
+   * the period that was on screen.
+   *
+   * `view` marks one of the two copies drawn while `twin` stands, so the
+   * pre-paint stylesheet shows the one the address asked for.
+   */
+  const signupLink = (paid: PaidPlan, label: string, className: string, billing: Billing, view?: Billing) => (
         // The one press on this page that says "yes, that one, at that price",
         // and until now it produced no row at all: `initiate_checkout` is
         // fired inside CheckoutLink, which this branch never reaches, so the
@@ -409,22 +463,31 @@ export default function UpgradePage() {
         <Link
           href={signupPath(`/upgrade?plan=${paid}&billing=${billing}`)}
           className={className}
+          data-billing-view={view}
           onClick={() => track("checkout_intent", { value: firstPaymentUsd(listPriceUsd(paid, billing)), currency: "USD", refusalCode: SURFACE })}
         >
           {label}
         </Link>
-      ) : (
-        <CheckoutLink plan={paid} userId={userId} email={email} billing={billing} surface={SURFACE} className={className}>
-          {label}
-        </CheckoutLink>
-      )}
-      {userId && (
-        <CopyCheckoutLink plan={paid} userId={userId} email={email} billing={billing} surface={SURFACE}
-          label={t("upgrade.payer.copy")} copied={t("upgrade.payer.copied")}
-          failed={t("upgrade.payer.failed")} note={t("upgrade.payer.note")} />
-      )}
-    </>
   );
+
+  /**
+   * The same links in the server's HTML, for the reader the layout's script
+   * guessed has no account (GUESS_OUT): pressable from the first paint rather
+   * than from the end of the session read, which on a slow phone is seconds
+   * later. Drawn only on the unread pass and hidden for every other guess, so
+   * a subscriber is never shown one; once the read settles, `buy` draws the
+   * real answer in the same place. A press before hydration goes to signup
+   * without its `checkout_intent` row: nothing is listening yet.
+   *
+   * Twice while `twin` stands, each copy carrying its own period, so a reader
+   * who asked for the month is not sent off with the year.
+   */
+  const guessBuy = (paid: PaidPlan, label: string, monthly: string, className: string) => unread && (twin ? (
+    <>
+      {signupLink(paid, label, `${className} ${GUESS_OUT}`, "yearly", "yearly")}
+      {signupLink(paid, monthly, `${className} ${GUESS_OUT}`, "monthly", "monthly")}
+    </>
+  ) : signupLink(paid, label, `${className} ${GUESS_OUT}`, billing));
 
   /**
    * Monthly or yearly, where there is a year to choose.
@@ -477,7 +540,7 @@ export default function UpgradePage() {
    */
   const skeleton = (cta: string, price: string, primary: boolean, view?: Billing) => (
     <span role="button" aria-disabled="true" aria-busy={!planFailed || undefined} data-billing-view={view}
-      className={`${primary ? primaryClass : ghostClass} opacity-60 select-none`}>
+      className={`${primary ? primaryClass : ghostClass} opacity-60 select-none${unread ? ` ${GUESS_IN}` : ""}`}>
       {cta} · {price} {t("landing.pricing.perMonth")}
     </span>
   );
@@ -695,6 +758,7 @@ export default function UpgradePage() {
           {plan === "pro" && currentPill}
           {!signedOut && plan === null && skeleton(t("landing.pricing.proCta"), proPrice, true, twin ? "yearly" : undefined)}
           {twin && skeleton(t("landing.pricing.proCta"), twin.price, true, "monthly")}
+          {guessBuy("pro", proCta, twinCta, primaryClass)}
           {payerReserve}
           {(signedOut || plan === "free") && buy("pro", proCta, primaryClass)}
           {offering && objections}
@@ -712,6 +776,7 @@ export default function UpgradePage() {
         <>
           {plan === "max" && currentPill}
           {!signedOut && plan === null && skeleton(t("landing.pricing.maxCta"), t("landing.pricing.priceMax"), false)}
+          {guessBuy("max", maxCta, maxCta, ghostClass)}
           {payerReserve}
           {(signedOut || plan === "free") && buy("max", maxCta, ghostClass)}
           {/* Anybody already paying goes through the portal, which prorates
@@ -738,6 +803,9 @@ export default function UpgradePage() {
           because without one the page has a single period to open on. */}
       {YEARLY_AVAILABLE && <style dangerouslySetInnerHTML={{ __html: BILLING_PREPAINT_CSS }} />}
       {YEARLY_AVAILABLE && <script dangerouslySetInnerHTML={{ __html: billingPrepaintScript() }} />}
+      {/* Whether the address is finishing a sign-in, before the guessed buy
+          links below are painted: with or without a year. */}
+      <script dangerouslySetInnerHTML={{ __html: signInPendingScript() }} />
       <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 py-4 sm:py-6">
         {/* The bar's height on a phone is the tallest thing in it, and the
             only thing in it in the server's HTML is this 36 px mark: the
@@ -781,12 +849,14 @@ export default function UpgradePage() {
             screen in Spanish, French and German and wrapping is what keeps
             the page from scrolling sideways. The narrower padding on a phone
             is what gives the wordmark its room back in four of those cells. */}
-        {signedOut && (
+        {/* And the same pair in the server's HTML, on the layout's guess, the
+            way the cards' buy links are drawn (`guessBuy`). */}
+        {(signedOut || unread) && (
           <>
-            <Link href={signInHref("/upgrade")} className="btn-ghost min-w-min px-4 py-2 text-sm max-sm:px-3 min-[360px]:whitespace-nowrap">
+            <Link href={signInHref("/upgrade")} className={`btn-ghost min-w-min px-4 py-2 text-sm max-sm:px-3 min-[360px]:whitespace-nowrap ${signedOut ? "" : GUESS_OUT}`}>
               {t("common.signIn")}
             </Link>
-            <Link href={signupPath("/upgrade")} className="btn-ghost min-w-min px-4 py-2 text-sm max-sm:px-3 min-[360px]:whitespace-nowrap">
+            <Link href={signupPath("/upgrade")} className={`btn-ghost min-w-min px-4 py-2 text-sm max-sm:px-3 min-[360px]:whitespace-nowrap ${signedOut ? "" : GUESS_OUT}`}>
               {t("share.signUpFree")}
             </Link>
           </>
