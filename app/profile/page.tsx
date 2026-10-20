@@ -119,6 +119,75 @@ export default function ProfilePage() {
       setEmail(userData.user.email ?? "");
       setUserId(uid);
 
+      // Everything below the profile row needs only `uid`, not the row, so the
+      // packs, the streak and the badge counts are asked for here, beside it,
+      // rather than one after another behind it: on a phone with a few hundred
+      // milliseconds a round trip, the queue was most of the time Profile took
+      // to open. Each is still awaited where it always was, so what the screen
+      // shows, and in what order, is unchanged — including every way it fails.
+      // See tests/profile-parallel-reads.test.ts.
+      //
+      // Two columns rather than every pack in full: the count of packs, the
+      // cards inside them, and — since the mastery count below is per card and
+      // therefore per deck — the id to group those cards by.
+      // Paged: XP and the level badge are computed from the cards this
+      // returns, and a level that quietly drops on a big account is the one
+      // number on this screen a student would notice and not believe.
+      const packsP = fetchAllRows<{ id: number; flashcards: unknown }>(() =>
+        supabase.from("packs").select("id, flashcards").eq("user_id", uid), "id",
+      );
+
+      // The same one read also says the best run there has been, which is what
+      // a streak badge is for: the flame and "Day streak" are today's number,
+      // and a badge is a thing that was reached.
+      const streaksP = getStreaks(supabase, uid);
+
+      // Mastery + collaboration for achievements.
+      //
+      // Both used to be `count: "exact", head: true` — the number of rows in a
+      // table, which is not the number of the thing the badge is about. A
+      // mastered card is a card: db/one-row-per-key.sql has been applied and
+      // stops a new duplicate on (user, pack, card), but uniqueness was never
+      // the whole distance between a row and a card — a deck regenerated
+      // shorter leaves rows pointing past its end, an edited-blank card keeps
+      // its rating, and a deleted pack leaves its ratings behind. A joined pack
+      // is a pack: `pack_members` carries its own unique key on (pack_id,
+      // user_id) and a membership still outlives the pack it is in — see
+      // lib/pack-members.ts, which de-dupes the member list anyway, for the
+      // reason a screen cannot lean on a key it was not deployed with.
+      //
+      // The dashboard counts both as things, so before this the same account
+      // read "9/14 badges" here and "8/14" there, with `master_25` unlocked on
+      // one screen and locked on the other. These now go through the functions
+      // that screen goes through.
+      const restP = Promise.all([
+        // Paged, not capped: the reason this was a server-side count was
+        // PostgREST's silent 1000-row limit, which would have pinned "cards
+        // mastered" at 1000 for the students proudest of the number.
+        // `fetchAllRows` is what /weak-spots reads the same table with.
+        fetchAllRows<{ pack_id: number; card_index: number }>(() =>
+          supabase.from("card_progress")
+            .select("pack_id, card_index")
+            .eq("user_id", uid)
+            .eq("ease", "easy"), "id",
+        ),
+        // Paged for the same reason as the read above it, and for one more: the
+        // `in` list built from these rows was let past the URL-length guard in
+        // tests/paged.test.ts on the grounds that a pack id is short and this
+        // list is bounded — and the bound was this read's own 1000-row cap.
+        fetchAllRows<{ pack_id: number }>(() =>
+          supabase.from("pack_members").select("pack_id").eq("user_id", uid), "id",
+        ),
+      ]);
+
+      // A failed profile or packs read returns before the later of these are
+      // awaited, and a promise nobody awaits that then rejects is an unhandled
+      // rejection. The awaits below still see the rejection and throw into
+      // load()'s own catch; these only stop the abandoned ones being reported.
+      packsP.catch(() => {});
+      streaksP.catch(() => {});
+      restP.catch(() => {});
+
       // The four fields this screen shows. `*` sent the browser the whole
       // profile row, which is where the Lemon Squeezy columns live —
       // plan_subscription_id, plan_updated_at, the customer id. None of them
@@ -164,16 +233,7 @@ export default function ProfilePage() {
 
       }
 
-      // Two columns rather than every pack in full: the count of packs, the
-      // cards inside them, and — since the mastery count below is per card and
-      // therefore per deck — the id to group those cards by.
-      // Paged: XP and the level badge are computed from the cards this
-      // returns, and a level that quietly drops on a big account is the one
-      // number on this screen a student would notice and not believe.
-      const { rows: packsData, complete: packsComplete, error: packsError } =
-        await fetchAllRows<{ id: number; flashcards: unknown }>(() =>
-          supabase.from("packs").select("id, flashcards").eq("user_id", uid), "id",
-        );
+      const { rows: packsData, complete: packsComplete, error: packsError } = await packsP;
       if (!alive) return;
       if (packsError || !packsComplete) {
         console.error("[profile] couldn't load the packs:", packsError ?? "incomplete");
@@ -190,52 +250,14 @@ export default function ProfilePage() {
       // `null` when the read failed, and it stays null rather than becoming a
       // zero. This screen is where a student comes to look at what they have
       // built; the one thing it must not do is tell them it is gone.
-      //
-      // The same one read also says the best run there has been, which is what
-      // a streak badge is for: the flame and "Day streak" are today's number,
-      // and a badge is a thing that was reached.
-      const streaks = await getStreaks(supabase, uid);
+      const streaks = await streaksP;
       if (!alive) return;
       setStreak(streaks ? streaks.current : null);
       setBestStreak(streaks ? streaks.best : 0);
 
-      // Mastery + collaboration for achievements.
-      //
-      // Both used to be `count: "exact", head: true` — the number of rows in a
-      // table, which is not the number of the thing the badge is about. A
-      // mastered card is a card: db/one-row-per-key.sql has been applied and
-      // stops a new duplicate on (user, pack, card), but uniqueness was never
-      // the whole distance between a row and a card — a deck regenerated
-      // shorter leaves rows pointing past its end, an edited-blank card keeps
-      // its rating, and a deleted pack leaves its ratings behind. A joined pack
-      // is a pack: `pack_members` carries its own unique key on (pack_id,
-      // user_id) and a membership still outlives the pack it is in — see
-      // lib/pack-members.ts, which de-dupes the member list anyway, for the
-      // reason a screen cannot lean on a key it was not deployed with.
-      //
-      // The dashboard counts both as things, so before this the same account
-      // read "9/14 badges" here and "8/14" there, with `master_25` unlocked on
-      // one screen and locked on the other. These now go through the functions
-      // that screen goes through.
-      const [easyRes, membersRes] = await Promise.all([
-        // Paged, not capped: the reason this was a server-side count was
-        // PostgREST's silent 1000-row limit, which would have pinned "cards
-        // mastered" at 1000 for the students proudest of the number.
-        // `fetchAllRows` is what /weak-spots reads the same table with.
-        fetchAllRows<{ pack_id: number; card_index: number }>(() =>
-          supabase.from("card_progress")
-            .select("pack_id, card_index")
-            .eq("user_id", uid)
-            .eq("ease", "easy"), "id",
-        ),
-        // Paged for the same reason as the read above it, and for one more: the
-        // `in` list built from these rows was let past the URL-length guard in
-        // tests/paged.test.ts on the grounds that a pack id is short and this
-        // list is bounded — and the bound was this read's own 1000-row cap.
-        fetchAllRows<{ pack_id: number }>(() =>
-          supabase.from("pack_members").select("pack_id").eq("user_id", uid), "id",
-        ),
-      ]);
+      // Mastery + collaboration for achievements — asked for beside the
+      // profile row above; see `restP` there.
+      const [easyRes, membersRes] = await restP;
       if (!alive) return;
 
       // `ease` is the server's word for it — the filter above — so the rows

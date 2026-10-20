@@ -310,7 +310,10 @@ test("an unknown calendar has no best run", () => {
   const dashboard = withoutComments(src("app/dashboard/page.tsx"));
   assert.match(dashboard, /const bestStreak = useMemo\(\s*\(\) => \(studiedDates \? bestStreakFromDays\(\[\.\.\.studiedDates\]\) : 0\),\s*\[studiedDates\],\s*\);/);
   const profile = withoutComments(src("app/profile/page.tsx"));
-  assert.match(profile, /const streaks = await getStreaks\(supabase, uid\);/);
+  // Started beside the profile row and awaited where it always was — see
+  // tests/profile-parallel-reads.test.ts — so it is the same one read either way.
+  assert.match(profile, /const streaksP = getStreaks\(supabase, uid\);/);
+  assert.match(profile, /const streaks = await streaksP;/);
   assert.match(profile, /setStreak\(streaks \? streaks\.current : null\);/, "the flame keeps the current streak");
   assert.match(profile, /setBestStreak\(streaks \? streaks\.best : 0\);/);
   assert.equal([...profile.matchAll(/\.best\b/g)].length, 1, "the best run goes into its own state and nowhere else");

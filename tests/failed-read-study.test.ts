@@ -601,7 +601,34 @@ const PAGED_CALL = new RegExp(`\\b(?:${PAGERS.join("|")})\\s*[<(]`, "g");
  * difference between looking for `packsRes.complete` and looking for
  * `packsComplete`.
  */
-type PagedRead = { rel: string; at: number; line: number; result: string; bare: boolean };
+type PagedRead = { rel: string; at: number; line: number; result: string; bare: boolean; from?: number };
+
+/**
+ * Where a read started early is finally awaited.
+ *
+ * /profile asks for its packs, its streak and its badge counts beside the
+ * profile row rather than behind it, so those calls are held in a name —
+ * `const packsP = fetchAllRows(…)` — and the result is bound further down, at
+ * `const { …, complete: packsComplete } = await packsP;`. That binding is the
+ * one that matters, so this finds it and hands it to the same shapes as a call
+ * awaited in place. `end` is where the binding stops, which is where a use of a
+ * destructured flag has to be looked for from: the binding itself names it.
+ * Null when the name is never awaited in one of those shapes, which reads as a
+ * read nothing here can follow.
+ */
+function heldBinding(code: string, name: string, from: number):
+  { fields?: string; names?: string; direct?: string; end: number } | null {
+  const held = name.replace(/\$/g, "\\$");
+  const re = new RegExp(`const\\s*(?:\\{([^}]*)\\}|\\[([^\\]]*)\\]|([\\w$]+))\\s*=\\s*await\\s+${held}\\s*;`, "g");
+  re.lastIndex = from;
+  const m = re.exec(code);
+  if (!m) return null;
+  return { fields: m[1], names: m[2], direct: m[3], end: m.index + m[0].length };
+}
+
+/** `const name =` and nothing else just before `at`: a promise held, not awaited. */
+const heldName = (code: string, at: number) =>
+  code.slice(Math.max(0, at - 300), at).match(/const\s+([\w$]+)\s*=\s*$/)?.[1] ?? null;
 
 /**
  * How many top-level commas of the bracketed list opening at `open` fall before
@@ -645,8 +672,12 @@ function slot(code: string, at: number): string | null {
   const { index, end } = element(code, code.indexOf("[", call), at);
   // A `Promise.all` that closed before this call is a different one.
   if (end < at) return null;
-  const head = code.slice(Math.max(0, call - 300), call).match(/const\s*\[([^\]]*)\]\s*=\s*await\s*$/);
-  return head ? head[1].split(",").map((n) => n.trim())[index] ?? null : null;
+  const head = code.slice(Math.max(0, call - 300), call).match(/const\s*\[([^\]]*)\]\s*=\s*await\s*$/)?.[1];
+  // Or held in a name and destructured where it is awaited — /profile's
+  // `const restP = Promise.all([…])` … `const [easyRes, membersRes] = await restP;`.
+  const held = heldName(code, call);
+  const names = head ?? (held ? heldBinding(code, held, end)?.names : undefined);
+  return names !== undefined ? names.split(",").map((n) => n.trim())[index] ?? null : null;
 }
 
 /**
@@ -688,7 +719,8 @@ function flagName(fields: string): string | null {
  * in it — so three of them could stop being checked without a word from this
  * suite.
  *
- * Three binding shapes, each of them optionally through `THROUGH`, which is all
+ * Three binding shapes, each of them optionally through `THROUGH`, and each of
+ * them also where a call started early is awaited (`heldBinding`), which is all
  * the app writes. A call bound some fourth way comes back as `?` and fails, on
  * purpose: a result nothing here can name is a result nothing here can follow.
  */
@@ -702,6 +734,21 @@ function pagedReadsIn(code: string, rel: string): PagedRead[] {
     // `const { rows, complete } = await fetchAllRows(…)` — the flag arrives in
     // scope under its own name, with nothing to qualify it with.
     const fields = before.match(new RegExp(`const\\s*\\{([^}]*)\\}\\s*=\\s*${THROUGH}`))?.[1];
+    // `const packsP = fetchAllRows(…)`, awaited further down in one of the two
+    // shapes above. A Promise.all held this way is `slot`'s to follow.
+    const held = heldName(code, m.index);
+    const later = held ? heldBinding(code, held, m.index) : null;
+    if (later && (later.direct !== undefined || later.fields !== undefined)) {
+      out.push({
+        rel,
+        at: m.index,
+        line: before.split("\n").length,
+        bare: later.fields !== undefined,
+        from: later.end,
+        result: later.direct ?? flagName(later.fields ?? "") ?? "?",
+      });
+      continue;
+    }
     out.push({
       rel,
       at: m.index,
@@ -722,7 +769,7 @@ function checks(code: string, r: PagedRead): boolean {
   if (r.result === "?") return false;
   // Destructured: the name is in scope on its own, so what has to be shown is a
   // use of it after the call rather than a use qualified by a result name.
-  if (r.bare) return new RegExp(`\\b${r.result}\\b`).test(code.slice(closeParen(code, code.indexOf("(", r.at))));
+  if (r.bare) return new RegExp(`\\b${r.result}\\b`).test(code.slice(r.from ?? closeParen(code, code.indexOf("(", r.at))));
   return new RegExp(`\\b${r.result}\\.complete\\b`).test(code);
 }
 
@@ -878,6 +925,26 @@ test("the shapes a paged read is bound in, including the one that is not bound",
   // would be handed back as the name holding this one's result.
   const after = 'const [aRes, bRes] = await Promise.all([f(), g()]);\nreturn [await fetchAllRows<Row>(() => q, "id")];';
   assert.equal(one(after).result, "?");
+
+  // Started early and awaited further down, which is how /profile asks for its
+  // reads beside the profile row. The binding at the `await` is the one that
+  // names the flag, and a destructured flag has to be used after that binding —
+  // the binding itself names it, so looking from the call would always pass.
+  const heldFields = 'const p = fetchAllRows<Row>(() => q, "id");\np.catch(() => {});\nconst { rows: packsData, complete: packsComplete } = await p;\nif (!packsComplete) fail();';
+  assert.equal(one(heldFields).result, "packsComplete");
+  assert.ok(checks(heldFields, one(heldFields)));
+  const heldIgnored = 'const p = fetchAllRows<Row>(() => q, "id");\nconst { rows: packsData, complete: packsComplete } = await p;\nsetPacks(packsData);';
+  assert.equal(checks(heldIgnored, one(heldIgnored)), false, "a held read's flag counted as checked by the line that binds it");
+  const heldDirect = 'const p = fetchAllRows<Row>(() => q, "id");\nconst res = await p;\nif (!res.complete) fail();';
+  assert.equal(one(heldDirect).result, "res");
+  const heldAll = 'const restP = Promise.all([\n  f(),\n  fetchAllRows<Row>(() => q, "id"),\n]);\nrestP.catch(() => {});\nconst [aRes, bRes] = await restP;\nif (!bRes.complete) fail();';
+  assert.equal(one(heldAll).result, "bRes");
+  assert.ok(checks(heldAll, one(heldAll)));
+  // Held and never awaited in a shape this follows is not followed.
+  const heldLost = 'const p = fetchAllRows<Row>(() => q, "id");\np.then((r) => setRows(r.rows));';
+  assert.equal(one(heldLost).result, "?");
+  const heldAllLost = 'const restP = Promise.all([\n  fetchAllRows<Row>(() => q, "id"),\n]);\nrestP.then(use);';
+  assert.equal(one(heldAllLost).result, "?");
 
   // A helper named in prose is not a call. Every docblock in lib/paged.ts and
   // half of them in this file would otherwise read as one.
