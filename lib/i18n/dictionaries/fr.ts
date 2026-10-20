@@ -1297,6 +1297,9 @@ const fr: Dictionary = {
     streakDays: { one: "🔥 Série de {count} jour. La journée est validée.", other: "🔥 Série de {count} jours. La journée est validée." },
     streakMilestone: { one: "{count} jour de suite. C’est une vraie série.", other: "{count} jours de suite. C’est une vraie série." },
     streakBack: "Content de vous revoir. Jour 1 d’une nouvelle série.",
+    // w65 review-finish-offer: the one Pro line on the daily review's
+    // finish, for a free account; both numbers from PLAN_CARDS.
+    finishOffer: "Avec Pro, chaque paquet est créé avec {cards} cartes au lieu de {free}, et le tuteur IA n’a pas de limite mensuelle.",
   },
   quiz: {
     pickTitle: "Teste-toi",

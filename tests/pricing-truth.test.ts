@@ -374,6 +374,11 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   // one-time plans step (components/OnboardingPlans.tsx) is shown: free only.
   // It withholds nothing: "Continue with Free" is always on screen.
   { file: "app/onboarding/page.tsx", withholds: null },
+  // The daily review reads the plan beside its other reads to decide one thing:
+  // whether its finish ends on one Pro line (components/ReviewFinishOffer.tsx),
+  // which it does for a free account only. Nothing is withheld: the review runs
+  // the same on every plan.
+  { file: "app/review/page.tsx", withholds: null },
 ];
 
 const COMPARES_PLAN = /\bplan\w*\s*[!=]==\s*"(free|pro|max)"/;

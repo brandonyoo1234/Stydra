@@ -281,9 +281,9 @@ test("/review deals from rows that have been through the outbox, both boxes, and
   const load = REVIEW.slice(REVIEW.indexOf("async function load()"), REVIEW.indexOf("load().catch("));
   assert.ok(load.length > 500, "could not find /review's load");
   // The box as it stood when the reads left, read where they are started...
-  assert.match(load, /const readAll = async \(uid: string\) => \{\s*const waiting = readOutbox\(uid\);\s*const \[packsRes, progressRes, exams\] = await Promise\.all\(/);
-  assert.match(load, /return \{ packsRes, progressRes, exams, waiting \};/);
-  assert.match(load, /const \{ packsRes, progressRes, exams, waiting \} = await reads\(userData\.user\.id\);/);
+  assert.match(load, /const readAll = async \(uid: string\) => \{\s*const waiting = readOutbox\(uid\);\s*const \[packsRes, progressRes, exams, planRead\] = await Promise\.all\(/);
+  assert.match(load, /return \{ packsRes, progressRes, exams, waiting, planRead \};/);
+  assert.match(load, /const \{ packsRes, progressRes, exams, waiting, planRead \} = await reads\(userData\.user\.id\);/);
   // ...and the box as it stands when they are back, both laid over the rows.
   assert.match(load, /const known = withQueuedRatings\(progress, waiting, readOutbox\(userData\.user\.id\)\);/);
   const merged = load.indexOf("const known = withQueuedRatings(");

@@ -1386,6 +1386,9 @@ const ko: Dictionary = {
     streakDays: { other: "🔥 {count}일 연속. 오늘은 확정됐습니다." },
     streakMilestone: { other: "{count}일 연속. 진짜 연속 기록입니다." },
     streakBack: "다시 만나서 반갑습니다. 새 연속 기록의 1일째입니다.",
+    // w65 review-finish-offer: the one Pro line on the daily review's
+    // finish, for a free account; both numbers from PLAN_CARDS.
+    finishOffer: "Pro에서는 모든 팩이 {free}장이 아닌 플래시카드 {cards}장으로 만들어지고, AI 튜터에 월 사용량 제한이 없습니다.",
   },
   quiz: {
     pickTitle: "스스로 퀴즈 풀기",

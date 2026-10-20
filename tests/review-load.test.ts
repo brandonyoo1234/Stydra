@@ -46,6 +46,7 @@ import { dropRating, pending, queueRating, readOutbox, withQueuedRatings } from 
 import { scheduledElsewhereOf } from "../lib/finish-next-review";
 import { reviewEmptyOf } from "../lib/review-empty";
 import { toEase } from "../lib/spaced-repetition";
+import { readPlan } from "../lib/profile";
 
 const HOST = "https://review-load.supabase.co";
 const AUTH_KEY = "sb-reviewload-auth-token";
@@ -221,7 +222,7 @@ const LOAD = (() => {
   return `async function load() ${block(PAGE, PAGE.indexOf("{", at))}`;
 })();
 
-const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere", "setCaughtUp", "setDealKey"];
+const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere", "setCaughtUp", "setDealKey", "setEmail", "setPlan"];
 const NAMES = [
   "alive", "supabase", "MOCK_QUEUE", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console",
   "readStudyPacks", "fetchAllRows", "readExamDatesResult", "studyableCards", "buildReviewQueue", "localDateKey",
@@ -245,6 +246,8 @@ const NAMES = [
   // The exam dates under the deal on screen, which a quiet run falls back to
   // when its own exam read fails (tests/review-quiet-exam-dates.test.ts).
   "heldExams",
+  // The plan, read beside the rest for the finish's one offer (lib/profile.ts).
+  "readPlan",
   ...SETTERS,
 ];
 
@@ -282,7 +285,7 @@ async function review(
     buildReviewQueue, localDateKey,
     unseenBeyond, withRatedHere, ratedHere: { current: [] },
     readOutbox, withQueuedRatings, scheduledElsewhereOf, reviewEmptyOf, toEase,
-    quietRun: quiet, shown: { current: shown }, touched, sameCards, heldExams: { current: new Map() },
+    quietRun: quiet, shown: { current: shown }, touched, sameCards, heldExams: { current: new Map() }, readPlan,
     console: { error: (...a: unknown[]) => { errors.push(a); } },
   };
   for (const s of SETTERS) values[s] = (v: unknown) => { (set[s] ??= []).push(v); };

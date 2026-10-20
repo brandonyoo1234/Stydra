@@ -39,13 +39,13 @@ const LOAD = (() => {
   return `async function load() ${block(PAGE, PAGE.indexOf("{", at))}`;
 })();
 
-const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere", "setCaughtUp", "setDealKey"];
+const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere", "setCaughtUp", "setDealKey", "setEmail", "setPlan"];
 const NAMES = [
   "alive", "supabase", "MOCK_QUEUE", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console",
   "readStudyPacks", "fetchAllRows", "readExamDatesResult", "studyableCards", "buildReviewQueue", "localDateKey",
   "unseenBeyond", "withRatedHere", "ratedHere", "readOutbox", "withQueuedRatings",
   "scheduledElsewhereOf", "reviewEmptyOf", "toEase",
-  "quietRun", "shown", "touched", "sameCards", "heldExams",
+  "quietRun", "shown", "touched", "sameCards", "heldExams", "readPlan",
   ...SETTERS,
 ];
 
@@ -127,6 +127,8 @@ function page() {
       unseenBeyond, withRatedHere, ratedHere: { current: [] },
       readOutbox, withQueuedRatings, scheduledElsewhereOf, reviewEmptyOf, toEase,
       quietRun: quiet, shown, touched, sameCards, heldExams,
+      // The plan read beside the rest (the finish's offer); not what this file is about.
+      readPlan: async () => "free",
       console: { error: (...a: unknown[]) => { errors.push(a); } },
     };
     for (const s of SETTERS) values[s] = (v: unknown) => { (set[s] ??= []).push(v); };

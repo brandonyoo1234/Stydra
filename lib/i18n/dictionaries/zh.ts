@@ -1260,6 +1260,9 @@ const zh: Dictionary = {
     streakDays: { other: "🔥 连续 {count} 天。今天已计入。" },
     streakMilestone: { other: "连续 {count} 天。这是真正的连续记录。" },
     streakBack: "欢迎回来。新一轮连续记录的第 1 天。",
+    // w65 review-finish-offer: the one Pro line on the daily review's
+    // finish, for a free account; both numbers from PLAN_CARDS.
+    finishOffer: "Pro 版的每个卡组都会生成 {cards} 张卡片，而不是 {free} 张，AI 导师也没有每月上限。",
   },
   quiz: {
     pickTitle: "来测测自己",

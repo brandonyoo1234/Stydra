@@ -25,6 +25,10 @@ import { scheduledElsewhereOf, type ScheduledElsewhere } from "@/lib/finish-next
 import { reviewEmptyOf, type ReviewEmpty } from "@/lib/review-empty";
 import { reviewDayLabel } from "@/lib/next-review";
 import { toEase } from "@/lib/spaced-repetition";
+import { readPlan } from "@/lib/profile";
+import { checkoutPending } from "@/lib/plan-refresh";
+import { paidArrivalStands } from "@/lib/paid-arrival";
+import { ReviewFinishOffer } from "@/components/ReviewFinishOffer";
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
  * and one they have, which is the pair worth looking at. Same affordance the
@@ -53,6 +57,10 @@ const MOCK_QUEUE: SessionCard[] = [
 export default function ReviewPage() {
   const { t, locale } = useI18n();
   const [userId, setUserId] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  // The plan, for the one offer on the finish. Null until read, and for a
+  // read that failed: an unknown plan is offered nothing.
+  const [plan, setPlan] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<SessionCard[]>([]);
   // The queue the session is given: the one dealt, without the cards a rating
@@ -181,6 +189,15 @@ export default function ReviewPage() {
   // Held here rather than inside the session, because the Retry below is
   // what destroys the session. See `useSessionWarnings`.
   const warnings = useSessionWarnings();
+  // A purchase this browser saw go through and no read has caught up with:
+  // the plan still says Free, and selling it again is a second subscription
+  // (lib/plan-refresh.ts, as the home asks it).
+  const pending = useMemo(() => checkoutPending(paidArrivalStands(userId), plan), [userId, plan]);
+  // Every reminder sends a student here, so a free student finishing a second
+  // session is the likeliest buyer this app meets, and this finish named no
+  // price. One offer, to a free plan read and nobody else: a failed read
+  // (null), a paid plan or a pending purchase is offered nothing.
+  const offersUpgrade = plan === "free" && !pending;
 
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
@@ -212,7 +229,7 @@ export default function ReviewPage() {
         // empty its entry in between, while the read still carries the row
         // from before the write. No request: the box is localStorage.
         const waiting = readOutbox(uid);
-        const [packsRes, progressRes, exams] = await Promise.all([
+        const [packsRes, progressRes, exams, planRead] = await Promise.all([
           // Owned packs and joined ones, newest first — see lib/study-packs.ts.
           // The progress read below is the whole account's, so a `packs` read
           // filtered to `user_id` was the narrower half of a join, and every card
@@ -246,8 +263,13 @@ export default function ReviewPage() {
           // already has, not that empty Map: see `heldExams`.
           readExamDatesResult(supabase, uid).then((read) =>
             quietRun && !read.ok ? heldExams.current : read.dates),
+          // The plan, for the finish's offer and nothing else, so it cannot
+          // fail the load either: through readPlan (one profiles row, read and
+          // never written), and a read that fails or throws is null, which
+          // offers nothing.
+          readPlan(supabase, uid).catch(() => null),
         ]);
-        return { packsRes, progressRes, exams, waiting };
+        return { packsRes, progressRes, exams, waiting, planRead };
       };
       // Started now, beside the session check below, not after it. This is the
       // screen a reminder opens, cold, on a phone: the three reads used to wait
@@ -288,12 +310,15 @@ export default function ReviewPage() {
         if (!quietRun) setLoading(false);
         return;
       }
-      if (!quietRun) setUserId(userData.user.id);
+      if (!quietRun) {
+        setUserId(userData.user.id);
+        setEmail(userData.user.email ?? null);
+      }
 
       // The reads started above when the stored session named this same
       // student; started here, as they always were, when it named nobody or
       // somebody else.
-      const { packsRes, progressRes, exams, waiting } = await reads(userData.user.id);
+      const { packsRes, progressRes, exams, waiting, planRead } = await reads(userData.user.id);
       if (!alive) return;
 
       // supabase-js reports a dropped connection in `error`, not by throwing,
@@ -309,11 +334,15 @@ export default function ReviewPage() {
       // deal a shorter one over it. And a card rated while the rows were on
       // their way makes this the student's place, which no return deals over.
       if (quietRun && (failed || touched.current)) return;
-      if (quietRun) setUserId(userData.user.id);
+      if (quietRun) {
+        setUserId(userData.user.id);
+        setEmail(userData.user.email ?? null);
+      }
 
       heldExams.current = exams;
       setExamDates(exams);
       setLoadFailed(!!packsRes.error || !packsRes.complete || !progressRes.complete);
+      setPlan(planRead);
 
       setStudyPack(packsRes.rows.find((p) => studyableCards(p).length > 0) ?? null);
 
@@ -604,6 +633,7 @@ export default function ReviewPage() {
           // A quiz, and the weak spots after a Forgot, beside the way out on
           // the finish: what the caught-up screen above already offers.
           nextSteps
+          finishOffer={offersUpgrade && userId ? <ReviewFinishOffer userId={userId} email={email} /> : undefined}
         />
       </main>
     </div>

@@ -117,6 +117,7 @@ export function ReviewSession({
   examDates,
   onRated,
   nextSteps = false,
+  finishOffer,
 }: {
   userId: string | null;
   cards: SessionCard[];
@@ -232,6 +233,15 @@ export function ReviewSession({
    * its cards are not one pack's day. See lib/review-next-steps.ts.
    */
   nextSteps?: boolean;
+  /**
+   * The page's one offer for the finish (/review's free account: a Pro line,
+   * components/ReviewFinishOffer.tsx). Drawn only on a session that ran to
+   * its end with at least one rating kept (`offerShown`), never on a pause,
+   * and last on the panel, under the way back, so the day, the calendar, the
+   * way out of an app's browser and the reminder ask stay where they are.
+   * /weak-spots passes nothing.
+   */
+  finishOffer?: ReactNode;
 }) {
   const { t, locale } = useI18n();
   const [session, setSession] = useState(START);
@@ -851,6 +861,10 @@ export function ReviewSession({
   const stepsOffered = nextSteps && ended;
   const quizPack = stepsOffered ? quizPackFor(cards, examDates, localDateKey()) : null;
   const weakSpots = stepsOffered && leftOnForgot(session.again, rescued);
+  // The page's offer, on a real finish only: the session's own end, not a
+  // pause, and a rating the database kept. A session whose every write failed
+  // has nothing to show for it, and a price under that is the wrong ask.
+  const offerShown = ended && !paused && landed.length > 0;
 
   if (finished) {
     return (
@@ -1075,6 +1089,7 @@ export function ReviewSession({
               {t("review.backToDashboardArrow")}
             </a>
           </div>
+          {offerShown && finishOffer}
         </div>
       </>
     );

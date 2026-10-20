@@ -1302,6 +1302,9 @@ const si: Dictionary = {
     streakDays: { one: "🔥 දින {count} අඛණ්ඩ පෙළ. අද ලකුණු කර ඇත.", other: "🔥 දින {count} අඛණ්ඩ පෙළ. අද ලකුණු කර ඇත." },
     streakMilestone: { one: "දින {count}ක් එක දිගට. මෙය සැබෑ අඛණ්ඩ පෙළකි.", other: "දින {count}ක් එක දිගට. මෙය සැබෑ අඛණ්ඩ පෙළකි." },
     streakBack: "ඔබව නැවත දැකීම සතුටක්. නව අඛණ්ඩ පෙළක පළමු දිනය.",
+    // w65 review-finish-offer: the one Pro line on the daily review's
+    // finish, for a free account; both numbers from PLAN_CARDS.
+    finishOffer: "Pro හි සෑම පැකේජයක්ම {free} වෙනුවට ෆ්ලෑෂ්කාඩ් {cards}කින් සාදයි, AI ගුරුවරයාට මාසික සීමාවක් නැත.",
   },
   quiz: {
     pickTitle: "ඔබවම පරීක්ෂා කරන්න",

@@ -1679,6 +1679,9 @@ const en = {
     streakDays: { one: "🔥 {count} day streak. Today is locked in.", other: "🔥 {count} day streak. Today is locked in." },
     streakMilestone: { one: "{count} day in a row. That is a real streak.", other: "{count} days in a row. That is a real streak." },
     streakBack: "Good to see you back. Day 1 of a new streak.",
+    // w65 review-finish-offer: the one Pro line on the daily review's
+    // finish, for a free account; both numbers from PLAN_CARDS.
+    finishOffer: "On Pro every pack is built at {cards} flashcards instead of {free}, and the AI tutor has no monthly cap.",
   },
   quiz: {
     pickTitle: "Quiz yourself",

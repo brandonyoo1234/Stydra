@@ -1262,6 +1262,9 @@ const ja: Dictionary = {
     streakDays: { other: "🔥 {count}日連続。今日はカウント済みです。" },
     streakMilestone: { other: "{count}日連続。本物の連続記録です。" },
     streakBack: "おかえりなさい。新しい連続記録の1日目です。",
+    // w65 review-finish-offer: the one Pro line on the daily review's
+    // finish, for a free account; both numbers from PLAN_CARDS.
+    finishOffer: "Pro なら、どのパックも{free}枚ではなく{cards}枚のカードで作られ、AI チューターに月の上限はありません。",
   },
   quiz: {
     pickTitle: "自分をテストする",

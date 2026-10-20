@@ -1290,6 +1290,9 @@ const hi: Dictionary = {
     streakDays: { one: "🔥 {count} दिन की स्ट्रीक। आज दर्ज हो गया।", other: "🔥 {count} दिन की स्ट्रीक। आज दर्ज हो गया।" },
     streakMilestone: { one: "लगातार {count} दिन। यह एक असली स्ट्रीक है।", other: "लगातार {count} दिन। यह एक असली स्ट्रीक है।" },
     streakBack: "आपको वापस देखकर अच्छा लगा। नई स्ट्रीक का पहला दिन।",
+    // w65 review-finish-offer: the one Pro line on the daily review's
+    // finish, for a free account; both numbers from PLAN_CARDS.
+    finishOffer: "Pro पर हर पैक {free} की जगह {cards} फ़्लैशकार्ड से बनता है, और AI ट्यूटर की कोई मासिक सीमा नहीं है।",
   },
   quiz: {
     pickTitle: "खुद को परखें",
