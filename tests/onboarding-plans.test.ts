@@ -13,6 +13,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { block, closeParen, src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -84,10 +86,55 @@ test("(c) every checkout the panel opens carries the account", () => {
   // Hidden on the verdict, as every other offer is; the cards are not.
   assert.match(PANEL, /useOfferVerdict\(/);
   assert.match(PANEL, /useAiDown\(/);
-  for (const m of PANEL.matchAll(/<CheckoutLink\b/g)) {
-    const before = PANEL.slice(Math.max(0, m.index! - 200), m.index!);
-    assert.match(before, /\{clear && /, "a buy button draws before the offer is clear");
+  // Every selling part sits inside an <Offer shape={shape}>, and the shape is
+  // the verdict's. (A look-behind for `{clear && ` used to stand here; the
+  // price line's own gate was always in its window, so it held nothing.)
+  assert.match(PANEL, /const shape = offerShape\(clear, aiDown\);/, "the offer's shape is not the verdict's");
+  const spans = offerSpans();
+  assert.ok(spans.length >= 4, "the panel lost its Offer wrappers");
+  const parts = [...PANEL.matchAll(/<(CheckoutLink|YearlyAlt|CheckoutTrust)\b|(?<!const )\bfirstLine\(/g)];
+  assert.ok(parts.length >= 6, "the panel's selling parts were not found");
+  for (const m of parts) {
+    const inside = spans.some(([open, close]) => open < m.index! && m.index! < close);
+    assert.ok(inside, `${m[0]} is drawn outside an <Offer shape={shape}>: ${PANEL.slice(m.index!, m.index! + 60)}`);
   }
+});
+
+/** [start, end) of each `<Offer shape={shape}>…</Offer>` in the panel. */
+function offerSpans(): [number, number][] {
+  const out: [number, number][] = [];
+  for (const m of PANEL.matchAll(/<Offer shape=\{shape\}>/g)) {
+    const close = PANEL.indexOf("</Offer>", m.index!);
+    assert.ok(close > m.index!, "an <Offer> is never closed");
+    const nested = PANEL.indexOf("<Offer", m.index! + 1);
+    assert.ok(nested < 0 || nested > close, "an <Offer> nests another");
+    out.push([m.index!, close]);
+  }
+  return out;
+}
+
+test("(c2) the buy parts: held unseen and inert until the check answers, gone in an outage", async () => {
+  // OnboardingPlans reaches CheckoutLink, which reaches the browser Supabase
+  // client; nothing here makes a request and the port is closed.
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:9";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-key";
+  const { offerShape, Offer } = await import("../components/OnboardingPlans");
+  assert.equal(offerShape(true, false), "draw");
+  assert.equal(offerShape(true, true), "draw", "a clear verdict is the one that draws");
+  assert.equal(offerShape(false, false), "hold", "a pending check must hold the space, not collapse it");
+  assert.equal(offerShape(false, true), "none", "an outage must not keep a buy button, even unseen");
+
+  const draw = (shape: "draw" | "hold" | "none") =>
+    renderToStaticMarkup(createElement(Offer, { shape } as Parameters<typeof Offer>[0], createElement("a", { href: "#buy" }, "Buy")));
+  assert.equal(draw("none"), "", "an outage still draws the buy parts");
+  const held = draw("hold");
+  assert.match(held, /<a href="#buy">Buy<\/a>/, "the hold does not lay the parts out, so the answer moves the cards");
+  assert.match(held, /^<div[^>]*\binert=""/, "the held parts can be pressed");
+  assert.match(held, /^<div[^>]*\bclass="invisible"/, "the held parts are seen");
+  assert.match(held, /^<div[^>]*\baria-hidden="true"/);
+  const shown = draw("draw");
+  assert.match(shown, /<a href="#buy">Buy<\/a>/);
+  assert.doesNotMatch(shown, /inert|invisible|aria-hidden/, "a clear offer is drawn held");
 });
 
 test("(d) the panel types no price: every figure comes from the price tables", () => {

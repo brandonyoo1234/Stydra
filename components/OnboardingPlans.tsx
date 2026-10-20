@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { CheckoutLink } from "@/components/CheckoutLink";
@@ -24,6 +25,44 @@ const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
 /**
+ * What the parts of a card that sell are drawn as, on what the panel has been
+ * told so far.
+ *
+ * - "draw": the offer is clear. The buttons are there and work.
+ * - "hold": nothing is known yet. Every account reaching this step for the
+ *   first time in its tab is here until /api/health/ai answers or
+ *   OFFER_PATIENCE_MS runs out, since only /try asks the route earlier and the
+ *   kept answer is per tab. The parts are laid out but invisible and inert, so
+ *   the answer moves nothing: on a phone the cards stack Pro, Max, Free, and
+ *   Pro's button, yearly line and trust block arriving late pushed both cards
+ *   under it down by their height. Inert, so nothing in the hold can be
+ *   pressed, focused or read out.
+ * - "none": the AI is down. The buy parts go and the cards and the outage
+ *   note stay; that one change of height is the outage being said.
+ */
+export type OfferShape = "draw" | "hold" | "none";
+
+export function offerShape(clear: boolean, aiDown: boolean): OfferShape {
+  if (clear) return "draw";
+  return aiDown ? "none" : "hold";
+}
+
+/**
+ * One wrapper for every selling part, so the hold and the outage are decided
+ * in one place. The wrapper is drawn in "draw" too, so the parts keep the same
+ * element from hold to draw and are not mounted twice.
+ */
+export function Offer({ shape, children }: { shape: OfferShape; children: ReactNode }) {
+  if (shape === "none") return null;
+  const held = shape === "hold";
+  return (
+    <div data-offer={shape} inert={held} aria-hidden={held || undefined} className={held ? "invisible" : undefined}>
+      {children}
+    </div>
+  );
+}
+
+/**
  * The plans, once, between a new account saving its name and its first pack.
  *
  * Before this, a new account went from the name form to step 2 (or to the pack
@@ -36,7 +75,8 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * it keeps, the first pack at Pro's size included, so staying free never reads
  * as a loss. The buy buttons are CheckoutLinks with the account attached and
  * go when the AI is down (a plan bought today would open on failing
- * features); the cards and "Continue with Free" stay. Every figure comes from
+ * features), and until the health check answers they are held in place,
+ * unseen (`offerShape`); the cards and "Continue with Free" stay. Every figure comes from
  * the price tables through the translator's own label: none is typed here.
  *
  * "Continue with Free" is small but plainly a button, 44px tall, and sits in a
@@ -55,6 +95,7 @@ export default function OnboardingPlans({
   const { t } = useI18n();
   const { clear, counted } = useOfferVerdict(true);
   const aiDown = useAiDown(true);
+  const shape = offerShape(clear, aiDown);
   useFunnelOnce("upgrade_shown", counted, { userId, email: email ?? undefined, refusalCode: "onboarding_plans" });
 
   const firstLine = (usd: number, plan: PaidPlan) => {
@@ -132,32 +173,30 @@ export default function OnboardingPlans({
               {pill(t("landing.pricing.mostPopular"))}
             </div>
             {price(t(PRICE_KEY.pro), t("landing.pricing.perMonth"))}
-            {clear && firstLine(PRICE_USD.pro, "pro")}
+            <Offer shape={shape}>{firstLine(PRICE_USD.pro, "pro")}</Offer>
             {features([t("landing.pricing.proF3"), t("landing.pricing.proF2"), t("landing.pricing.proF5")])}
-            {clear && (
-              <>
-                <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
-                  className="btn-glow mt-4 flex w-full min-h-11 items-center justify-center px-4 py-2.5 text-sm">
-                  {t("landing.pricing.proCta")}
-                </CheckoutLink>
-                <YearlyAlt surface={SURFACE} userId={userId} email={email}
-                  className="mt-3 flex min-h-11 w-full items-center justify-center text-center text-sm underline underline-offset-4" />
-                <CheckoutTrust plan="pro" className="mt-3" />
-              </>
-            )}
+            <Offer shape={shape}>
+              <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
+                className="btn-glow mt-4 flex w-full min-h-11 items-center justify-center px-4 py-2.5 text-sm">
+                {t("landing.pricing.proCta")}
+              </CheckoutLink>
+              <YearlyAlt surface={SURFACE} userId={userId} email={email}
+                className="mt-3 flex min-h-11 w-full items-center justify-center text-center text-sm underline underline-offset-4" />
+              <CheckoutTrust plan="pro" className="mt-3" />
+            </Offer>
           </section>
 
           <section className="panel order-2 p-4 sm:order-none sm:p-5" aria-labelledby="plans-max">
             <h2 id="plans-max" className="font-display text-lg font-bold">{t("landing.pricing.maxName")}</h2>
             {price(t(PRICE_KEY.max), t("landing.pricing.perMonth"))}
-            {clear && firstLine(PRICE_USD.max, "max")}
+            <Offer shape={shape}>{firstLine(PRICE_USD.max, "max")}</Offer>
             {features([t("landing.pricing.maxF2"), t("landing.pricing.maxF3"), t("landing.pricing.maxF4")])}
-            {clear && (
+            <Offer shape={shape}>
               <CheckoutLink plan="max" userId={userId} email={email} surface={SURFACE}
                 className="btn-ghost mt-4 flex w-full min-h-11 items-center justify-center px-4 py-2.5 text-sm">
                 {t("landing.pricing.maxCta")}
               </CheckoutLink>
-            )}
+            </Offer>
           </section>
         </div>
       </div>
