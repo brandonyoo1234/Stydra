@@ -16115,3 +16115,213 @@ New owner calls from w64:
      outside the owned set (pins needed; signed-in guard still asserted).
 5. **Dropped by the w64 planner:** the free trial and the free allowance
    (owner calls, above); the measurement note (above).
+
+## Session 75 — w65, three fixes on the Mac, integrated by the run's own integrator: a finished pack session puts Remind me straight under the next-review day, the next-review day reads "tomorrow" or "today" in every language, and a free student who finishes the daily review is shown one Pro offer under the way back — deployed and checked by curl, with a merged-tree browser walk
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24).
+The w65 script (`f6790d88`): two lenses (second-day return, first
+session's value), planner picked 3 (owner on Pro), lean wave (implementers
+and reviewers ran no build and no full suite). 3 built, 3 reviewed, all
+SHIP with no blocking finding and no fix agent. All three cherry-picked
+cleanly; the first full suite on the merged tree then failed 5 tests, all
+single-item breakage the lean runs could not see, repaired in one commit
+(`8194dc40`): lib/next-review.ts built its own `Intl.RelativeTimeFormat`
+(the formatter and its Sinhala table moved to lib/i18n/format.ts, the one
+home for Intl); /review now keeps a plan but did not mount
+`usePlanRefresh` (added, so the offer stops selling Pro once a checkout
+from it lands); and `review.finishOffer` said paquete / paquet / 卡组
+where the app says pack / 学习包 (es, fr, zh).
+
+Gate on the merged tree (main `8194dc40`, origin/main `8e51e9e3`
+confirmed unmoved by fetch): tsc 0 · build **87/87** · eslint silent ·
+`STYDRA_GATE=1 npm test` **10157 pass / 0 fail** (Session 74: 10139;
++18). en.ts keys 1,700 → **1,701** (HANDOFF-CONVERSION.md matches).
+
+- `push-ask-first` 41e6ba2a → a3b9573d · `review-day-tomorrow` 12300257
+  → ae9ef74c · `review-finish-offer` c2f161c3 → c4e37b94 · repair
+  8194dc40 · briefs 72fabe5d (`.claude/million/waves/w65-briefs/`).
+
+**Merged-tree walk** (local `next start` on 3797 built against a fake
+Supabase on 3798, `.env.local` held aside for the build and restored
+after; headless Chrome on 9797 with its own profile, host-resolver kill
+switch, Fetch interception failing every non-local request and
+/api/generate|try|handoff, /api/events and /api/health/ai answered by the
+harness; **0 blocked**). Two fakes in turn on 3798: a new account with a
+6-card first pack, then a returning account with 4 due cards. Harness and
+output: `/Users/brandon/.stydra-waves/w65/integrate/` (h/, check1.json,
+walkreview.json). Item results below; also `/`, `/si`, `/try?lang=en|si`
+with no hydration warning or console error, a hard `/dashboard` and
+`/upload` each sent one GET to `auth/v1/user`, and /upgrade's server HTML
+has 19.99 (×4), 39.99 (×2) and 149.99 (×1). `.next` rebuilt with the
+normal env after.
+
+**Deploy.** Pushed `8e51e9e3..72fabe5d` at 15:50 UTC on 2026-10-20
+(00:50 on 10-21 on the Mac's clock); `stydra-7vdsspbj3`
+(dpl_32uhTbdMPGeatKQK6ujjXRh6J591) Ready (Production) by 15:52. Curl only,
+at 15:52 UTC: `/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`, `/si`,
+`/upload`, `/upgrade`, `/dashboard`, `/review` all 200; `/upgrade` has
+149.99. All three items are signed-in only; the one marker is that a
+/review script chunk now carries `data-review-finish-offer` (×1).
+`npm run indexnow` ran once, at 15:52 UTC: "IndexNow 200: submitted 23
+URLs for stydra.xyz". No /api/generate or /api/try, no browser on
+production, no POST, no cron, mail or push, no model call.
+
+**Every before/after read of w65 starts from about 15:52 UTC on 2026-10-20.**
+
+### (0) Why students do not come back
+
+**The plain answer: a student finishes their first session and nothing
+reliably reaches them the next day.** The numbers this wave started from
+(production, read-only SQL, aggregates, 2026-10-20 11:55 UTC, 48 minutes
+after w64 deployed):
+
+- **Last 30 days:** 131 visitors (34 in an app's browser), 13 accounts, 8
+  made a pack, 8 studied, **only 2 studied on a later day than they
+  signed up**. Return visits: 5 people in 30 days, 2 in 7. 65 upgrade_shown
+  from 14 people, 3 checkout starts, **0 purchases, ever**.
+- **Last 7 days:** 9 visitors, 2 accounts, both made a pack and studied,
+  **0 came back on a second day**.
+- **Since w64's deploy:** 0 new accounts; the one visitor had signed up 3
+  minutes before it, so no one has met the new plans step yet
+  (upgrade_shown:onboarding_plans is 0). Nothing about w64 is measurable.
+- All time, 33 of 51 accounts-months made exactly 1 pack.
+
+**What a student saw at the end of day one, before this wave.** "Next
+review: Wed, Oct 21 (6 cards)" — a date to decode, not "tomorrow". On an
+Android phone, the one reminder the phone can actually receive (Remind me,
+a push notification) sat under Set exam date and the calendar links, at
+the very bottom edge of a 740 px screen, so nobody saw it; 0 of 106
+accounts ever turned push on. On an iPhone tab or inside TikTok/Instagram's
+browser there is no push at all, only a calendar link. The email reminder
+is the other path, and Gmail refused 65 of the 66 reminders this domain has
+sent (a new sending domain with no reputation; lib/reminder-queue.ts:262).
+So for most students the day-two nudge never arrives. And the rare student
+who did come back to the daily review finished it on a screen with no
+price at all.
+
+**What this wave fixed.** (1) Remind me now sits directly under the
+next-review line on a finished session, inside the first screen. (2) That
+line says "tomorrow" / "today" (හෙට / අද in Sinhala, कल in Hindi). (3) A
+free student who finishes the daily review — the person most likely to buy
+— sees one Pro offer at the bottom, counted once when seen.
+
+**What remains.** Email reminders mostly do not land; iPhone and in-app
+readers still have no reminder their device can receive besides a calendar
+event; a quiz-only student has nothing coming due; and traffic is about 1
+sign-up a week. None of these is fixed by moving a button.
+
+**"If I keep posting organically, will someone pay now?"** Not reliably.
+At ~1 sign-up a week and ~1 in 7 back on a second day, the new review-finish
+offer will be seen by perhaps one person a month, and the plans step by
+4–5. A first sale is possible, but organic posting at today's volume will
+not produce steady sales. The levers are more sign-ups and a reminder that
+actually arrives, not price.
+
+**Owner decisions the evidence points to:**
+- **Price: no change.** 3 checkout starts and 0 refusals at a price;
+  there is no price signal to act on.
+- **Free allowance (3 packs/month): no change.** Most accounts make 1
+  pack; the limit is not what stops anyone.
+- **Free trial:** as Session 74: if wanted, yearly-only, 7-day,
+  card-required, three changes in one deploy (Lemon Squeezy variant,
+  `TRIAL_DAYS.pro`, `'on_trial'` in `LIVE`), never Lemon Squeezy first. It
+  only lifts the last step, which 3 people a month reach.
+- **Re-run `db/funnel-events.sql` (owner step).** Until then first_study
+  and checkout_intent arrive as page_view with refusal_code
+  `ev_first_study` / `ev_checkout_intent:*` (app/api/events/route.ts:
+  417-466). Day-two return is now the number that matters, and it is
+  measured through these re-filed rows.
+- **Reminder email deliverability (new owner call).** 65 of 66 refused by
+  Gmail is a sending-domain reputation problem, not code; the code's only
+  dial is `REMINDER_ACTIVE_WITHIN_DAYS` (mail only recent studiers during
+  warm-up). Whether to set it, and whether to check the domain's
+  SPF/DKIM/DMARC with the mail provider, is the owner's.
+
+### (a) What shipped
+
+**push-ask-first.** `components/SessionNextSteps.tsx` draws date line →
+BrowserHint → Remind me → exam-date row → calendar links → iOS hint;
+Remind me is wrapped in a gated row (`userId && pushSupport()==="ready"
+&& !pushDismissed`) that pins its height when pressed, as the home's
+ReminderAsk does. Before (implementer, main, Android Chrome 360x740, en/si/
+hi): Remind me top 704.4, tap target to 748, under the fold. After,
+merged, 360x740 Android UA, en and si: Remind me 608.8–643.6, right under
+the date line (576.8–596.8), Set exam date from 655.6; scrollWidth 360.
+Implementer also: Set exam date moves 0 px after Not now; TikTok/Instagram
+UAs draw no ask and keep BrowserHint first.
+
+**review-day-tomorrow.** `reviewDayLabel(locale, day, today)` names 0 and
++1 days through `formatRelativeDay` (lib/i18n/format.ts, numeric "auto",
+cached, a throw falls back to the date); Sinhala uses a two-word table
+pinned against Node's Intl when the browser has no si; 2+ days and past
+days keep the weekday date. Before (main): "Next review: Wed, Oct 21 (8
+cards)", si "…වප් 21 බදාදා…", hi "…बुध, 21 अक्टू॰…". After, merged, the
+pack summary: "Next review: tomorrow (6 cards)", si "ඊළඟ පුනරීක්ෂණය: හෙට
+(කාඩ්පත් 6ක්)". Implementer also: home same day "· tomorrow ·", hi "कल",
+all-Easy → "Sat, Oct 24".
+
+**review-finish-offer.** New `components/ReviewFinishOffer.tsx`; /review
+reads the plan via `readPlan` in its existing `Promise.all` (a failed read
+offers nothing), offers only to `free` with no pending checkout, and now
+mounts `usePlanRefresh`; ReviewSession draws it last on a real finish
+(`ended && !paused && landed.length > 0`). One new key in all ten locales.
+Before (implementer, main): finish with 0 lemonsqueezy hrefs, no
+upgrade_shown. After, merged, 360x740: free_full offer at 707 under Back
+to dashboard (637) and Remind me (518, unchanged), "On Pro every pack is
+built at 25 flashcards instead of 10, and the AI tutor has no monthly
+cap.", Get Pro ($13.99 first month) and $149.99/year, both with
+`checkout[custom][user_id]`; upgrade_shown [] at the finish, then
+["review_finish"] once after scrolling, still once after a second scroll.
+Pro, health down and paused mid-queue: no offer, 0 hrefs, upgrade_shown [].
+auth/v1/user 2 as on main; profiles reads 5 (+1, readPlan).
+
+### (b) Unverified
+
+- No real device: push permission was stubbed to "default"; nobody granted
+  a real push.
+- "tomorrow" across midnight: a summary left open past midnight keeps
+  saying tomorrow for what is now today (reviewer note).
+- The review offer's purchase path: the click is captured and the refresh
+  hook mounted, but no checkout return was walked on /review.
+- The paused screen's 28 px shift between the implementer's two walks
+  (most likely date-dependent text; no offer node is drawn there).
+- Any funnel effect: none can be claimed yet.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided). **Anthropic credit:** health says
+ok; `npm run ai-spend` after a few days. Carried owner calls from Sessions
+46–74, unchanged (free trial, re-run `db/funnel-events.sql`, plans step
+leading with the monthly price, voice-tutor's tokenless press, /upgrade's
+budget).
+
+New owner call from w65: **reminder email deliverability** (above).
+
+### (d) Next candidates
+
+1. **The measure handoff** (Session 64 (d) 1), w30–w65 (w65 from 15:52
+   UTC 10-20): second-day study among new accounts against 2 of 8 (30 d)
+   and 0 of 2 (7 d); push subscriptions against 0 of 106;
+   upgrade_shown:review_finish and upgrade_shown:onboarding_plans against 0.
+2. **Session 64–74 (d) 2–5 stand**, minus second-day return's first three
+   fixes (landed here).
+3. **Reviewers' notes, not acted on:**
+   - push-ask-first: the held row leaves a ~44 px blank after Not now
+     until remount; at 320x640 Remind me is at 668.8, below the fold.
+   - review-day-tomorrow: the `key === ""` guard is an unkilled
+     (equivalent) mutant; the word is fixed at render, stale across
+     midnight; Hindi "कल" is also "yesterday" (CLDR, reads right after
+     "अगली समीक्षा:").
+   - review-finish-offer: mutant `io.observe(el)` → `io.observe(document.
+     body)` survives the 9 tests (one assertion closes it); tests are
+     source-scan regexes; `pending` is memoised on [userId, plan], so a
+     purchase in another tab is not seen until reload.
+4. **Dropped by the w65 planner:** quiz result next steps (a quiz writes
+   no card_progress, nothing comes due; low value, needs its own plan);
+   moving the pack summary's ProOffer above the return controls (works
+   against return priority); the onboarding plans step's ~300 ms blank
+   frame (`dynamic()` with no loading, app/onboarding/page.tsx:58; good S
+   item); aiDownNote saying "subscribe now" with the buy buttons hidden
+   (outage only). Owner calls not briefed: free trial, price, free
+   allowance, re-running db/funnel-events.sql.
