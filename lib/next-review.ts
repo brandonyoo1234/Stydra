@@ -1,6 +1,6 @@
-import { dateFromKey, dayKey } from "./dates";
+import { dateFromKey, dayAfterKey, dayKey, localDateKey } from "./dates";
 import { formatDate } from "./i18n/format";
-import type { Locale } from "./i18n/config";
+import { bcp47, type Locale } from "./i18n/config";
 import { studyableCards, type QueuePack } from "./review-queue";
 
 /**
@@ -124,16 +124,80 @@ function soonest<R extends { next_review?: string | null }, K>(
 /**
  * A YYYY-MM-DD key, printed in the reader's language.
  *
- * Through `dateFromKey` rather than `new Date(day)`, which parses a bare key
- * as UTC midnight and prints as the day before for every reader west of
- * Greenwich — the whole class of bug lib/dates.ts exists to keep out of here.
+ * Today and tomorrow are said as words. After a first session most cards come
+ * back one day out, so the finish panel and the same-day home both read "Next
+ * review: Wed, Oct 21" on the 20th, and the student has to work out that the
+ * date they are being handed is tomorrow. Every caller puts this after a colon
+ * ("Next review: …"), so Intl's own lower-case word reads right in each
+ * language. Any other day — two or more out, or a past day a caller passes
+ * straight through — keeps the weekday and date, as before.
+ *
+ * Through `dateFromKey` and `dayAfterKey` rather than `new Date(day)`, which
+ * parses a bare key as UTC midnight and prints as the day before for every
+ * reader west of Greenwich — the whole class of bug lib/dates.ts exists to keep
+ * out of here.
  *
  * Here rather than in the one component that used to hold it, because the day
  * is now named on two summaries — the pack overlay's and the daily review's —
  * and two spellings of the same date is how one of them starts printing
  * yesterday.
+ *
+ * `today` defaults to the reader's clock; every caller draws this only after
+ * its client reads, so there is no server render for it to disagree with.
  */
-export function reviewDayLabel(locale: Locale, day: string): string {
+export function reviewDayLabel(locale: Locale, day: string, today: string = localDateKey()): string {
+  const key = dayKey(day);
+  const offset = key === "" ? null : key === dayKey(today) ? 0 : key === dayAfterKey(today) ? 1 : null;
+  if (offset !== null) {
+    const word = relativeDay(locale, offset);
+    if (word) return word;
+  }
   const d = dateFromKey(day);
   return d ? formatDate(locale, d, { weekday: "short", month: "short", day: "numeric" }) : "";
+}
+
+// Sinhala's two words, for a runtime with no Sinhala. Desktop Chrome's ICU has
+// no `si` (lib/i18n/format.ts documents the measurement), and
+// `Intl.RelativeTimeFormat("si-LK")` there resolves quietly to English, which
+// would print "tomorrow" inside a Sinhala sentence. Copied from what Node 24
+// (ICU 78) prints for si-LK with `numeric: "auto"`; tests/next-review.test.ts
+// holds them against that runtime's own Intl.
+const SI_RELATIVE_DAY = ["අද", "හෙට"] as const;
+
+const dayWords = new Map<Locale, Intl.RelativeTimeFormat | null>();
+
+/**
+ * "today" (0) or "tomorrow" (1) in the reader's language, or "" when this
+ * runtime cannot say it in that language — the caller then prints the date,
+ * never an English word in another language's sentence.
+ */
+function relativeDay(locale: Locale, offset: 0 | 1): string {
+  let rtf = dayWords.get(locale);
+  if (rtf === undefined) {
+    try {
+      const tag = bcp47(locale);
+      rtf = Intl.RelativeTimeFormat.supportedLocalesOf([tag]).length > 0
+        ? new Intl.RelativeTimeFormat(tag, { numeric: "auto" })
+        : null;
+    } catch {
+      rtf = null;
+    }
+    dayWords.set(locale, rtf);
+  }
+  if (rtf) {
+    try {
+      return rtf.format(offset, "day");
+    } catch {
+      return "";
+    }
+  }
+  return locale === "si" ? SI_RELATIVE_DAY[offset] : "";
+}
+
+/**
+ * Forget which runtimes could name the day. For tests, which swap Intl's
+ * answer underneath it; nothing in the app has a reason to call this.
+ */
+export function forgetDayWords(): void {
+  dayWords.clear();
 }

@@ -14,7 +14,11 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextReview, nextReviewAcross } from "../lib/next-review";
+import { forgetDayWords, nextReview, nextReviewAcross, reviewDayLabel } from "../lib/next-review";
+import { dateFromKey, dayAfterKey, localDateKey } from "../lib/dates";
+import { formatDate } from "../lib/i18n/format";
+import { bcp47, LOCALES, type Locale } from "../lib/i18n/config";
+import { loadDictionary, translate } from "../lib/i18n";
 import { dueCardsByPack, flattenCards, type QueuePack } from "../lib/review-queue";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -184,6 +188,131 @@ test("every locale names the day and the count on the next-review line", () => {
     }
     for (const [form, text] of Object.entries(dict.home.calendarReviewTitle)) {
       assert.ok(text.includes("{count}"), `${loc} home.calendarReviewTitle.${form}`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// review-day-tomorrow: the next review day said as "today" / "tomorrow".
+//
+// After a first session most cards come back one day out, and the finish panel
+// and the same-day home read "Next review: Wed, Oct 21" on the 20th. The day
+// is the whole of the offer; the student should not have to work out that it
+// is tomorrow.
+// ---------------------------------------------------------------------------
+
+const RealRTF = Intl.RelativeTimeFormat;
+const intlHost = Intl as unknown as { RelativeTimeFormat: typeof Intl.RelativeTimeFormat };
+/** Intl's own word for `n` days from now, in the tag the app formats with. */
+const intlDay = (locale: Locale, n: number) => new RealRTF(bcp47(locale), { numeric: "auto" }).format(n, "day");
+const weekday = (locale: Locale, key: string) =>
+  formatDate(locale, dateFromKey(key)!, { weekday: "short", month: "short", day: "numeric" });
+
+/**
+ * A runtime with no data for the locales matched by `missing`, the way desktop
+ * Chrome has no Sinhala: `supportedLocalesOf` leaves them out and the
+ * constructor quietly formats in English. Nothing throws.
+ */
+function withoutLocales<T>(missing: RegExp, run: () => T): T {
+  class Trimmed extends RealRTF {
+    constructor(tag?: string | string[], opts?: Intl.RelativeTimeFormatOptions) {
+      super(typeof tag === "string" && missing.test(tag) ? "en-US" : tag, opts);
+    }
+    static supportedLocalesOf(tags: string | string[]): string[] {
+      return RealRTF.supportedLocalesOf(tags).filter((t) => !missing.test(t));
+    }
+  }
+  intlHost.RelativeTimeFormat = Trimmed as unknown as typeof Intl.RelativeTimeFormat;
+  forgetDayWords();
+  try {
+    return run();
+  } finally {
+    intlHost.RelativeTimeFormat = RealRTF;
+    forgetDayWords();
+  }
+}
+
+test("every locale says tomorrow and today in its own words, with no date digits", () => {
+  for (const locale of LOCALES) {
+    const tomorrow = reviewDayLabel(locale, "2026-10-21", "2026-10-20");
+    const today = reviewDayLabel(locale, "2026-10-20", "2026-10-20");
+    assert.equal(tomorrow, intlDay(locale, 1), `${locale} +1`);
+    assert.equal(today, intlDay(locale, 0), `${locale} +0`);
+    assert.notEqual(tomorrow, today, locale);
+    assert.doesNotMatch(tomorrow + today, /\d/, `${locale}: ${tomorrow} / ${today}`);
+  }
+  assert.equal(reviewDayLabel("en", "2026-10-21", "2026-10-20"), "tomorrow");
+  assert.equal(reviewDayLabel("en", "2026-10-20", "2026-10-20"), "today");
+});
+
+test("a day two or more out, or already past, keeps the weekday and date", () => {
+  for (const locale of LOCALES) {
+    for (const day of ["2026-10-22", "2026-10-23", "2026-10-18", "2026-10-19"]) {
+      assert.equal(reviewDayLabel(locale, day, "2026-10-20"), weekday(locale, day), `${locale} ${day}`);
+    }
+  }
+  assert.equal(reviewDayLabel("en", "2026-10-23", "2026-10-20"), "Fri, Oct 23");
+  assert.equal(reviewDayLabel("en", "2026-10-18", "2026-10-20"), "Sun, Oct 18");
+  assert.equal(reviewDayLabel("en", "", "2026-10-20"), "");
+});
+
+test("tomorrow across a month and a year end, from the calendar not the timestamp", () => {
+  assert.equal(reviewDayLabel("en", "2026-11-01", "2026-10-31"), "tomorrow");
+  assert.equal(reviewDayLabel("en", "2027-01-01", "2026-12-31"), "tomorrow");
+  assert.equal(reviewDayLabel("en", "2026-03-01", "2026-02-28"), "tomorrow");
+  // The clock change in either hemisphere is still one day.
+  assert.equal(reviewDayLabel("en", "2026-03-09", "2026-03-08"), "tomorrow");
+  assert.equal(reviewDayLabel("en", "2026-11-02", "2026-11-01"), "tomorrow");
+});
+
+test("the default today is the reader's own local day", () => {
+  const today = localDateKey();
+  assert.equal(reviewDayLabel("en", today), "today");
+  assert.equal(reviewDayLabel("en", dayAfterKey(today)), "tomorrow");
+});
+
+test("a runtime with no Sinhala says අද / හෙට from the table, never the English word", () => {
+  // The table is held against a runtime that has the data, byte for byte.
+  assert.equal(intlDay("si", 0), "අද");
+  assert.equal(intlDay("si", 1), "හෙට");
+  withoutLocales(/^si\b/i, () => {
+    assert.equal(RealRTF.supportedLocalesOf([bcp47("si")]).length > 0, true, "the reference runtime itself has si");
+    assert.equal(Intl.RelativeTimeFormat.supportedLocalesOf([bcp47("si")]).length, 0, "the stub hides si");
+    assert.equal(reviewDayLabel("si", "2026-10-21", "2026-10-20"), "හෙට");
+    assert.equal(reviewDayLabel("si", "2026-10-20", "2026-10-20"), "අද");
+    // The other nine still go through Intl.
+    assert.equal(reviewDayLabel("en", "2026-10-21", "2026-10-20"), "tomorrow");
+  });
+});
+
+test("any other locale the runtime cannot say keeps the date rather than an English word", () => {
+  withoutLocales(/^de\b/i, () => {
+    const label = reviewDayLabel("de", "2026-10-21", "2026-10-20");
+    assert.equal(label, weekday("de", "2026-10-21"));
+    assert.doesNotMatch(label, /tomorrow/i);
+  });
+  // A runtime whose RelativeTimeFormat throws is a missing word, not a blank screen.
+  intlHost.RelativeTimeFormat = class { static supportedLocalesOf(): string[] { throw new RangeError("no"); } } as unknown as typeof Intl.RelativeTimeFormat;
+  forgetDayWords();
+  try {
+    assert.equal(reviewDayLabel("en", "2026-10-21", "2026-10-20"), "Wed, Oct 21");
+  } finally {
+    intlHost.RelativeTimeFormat = RealRTF;
+    forgetDayWords();
+  }
+});
+
+test("the finish panel's and the home's lines carry the word with no placeholder left", async () => {
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    for (const day of ["2026-10-20", "2026-10-21", "2026-10-24"]) {
+      const label = reviewDayLabel(locale, day, "2026-10-20");
+      for (const count of [1, 6]) {
+        const pack = translate(locale, "pack.nextReviewCards", { count, date: label });
+        const home = translate(locale, "home.nextReviewOn", { count, day: label });
+        assert.doesNotMatch(pack + home, /[{}]/, `${locale}: ${pack} | ${home}`);
+        assert.ok(pack.includes(label) && home.includes(label), `${locale}: ${pack} | ${home}`);
+      }
     }
   }
 });
