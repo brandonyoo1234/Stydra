@@ -15777,3 +15777,141 @@ New owner calls from w62:
    - process: the lean gate's guard grep matches ~600 files (every
      test imports strip-comments); name the three guard files. Briefs
      and evidence must live outside the session scratchpad.
+
+## Session 73 — w63, three fixes on the Mac, integrated by the run's own integrator: Profile asks for its packs, streak and badge counts beside the profile row instead of behind it, /continue drops the tab bar and tightens its panel so Continue sits on a phone's screen, and /upgrade's signed-out buy links are in the server HTML with the nav held still when its controls arrive — deployed and checked by curl, with a merged-tree browser walk this time
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24).
+The w63 script (`37208a07`): two lenses (loose-ends, slow-phone-signed-in),
+planner capped at 5, picked 3 (owner on Pro). 3 built, 3 reviewed, all
+three SHIP with no blocking finding, so no fix agent ran. The integrator
+cherry-picked all three cleanly (no conflict, no repair commit).
+
+Gate on the merged tree (main `5ca8f898`, origin/main `ff9fdec7` confirmed
+unmoved by fetch): tsc 0 · build **87/87** · eslint silent ·
+`STYDRA_GATE=1 npm test` **10123 pass / 0 fail** (Session 72: 10108; +15).
+No dictionary key changed. First loads (gzip): `/` 238,993 · `/try`
+254,578 · `/auth` 231,568 · **`/upgrade` 232,410, 18 scripts** (budget
+232,700; 290 B spare; Session 72: 232,047).
+
+- `profile-parallel-reads` 8a4d7854 → bd7fdb9b · `continue-fits-phone`
+  d107efe7 → 4ea9d659 · `upgrade-nav-and-first-paint-buy` 87066c86,
+  2d81d55a → 5bbe3d48, 5ca8f898 · briefs 91df6c01
+  (`.claude/million/waves/w63-briefs/`).
+
+**Merged-tree walk** (local `next start` on 3797 built against a fake
+Supabase on 3798 adding 150 ms per request, and a dummy https
+`NEXT_PUBLIC_CHECKOUT_PRO_YEARLY` so the yearly cards draw; headless
+Chrome on 9797 with its own profile, host-resolver kill switch and Fetch
+interception failing every non-local request and /api/generate|try; 0
+requests blocked). Harness and outputs:
+`/Users/brandon/.stydra-waves/w63/integrate/` (h/, check.json,
+check2.json). Results are under each item below; also `/`, `/si`,
+`/try?lang=en|si` with no hydration warning or console error, a hard
+`/dashboard` and `/upload` each sent one GET to `auth/v1/user`, and
+/upgrade's HTML has 19.99 (×4), 39.99 (×2) and 149.99 (the drawn page
+opens on yearly, so its text shows 39.99 and 149.99).
+
+**Deploy.** Pushed `ff9fdec7..91df6c01` at 04:44 UTC on 2026-10-20;
+`stydra-20rwvhfrf` (dpl_DFj1YKm38FaDV1w4T1aMWc8mphUL) Ready (Production)
+by 04:46. Curl only, at 04:46 UTC: `/api/health/ai` `{"ok":true}`; `/`,
+`/try`, `/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard`, `/continue`
+all 200; `/upgrade` has 149.99. Markers: /upgrade's HTML now carries 6
+`/auth` hrefs (main: 0, per the reviewer's server render), the
+`data-auth-pending` script, and `pointer-coarse:min-h-11` on the brand
+link. Profile and /continue have no signed-out marker. `npm run indexnow`
+ran once, at 04:47 UTC: "IndexNow 200: submitted 23 URLs for stydra.xyz".
+No /api/generate or /api/try, no browser on production, no POST, no
+cron, mail or push, no model call.
+
+**Every before/after read of w63 starts from about 04:46 UTC on 2026-10-20.**
+Traffic is about 33 visitors a week with no paying customer: nothing
+below claims a funnel effect.
+
+### (a) What shipped
+
+**profile-parallel-reads.** `app/profile/page.tsx` starts the packs,
+streak (`getStreaks`) and card_progress/pack_members reads as soon as the
+uid is known, each with a no-op `.catch`, and awaits them where it always
+did, so every alive check, error branch and setState order is unchanged.
+Before (implementer, 360x740, CPU 4x, 150 ms per request): every read
+queued behind the profile row; read chain 1.70–1.81 s; warm time to
+"Edit username" median 2496 ms. After: chain 0.64–0.84 s; warm median
+1664 ms, cold 3596 against 4120. DOM text identical to main on success
+and with profiles, packs or card_progress failing. Merged: packs,
+study_sessions, card_progress and pack_members start at 3626–3638 ms,
+before the profile row (asked 3641) answers; the shared-packs read still
+waits for pack_members.
+
+**continue-fits-phone.** `/continue` joins `NO_BOTTOM_NAV`
+(`lib/bottom-nav.ts`); panels are `mt-6 p-6 sm:mt-12 sm:p-8` and the nav
+`py-4 sm:py-6`; the address splits at the last "@" (new
+`lib/account-address.ts`) so the name truncates and the domain stays
+whole. Before (implementer, 80 cases): 26 had Continue fully on screen.
+After: 71; every 360x620 and every 320x568 Android case fits. Merged, en
+iPhone with a review day: 360x620 Continue bottom 514 of 620, no tab bar,
+`@university-example.edu` 163/163 px; 320x568 still 596 of 568 (below).
+
+**upgrade-nav-and-first-paint-buy.** The nav's controls keep their
+coarse-pointer height from the server HTML, the logo box is pinned to
+the mark's exact declarations, and a signed-out reader's buy links are
+in the server HTML under `html[data-auth=out]`, with an inline
+`data-auth-pending` script hiding them while `?code=`/`#access_token`
+is being read. Before (implementer, touch): `#main` moved 68 → 76 after
+hydration on every phone case (83.6 at 320), CLS up to 0.071; Get Pro
+appeared only after the session read. After: `#main` constant, 0 shifts
+naming it; Get Pro visible at 1328–1511 ms against FCP 1508–1632; a Pro
+token never draws a signup link. Merged (touch, CPU 4x, signed out):
+`#main` top a single sample, 76 at 360 and 83.6 at 320; Get Pro (yearly)
+visible at 318/316 ms against FCP 316/292.
+
+### (b) Unverified
+
+- 320x568 with an iPhone UA: Continue still ends past the screen (9 of
+  80 implementer cases, worst 633; merged en 596). Nothing got worse.
+- The first walk's 320 /upgrade sampler recorded no visible Get Pro
+  within 8 s; a direct probe and a second full walk found it visible
+  (316 ms). Recorded as a sampler miss, not chased.
+- Profile timings are the implementer's, under load average 13–25; the
+  merged walk checked request order, not time.
+- Reviewers ran no build; the /upgrade budget was confirmed by this gate.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided). **Anthropic credit:** health
+still says ok; the owner should run `npm run ai-spend` after a few days.
+Carried owner calls from Sessions 46–72, unchanged.
+
+New owner calls from w63:
+- **/upgrade's budget has 290 bytes spare** (232,410 of 232,700); the
+  next byte-adding /upgrade change needs a decision.
+- **A failed profile read now still sends the packs, streak and badge
+  reads**, and getStreaks may log one extra console line; the screen is
+  unchanged.
+
+### (d) Next candidates
+
+1. **The measure handoff** (Session 64 (d) 1), w30–w63 (w63 from 04:46
+   UTC 10-20).
+2. **Session 64–72 (d) 2–4 stand**, minus what w63 closed: /upgrade's
+   signed-out links in the server HTML and the 8 px `#main` shift, and
+   the NavLogo exact-key pin, are done.
+3. **/continue below 360px on iPhone:** the PushAsk, iOS hint or calendar
+   spacing (ruled out of this brief).
+4. **Reviewers' notes, not acted on:**
+   - profile: an extra `await streaksP` before the profile handling
+     survives every test (order-only harness).
+   - continue: the phone padding has no test (a revert to `mt-12 p-8`
+     passes); `lib/account-address.ts` was outside the owned list.
+   - upgrade: `signInPendingScript()` is a hand-copied ES5 twin of
+     `addressCarriesSignIn` (parity-tested over 14 addresses; the brief
+     asked for interpolation); deleting the page's
+     `showSignInPending` layout effect survives every test;
+     `data-auth-pending` is never removed on unmount.
+5. **Dropped by the w63 planner:** the conditional paid-settle notify
+   (the unconditional one looks deliberate); the bottom-nav prefetch
+   hold on /review and /dashboard (~60–80 ms, confidence 0.35, an
+   earlier hold measured +149.5 ms); remembering the fifth tab per
+   account (CLS 0.004, shared loading-wrapper); SharePromptCard's
+   per-render localStorage read (unmeasured); owner items restated by
+   the loose-ends auditor (not code-shippable).
