@@ -15585,3 +15585,195 @@ New owner calls from w61:
      implementer mid-wave; the lean gate's guard grep matches about 600
      test files and should name the three guard files.
    - Evidence caveats as in (b): single runs, the fake, headless Chrome.
+
+## Session 72 — w62, five fixes on the Mac, integrated by hand: the nav's brand mark is in the server's HTML and the first paint, the pack page's share card arrives with the pack instead of pushing the study guide 138 px down, /continue says which account the link signed the browser into, a signed-out visitor gets /upgrade's buy buttons without downloading the auth SDK, and a paid plan read on any screen settles the receipt's record while a refused Copy-link press re-asks — deployed onto a production whose `/api/health/ai` answers ok again
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24).
+The w62 script (`ab993be8`): two lenses (loose-ends, slow-phone-vitals),
+eight candidates, 5 picked by the planner of a possible 14, 5 built, 5
+reviewed. Two reviews came back blocking and both were fixed by a fix
+agent (below). The run's integrator cherry-picked all five onto main and
+then died before gating, in the session that launched it; workflows do
+not resume across sessions, so **this session finished the integration by
+hand** and ran no agents. The planner's briefs were in that session's
+scratchpad, which was cleared before this one began: they are gone, and
+`.claude/million/waves/w62-briefs/PLAN.md` holds the plan as the run's
+journal returned it (titles, owned files, why, dropped). Every
+implementer's harness and before/after file went with it; the numbers
+below are quoted from the journal, not re-read.
+
+Gate on the merged tree (main `802a65a1`, origin/main `03a7bc5e` confirmed
+unmoved by fetch): tsc 0 · build **87/87** (normal env) · eslint silent ·
+`STYDRA_GATE=1 npm test` **10108 pass / 0 fail / 0 skipped** (Session 71:
+10073; +35). The first full run had **1 fail**:
+`tests/ai-void.test.ts:443`, "podcast: a provider 500 wrote nothing",
+which took 49 s and read `[0, 0]` for `[0, 1]`. No w62 commit touches it;
+the file alone passed 80/0, and a second full run was clean. Recorded as
+a timing flake under a loaded suite, not repaired. **No cross-item
+breakage; no repair commit.** No dictionary key changed.
+
+First loads on the merged build (gzip -9): `/` 238,985 · `/try` 254,570 ·
+`/auth` 231,560 · **`/upgrade` 232,047, 18 scripts** (main: 232,402, 19
+scripts; budget 232,700). The two items that added bytes to /upgrade
+(stranger +75, paid-settle +238, each measured alone) were outweighed by
+nav-logo dropping the hook and the `<img>` from every page's first
+scripts. Not budget-moved.
+
+- `nav-logo-first-paint` db11c37f → d6c15146 · `pack-share-prompt-shift`
+  ef9538ec → 24fe72b8 · `continue-names-account` 86a55f1a → 9a6c229d ·
+  `upgrade-stranger-no-sdk` 8cb4f78f, 3613d515 (fix) → 2c211fca, a60e702b ·
+  `paid-forget-any-read` 15a32707, e0595787 (fix) → 86f67fea, 802a65a1 ·
+  plan record 2ea8a8f4.
+
+**Deploy.** Pushed `03a7bc5e..2ea8a8f4` at 01:30 UTC on 2026-10-20
+(10:30 KST); `stydra-opk6r1mn2` (dpl_824bhnpsQqUQ3aJ9phqpdZEmo8Tb) Ready
+(Production) by 01:32. Seen only by curl at 01:32 UTC: `/`, `/try`,
+`/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard`, `/continue` all 200;
+`/upgrade` has 149.99. Markers: /upgrade's server HTML now carries the nav
+mark as `<span role="img" aria-label="Stydra" … background-image:var(--logo)…>`
+(main served an empty `aria-hidden` box), and /try's HTML names
+`var(--logo)` too; one of /upgrade's chunks (`2y9dlmm32jacq.js`) carries
+`stydra-paid-settled`. The other three have no signed-out marker.
+`npm run indexnow` ran once, at 01:33 UTC: "IndexNow 200: submitted 23
+URLs for stydra.xyz". /api/generate and /api/try were never called; no
+browser on production; no POST to production; no cron, mail or push.
+
+**`/api/health/ai` answers `{"ok":true}`** at 01:32 UTC, for the first
+time since Session 66. Nothing here made a model call or read the log,
+so whether the owner added credit or the check changed is not known from
+this side; the health route says the provider answers.
+
+**Every before/after read of w62 starts from about 01:32 UTC on 2026-10-20.**
+This session ran **no merged-tree browser walk** (the script's integrator
+step 2): what is said below about the merged tree is the gate and the
+curls; every screen measure is the implementer's, on their own branch.
+Traffic is about 33 visitors a week with no paying customer: nothing
+below claims a funnel effect.
+
+### (a) What shipped
+
+**nav-logo-first-paint.** `components/NavLogo.tsx` is one hook-free span
+drawn from `var(--logo)` (already set per theme in `app/globals.css`),
+with `role="img"` and `aria-label="Stydra"`; no `"use client"`. Before
+(implementer, main, 360x740, CPU 4x, a fixed 560 ms per request): the
+mark's request started only after hydration, painted 1.1–1.9 s after
+first paint (/upgrade 2364/2720/1880 ms against FCP 996/788/596). After:
+requested by CSS, painted 0–316 ms after FCP on warm runs; LCP element
+and CLS unchanged; each of the five themes draws its own file with one
+request. Merged: in the production HTML (above).
+
+**pack-share-prompt-shift.** `components/SharePromptCard.tsx` reads
+"asked before?" during render through `useSyncExternalStore` (server
+snapshot null) instead of an effect, so the card lands in the same
+commit as the pack. Before (implementer, main, 360x740 throttled, 180
+cards): CLS 0.0445/0.0445/0.0402, the "Step by step breakdown" section
+moved y568 → y706 (138 px), the card 1.2–1.8 s after it. After:
+0.005/0.0044/0.005, no shift names the section; 1280: 0.023 → 0.0036.
+X and Share still end it for good.
+
+**continue-names-account.** The ready Arrival in `lib/handoff.ts` now
+carries the account's address and `/continue` draws it under the heading
+(`dir="ltr"`, truncated, no new copy); nothing logs or sends it. Before:
+every ready path returned no email and the panel said "You're signed in
+here" without saying as whom. After (implementer, 20 scenarios at 360
+and 1280, en and de): the address sits 8 px under the h1; no row for an
+account without one; the other-account question shows no address until
+Switch is pressed.
+
+**upgrade-stranger-no-sdk.** New `app/upgrade/known-stranger.ts`: a
+plain address with readable storage and no auth-token key settles
+signed-out before any await; a token, a throwing or null store, `?code=`
+or `#access_token=` take the old path. Before (implementer, main,
+throttled, cold, signed out): Get Pro at 6558/6108/5754 ms, the
+Supabase chunk fetched every run, 307,384 B of script. After:
+5201/4566/4517 ms (median 1.5 s sooner), chunk 0, 245,930 B; a Pro
+token never draws a buy link. Review blocking: the default storage
+reader was unpinned (a `() => []` mutant passed); fixed test-only in
+3613d515 (bare calls against a stubbed global store, 5 mutants killed).
+
+**paid-forget-any-read.** A paid plan read on any screen now marks the
+receipt's record **settled** (lazily, in `lib/paid-settle.ts`, event
+`stydra-paid-settled`), so the buy buttons' wait ends there; the home
+still finds the record, says "You're on Pro", shows the back link and
+drops both itself. A refused Copy-link press now re-asks, so the dead
+button goes. Docstrings that said sign-out forgets the record now say it
+does not (the key is account-scoped). **The brief's visible symptom did
+not exist:** a Pro account is drawn portal links, never CheckoutLinks,
+so "Payment received in place of Switch to Max" never happened (Session
+71 (c) was wrong). Review blocking: the first shape dropped the record
+off-home, so a home mounted afterwards lost its confirmation; fixed by
+settling in place (e0595787, 7 mutants killed).
+
+### (b) Unverified
+
+- **No merged-tree walk at all**; no item was exercised in a browser
+  after merging. Two are proven on production only by a served string
+  (nav-logo, paid-settle); three have no marker.
+- Every before/after is the implementer's, on a branch, single machine
+  under sibling load; their files are gone with the scratchpad.
+- Reviewers ran no build and no browser for any item: all five layout
+  or timing claims are unreproduced by anyone but the implementer.
+- paid-forget's fixed shape was never walked in a browser (unit model
+  of the home's mount only).
+- continue: one corner regresses by the implementer's measure (c).
+- The ai-void flake (above) was not chased.
+- Session 64's two stand; the day budget has never counted a real table.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided). **Anthropic credit:** health now
+says ok; the owner should confirm it was added and run `npm run
+ai-spend` after a few days.
+
+Carried owner calls from Sessions 46–71, unchanged, except Session 71
+(c)'s "a Pro account sees Payment received in place of Switch to Max",
+which was never true (above), and "only the home forgets it", which is
+now "any paid read settles it; the home forgets it".
+
+New owner calls from w62:
+- **/continue in German at 360x620 with a review day and the reminder
+  ask:** the 28 px address row puts Continue at 540–584, only its top
+  15 px above the tab bar (main: 512–556); the page scrolls. Other
+  long-word locales were not measured.
+- **A long address is cut at the domain on a phone**
+  (`student.with.a.long.name+stydra@…`); wrapping shows it all at the
+  cost of the corner above.
+- **/upgrade stranger shortcut:** a browser whose storage lists empty
+  but refuses writes, signed in within the same document, is now shown
+  signup links (main asked the server). Rare; the shell and /try already
+  make the same call.
+- **After an off-home paid read the record stands, settled,** until the
+  home says its line or the hour ends.
+- **The /upgrade budget (232,700) has 653 bytes spare now**; it could
+  go back to about 232,300.
+
+### (d) Next candidates
+
+1. **The measure handoff** (Session 64 (d) 1) now that health is ok,
+   w30–w62 (w62 from 01:32 UTC 10-20).
+2. **Session 64–71 (d) 2–4 stand**, minus what w62 closed: Session 71
+   (d) 4's paid-record notes (forget on any read, sign-out docstring,
+   the copy re-ask) are done.
+3. **Dropped by the w62 planner:** content-visibility on 180 shared
+   flip cards (needs measurement; would clip the flip); /upgrade's 19th
+   script (now gone on the merged build: 18); /upgrade's signed-out
+   links in the server HTML under `html[data-auth=out]` and the 8 px
+   MAIN shift when the signed-out state lands (deferred to follow
+   upgrade-stranger, now landed); the reviewer notes listed in Session
+   71 (d) 4 that remain.
+4. **Reviewers' notes, not acted on:**
+   - nav-logo: a `display:"none"` mutant survives (pin the exact style
+     keys); the home link's name is "Stydra Stydra" beside the wordmark
+     (as on main); a failed WebP shows nothing; `eager` unused, three
+     callers pass it.
+   - share card: reads localStorage on every render (11 calls against
+     2); cache the snapshot per user.
+   - upgrade-stranger: the comment above `twin` in
+     `app/upgrade/page.tsx` should say why hook order keeps it true.
+   - paid-settle: the event fires about 5 times per flip (per hook
+     instance); the source pins match whole statements verbatim.
+   - continue: the page test is a source pin, not a render.
+   - process: the lean gate's guard grep matches ~600 files (every
+     test imports strip-comments); name the three guard files. Briefs
+     and evidence must live outside the session scratchpad.
