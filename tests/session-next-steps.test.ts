@@ -21,7 +21,7 @@ import { googleCalendarUrl } from "../lib/calendar-link";
 import { dayAfterKey } from "../lib/dates";
 import { isIOSAgent } from "../lib/install-boot";
 import { isInAppBrowser } from "../lib/webview";
-import { block, blockEnd, closeParen, guardsAt, src, tag } from "./source-scan";
+import { block, blockEnd, closeParen, guardsAt, src, tag, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
@@ -411,4 +411,65 @@ test("embedded, the strip is a section of the box, and every other page keeps it
     assert.ok(tagAt >= 0, `${page} no longer draws the strip`);
     assert.doesNotMatch(tag(source, tagAt), /\bembedded\b/, `${page} changed frame`);
   }
+});
+
+// ── the reminder offer, straight under the day ────────────────────────
+
+/**
+ * The offer's gate, lifted out and run: whether the wrapper is drawn at all.
+ * PushAsk asks the same question of itself; the block asks it again so the row
+ * can hold its height, and so there is no empty margin where it draws nothing.
+ */
+function pushOfferedFor(userId: string | null, support: string, dismissed: boolean): boolean {
+  const at = CODE.indexOf("const [pushOffered] = useState(");
+  assert.ok(at >= 0, "the reminder offer's gate is no longer a lazy initializer in the block");
+  const open = at + "const [pushOffered] = useState".length;
+  const init = CODE.slice(open + 1, closeParen(CODE, open) - 1).replace(/,\s*$/, "");
+  return new Function("userId", "pushSupport", "pushDismissed", `return (${init})();`)(
+    userId, () => support, () => dismissed,
+  ) as boolean;
+}
+
+test("the reminder offer sits straight under the way back, above the exam row and the calendar links", () => {
+  // At the bottom of the block it stood at y704 of a 740px Android view at
+  // 360, under two secondary actions, and push is the one reminder that
+  // reaches that phone. Under the way-back strip, which is never drawn with it.
+  const ask = CODE.indexOf("<PushAsk");
+  assert.ok(ask >= 0, "the block no longer offers reminders");
+  assert.equal(CODE.split("<PushAsk").length - 1, 1, "the block offers reminders twice");
+  const hint = CODE.indexOf("<BrowserHint");
+  assert.ok(hint >= 0 && hint < ask, "the reminder offer moved above the way back");
+  for (const later of ['t("pack.setExamPrompt")', 'type="date"', "<NewTabLink", 't("pack.addReviewToAppleCalendar")', "{iosHint && ("]) {
+    const at = CODE.indexOf(later);
+    assert.ok(at >= 0, `${later} is no longer in the block`);
+    assert.ok(ask < at, `the reminder offer still sits under ${later}`);
+  }
+  // Nothing but the wrapper's gate between the strip and the offer's row.
+  const between = CODE.slice(tagEnd(CODE, hint), CODE.lastIndexOf("<div", ask));
+  assert.match(between, /^(?:\s|\{\s*\})*\{\s*pushOffered\s*&&\s*\(\s*$/, `something is drawn between the way back and the offer: ${between}`);
+});
+
+test("the reminder offer holds its height once pressed, and draws no wrapper where there is no offer", () => {
+  const ask = CODE.indexOf("<PushAsk");
+  const heads = guardsAt(CODE, ask).map((h) => h.replace(/\s+/g, " ").trim());
+  assert.ok(heads.some((h) => /^pushOffered &&/.test(h)), `the offer's row is not behind its own gate: ${heads.join(" | ")}`);
+  // Signed out, unsupported, denied, granted or already answered: no wrapper, no gap.
+  assert.equal(pushOfferedFor("u1", "ready", false), true, "a browser that can ask is not offered reminders");
+  assert.equal(pushOfferedFor(null, "ready", false), false, "a row is drawn with nobody to remind");
+  assert.equal(pushOfferedFor("u1", "ready", true), false, "a row is drawn after a no");
+  for (const support of ["unsupported", "on", "denied"]) {
+    assert.equal(pushOfferedFor("u1", support, false), false, `a row is drawn when push is ${support}`);
+  }
+  // Every press inside the row is caught on the way down, before PushAsk's
+  // own handler, and the row is pinned at the height it had then, so "Not
+  // now" or the grant does not pull the exam button up under the finger.
+  const wrap = tag(CODE, CODE.lastIndexOf("<div", ask));
+  assert.match(wrap, /onClickCapture=\{\(e\)\s*=>\s*setPushHeld\(e\.currentTarget\.getBoundingClientRect\(\)\.height\)\}/,
+    `the offer's row is not measured on the press: ${wrap}`);
+  assert.match(wrap, /style=\{pushHeld === null \? undefined : \{ minHeight: pushHeld \}\}/,
+    `the offer's row does not hold the measured height: ${wrap}`);
+  assert.match(CODE, /const \[pushHeld, setPushHeld\] = useState<number \| null>\(null\);/, "the held height is not state that starts unset");
+  assert.match(wrap, /className="mt-3"/, "the offer's row lost its margin");
+  // The margin is the row's, once: PushAsk inside it takes none of its own.
+  assert.doesNotMatch(tag(CODE, ask), /className=/, "the offer carries a second margin inside its row");
 });

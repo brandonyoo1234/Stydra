@@ -7,6 +7,7 @@ import { BrowserHint } from "@/components/BrowserHint";
 import { Icon } from "@/components/Icon";
 import { NewTabLink } from "@/components/NewTabLink";
 import { PushAsk } from "@/components/PushAsk";
+import { pushDismissed, pushSupport } from "@/lib/push-client";
 import { browserOffersCalendarFile, googleCalendarUrl, reviewCalendarLink } from "@/lib/calendar-link";
 import { isIOSAgent } from "@/lib/install-boot";
 import { SITE_ORIGIN } from "@/lib/public-pages";
@@ -107,6 +108,12 @@ export function SessionNextSteps({
   // why not the rest. A lazy initializer for the reason `iosHint` gives, so the
   // row is drawn once, as the link it is going to stay.
   const [appleFile] = useState(browserOffersCalendarFile);
+  // Whether the reminder offer is drawn at all: PushAsk's own first question,
+  // asked again here so its row can hold its height (see the wrapper below)
+  // and so no wrapper is drawn where it would draw nothing. A lazy initializer
+  // for the reason `iosHint` gives.
+  const [pushOffered] = useState(() => !!userId && pushSupport() === "ready" && !pushDismissed(userId));
+  const [pushHeld, setPushHeld] = useState<number | null>(null);
 
   // Where the calendar event sends them back to: the canonical origin rather
   // than `window.location.origin`, because the press happens days later and
@@ -182,6 +189,30 @@ export function SessionNextSteps({
         reviewDay={sample ? null : (next?.day ?? null)}
       />
 
+      {/* The reminder offer, straight under the day it would remind them of:
+          this is the moment a student has a next review and no way to hear
+          about it, and push is the one reminder that reaches an Android phone.
+          Under the exam row and the calendar links it stood at y704 of a
+          740px view at 360, past the fold under two secondary actions. Under
+          the way-back strip, which is never drawn with it — PushAsk draws
+          nothing in an app's browser, an iOS tab, or after a no or a grant —
+          so wherever one shows, the other has already said no.
+          The wrapper holds the row's height once pressed, the way the home's
+          ReminderAsk does: "Not now" or the grant would otherwise pull the
+          exam-date button up under the finger. Every press inside it is seen
+          on the way down, before PushAsk's own handler has changed anything,
+          and the row is pinned at what it measures then. No wrapper at all
+          where there is no offer, so nothing leaves an empty margin. */}
+      {pushOffered && (
+        <div
+          className="mt-3"
+          style={pushHeld === null ? undefined : { minHeight: pushHeld }}
+          onClickCapture={(e) => setPushHeld(e.currentTarget.getBoundingClientRect().height)}
+        >
+          <PushAsk userId={userId} />
+        </div>
+      )}
+
       {/* No countdown pill here on purpose. The pack screen and the dashboard
           both draw one off this same date, and this block is two lines and a
           link — a third copy of the countdown would make it the wall of
@@ -250,13 +281,6 @@ export function SessionNextSteps({
           )}
         </div>
       )}
-
-      {/* The reminder offer, under the calendar links and for the same reason
-          they are here: this is the moment a student has a next review and no
-          way to hear about it. A calendar event is a string that works today;
-          push is the channel that survives the tab being closed, and asking
-          anywhere earlier spends the one permission prompt this app gets. */}
-      <PushAsk userId={userId} className="mt-3" />
 
       {iosHint && (
         <p className="mt-3 text-xs" style={{ color: S.muted }}>
