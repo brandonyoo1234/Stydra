@@ -20,6 +20,7 @@ import ts from "typescript";
 import { block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { urlWithLangParam } from "../lib/i18n/config";
+import { splitAddress } from "../lib/account-address";
 import {
   androidIntentUrl,
   checkedHandoffUrl,
@@ -486,17 +487,56 @@ test("the signed-in panel draws the address under the heading, above Continue, a
   assert.ok(heading > 0 && row > heading, "the address is not under the heading");
   assert.ok(body > row, "the address is not directly under the heading");
   assert.ok(go > row, "the address is below Continue");
-  // Drawn only when there is one: the row sits inside `email &&`, and the
-  // address is its whole text, so no "undefined" and no empty line.
-  const drawn = /\{email && \(\s*<p ([^>]*)>\s*\{email\}\s*<\/p>\s*\)\}/.exec(panel);
+  // Drawn only when there is one: the row sits inside `email &&`, so no
+  // "undefined" and no empty line.
+  const drawn = /\{email && \(\s*<p ([^>]*)>([\s\S]*?)<\/p>\s*\)\}/.exec(panel);
   assert.ok(drawn, "the address row is not guarded by the address");
-  assert.equal(panel.split("{email}").length - 1, 2, "the address is drawn somewhere else as well");
-  // Cut by CSS, never by JS, and left-to-right whatever the language.
+  // Left-to-right whatever the language, the whole address on hover.
   const attrs = drawn[1];
   assert.match(attrs, /\bdata-account\b/);
   assert.match(attrs, /dir="ltr"/);
-  assert.match(attrs, /className="[^"]*\bmin-w-0\b[^"]*\btruncate\b/);
-  assert.doesNotMatch(panel, /email\.(slice|substring|substr)\(/);
+  assert.match(attrs, /title=\{email\}/);
+  assert.equal(panel.split("{email}").length - 1, 2, "the address is drawn somewhere else as well");
+});
+
+test("a long address keeps its domain on a narrow phone: the name is what gets cut", () => {
+  // One `truncate` line cut the address at its end, so on a 360px phone the
+  // part that says which account this is — the school's domain or a personal
+  // one — was the part replaced by "…". The row is a flex line in two spans:
+  // the name shrinks and ellipsizes, the "@domain" does not shrink.
+  const page = withoutComments(src("app/continue/page.tsx"));
+  const row = /<p ([^>]*\bdata-account\b[^>]*)>([\s\S]*?)<\/p>/.exec(page);
+  assert.ok(row, "no address row");
+  assert.match(row[1], /className="[^"]*\bflex\b/, "the address row is not a flex line");
+  assert.match(row[1], /className="[^"]*\bmin-w-0\b/);
+  const body = row[2];
+  const spans = [...body.matchAll(/<span className="([^"]*)">\s*\{([^}]+)\}\s*<\/span>/g)].map((m) => ({ cls: m[1], text: m[2].trim() }));
+  const local = spans.find((s) => /\.local$/.test(s.text));
+  const domain = spans.find((s) => /\.domain$/.test(s.text));
+  assert.ok(local && domain, `the address is not drawn as a name and a domain: ${JSON.stringify(spans)}`);
+  assert.ok(body.indexOf(local.text) < body.indexOf(domain.text), "the domain is drawn before the name");
+  assert.match(local.cls, /\bmin-w-0\b/);
+  assert.match(local.cls, /\btruncate\b/);
+  assert.doesNotMatch(local.cls, /\bshrink-0\b/, "the name cannot shrink, so nothing gives way");
+  assert.match(domain.cls, /\bshrink-0\b/, "the domain still shrinks before the name does");
+  // A domain longer than the row still has to end somewhere.
+  assert.match(domain.cls, /\btruncate\b/);
+  assert.match(domain.cls, /\bmax-w-\[\d+%\]/);
+  // An address with nothing to split is drawn as one piece, still cut by CSS.
+  assert.match(body, /<span className="[^"]*\bmin-w-0\b[^"]*\btruncate\b[^"]*">\s*\{email\}\s*<\/span>/);
+  // Cut by CSS, never by JS: the split keeps every character.
+  assert.doesNotMatch(page, /email\.(slice|substring|substr)\(/);
+  assert.deepEqual(splitAddress("student.with.a.long.name+stydra@university-example.edu"), {
+    local: "student.with.a.long.name+stydra",
+    domain: "@university-example.edu",
+  });
+  // At the last "@": a quoted local part may hold one of its own.
+  assert.deepEqual(splitAddress('"a@b"@school.edu'), { local: '"a@b"', domain: "@school.edu" });
+  for (const odd of ["no-at-sign", "@school.edu", "name@", ""]) assert.equal(splitAddress(odd), null, odd);
+  for (const e of ["a@b.co", "x.y+z@sub.uni.ac.uk"]) {
+    const p = splitAddress(e)!;
+    assert.equal(p.local + p.domain, e);
+  }
   // The address goes to the screen and nowhere else.
   assert.doesNotMatch(page, /console\.|track\(|logEvent|sendBeacon/);
 });

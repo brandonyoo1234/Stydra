@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { src, tag, blockEnd, routesOnDisk } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
 import { showsBottomNav, NO_BOTTOM_NAV } from "../lib/bottom-nav";
+import { ownsScreen } from "../lib/owns-screen";
 
 const WRAPPER = "app/loading-wrapper.tsx";
 /** The class the content wrapper adds, and the bar's own class. */
@@ -133,4 +134,20 @@ test("the reserve is at least as tall as the bar it makes room for", () => {
   for (const rule of [barRule![1], reserveRule![1]]) {
     assert.match(rule, /var\(--safe-bottom\)/, `a bottom-edge rule that never reads the bottom inset: ${rule}`);
   }
+});
+
+test("the handoff screen draws no tab bar, and keeps the chrome a screen-owning flow drops", () => {
+  // /continue has one action, Continue, and on a 360x620 phone with a review
+  // day the 65px bar sat on top of it — with Home and Library cells that only
+  // duplicate it. Signed in or not, no bar there.
+  assert.equal(showsBottomNav(true, "/continue"), false, "a signed-in /continue still draws the tab bar");
+  assert.equal(showsBottomNav(false, "/continue"), false);
+  // Off the bar's list, not the full-screen list: /continue keeps the tutor and
+  // the theme chrome that OWNS_SCREEN would also take away.
+  assert.ok(!ownsScreen("/continue"), "/continue was made a screen-owning flow, which drops more than the bar");
+  // The route is spelled here, not imported from lib/handoff: that import would
+  // put the handoff module in the chrome's first scripts.
+  assert.doesNotMatch(withoutComments(src("lib/bottom-nav.ts")), /from\s+["']@\/lib\/handoff["']/);
+  // The screens around it keep theirs.
+  for (const route of ["/dashboard", "/library", "/pack/abc"]) assert.equal(showsBottomNav(true, route), true, route);
 });

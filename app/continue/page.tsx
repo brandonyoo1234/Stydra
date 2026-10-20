@@ -15,6 +15,7 @@ import { isIOSAgent, markFirstSessionDone } from "@/lib/install-boot";
 import { isInAppBrowser } from "@/lib/webview";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { signInHref } from "@/lib/safe-path";
+import { splitAddress } from "@/lib/account-address";
 import {
   decideArrival,
   forgetHandoffFragment,
@@ -101,7 +102,7 @@ export default function ContinuePage() {
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
-      <nav className="mx-auto flex max-w-md items-center justify-between px-6 py-6">
+      <nav className="mx-auto flex max-w-md items-center justify-between px-6 py-4 sm:py-6">
         <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold tracking-tight font-display">Stydra</span>
@@ -117,7 +118,7 @@ export default function ContinuePage() {
         )}
 
         {state.phase === "expired" && (
-          <div className="panel mt-12 p-8">
+          <div className="panel mt-6 p-6 sm:mt-12 sm:p-8">
             <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("growth.handoff.expired")}</h1>
             <Link
               href={signInHref(state.next)}
@@ -129,7 +130,7 @@ export default function ContinuePage() {
         )}
 
         {state.phase === "other" && (
-          <div className="panel mt-12 p-8">
+          <div className="panel mt-6 p-6 sm:mt-12 sm:p-8">
             <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("growth.handoff.otherTitle")}</h1>
             <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
               {t("growth.handoff.otherBody")}
@@ -209,6 +210,7 @@ function SignedIn({
   // initialiser — this component mounts in the browser only — so the row is
   // drawn once, at the height it keeps.
   const [appleFile] = useState(browserOffersCalendarFile);
+  const address = email ? splitAddress(email) : null;
   const review = day
     ? reviewCalendarLink(
         { title: t("pack.calendarReviewTitle", { pack: "Stydra" }), day, path: back, origin: SITE_ORIGIN, locale },
@@ -217,16 +219,25 @@ function SignedIn({
     : null;
 
   return (
-    <div className="panel mt-12 p-8">
+    <div className="panel mt-6 p-6 sm:mt-12 sm:p-8">
       <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("growth.handoff.signedIn")}</h1>
       {/* As whom. The link signed this browser in without asking, and it may
           not be the reader's own: the address is the one thing on the screen
           that says whose account the notes and the purchase land on. Bare,
           so there is nothing to translate; one line, cut by CSS, and
-          left-to-right in every language. */}
+          left-to-right in every language. Cut in the name, never the
+          domain: on a narrow phone the "@school.edu" is what tells one
+          account of the reader's from another (lib/account-address). */}
       {email && (
-        <p data-account dir="ltr" title={email} className="mt-2 min-w-0 truncate text-sm" style={{ color: S.muted }}>
-          {email}
+        <p data-account dir="ltr" title={email} className="mt-2 flex min-w-0 text-sm" style={{ color: S.muted }}>
+          {address ? (
+            <>
+              <span className="min-w-0 truncate">{address.local}</span>
+              <span className="min-w-0 max-w-[70%] shrink-0 truncate">{address.domain}</span>
+            </>
+          ) : (
+            <span className="min-w-0 truncate">{email}</span>
+          )}
         </p>
       )}
       <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
