@@ -315,8 +315,14 @@ export default function UpgradePage() {
   // navigation. If the address turns out to say `billing=monthly`, this copy
   // is the one displayed until React draws the month itself — the reader never
   // sees the year first. `plan === null && !signedOut` ends it once the session
-  // read lands, which is always after the store has answered, so a reader who
-  // asked for nothing does not carry a hidden second price around the page.
+  // read lands, so a reader who asked for nothing does not carry a hidden
+  // second price around the page. That read cannot beat the link's: `asked`
+  // is read during render (useSyncExternalStore), and `plan` and `signedOut`
+  // are only ever set from inside the effect above, so the first render that
+  // sees either of them move is a render after the effects have run, and every
+  // such render reads the address itself, not the server's null. (The store's
+  // own catch-up after hydration, or after a client-side navigation, is
+  // flushed with that same effect pass.) Hook order is what keeps it true.
   const twin = YEARLY_AVAILABLE && chosen === null && asked === null && plan === null && !signedOut
     ? proAt(false) : null;
   // And the one button that asks for the money says what it will take. The
@@ -733,7 +739,15 @@ export default function UpgradePage() {
       {YEARLY_AVAILABLE && <style dangerouslySetInnerHTML={{ __html: BILLING_PREPAINT_CSS }} />}
       {YEARLY_AVAILABLE && <script dangerouslySetInnerHTML={{ __html: billingPrepaintScript() }} />}
       <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 py-4 sm:py-6">
-        <Link href="/" className="relative tap flex min-w-[36px] shrink-[99] items-center">
+        {/* The bar's height on a phone is the tallest thing in it, and the
+            only thing in it in the server's HTML is this 36 px mark: the
+            controls beside it arrive after hydration, at the 44 px every
+            `.btn-ghost` is given under a coarse pointer (app/globals.css). So
+            the bar grew 8 px when they landed and the whole page under it
+            moved, on every phone, on every visit. The link holds those 44 px
+            from the start; a mouse keeps the 36 it had, which its 35 px
+            controls never exceeded. */}
+        <Link href="/" className="relative tap flex min-w-[36px] shrink-[99] items-center pointer-coarse:min-h-11">
           <span className="flex h-[36px] min-w-0 flex-wrap items-center gap-x-2 overflow-hidden">
             <NavLogo size={36} />
             <span className="whitespace-nowrap font-display text-lg font-bold">Stydra</span>

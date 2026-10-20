@@ -48,6 +48,21 @@ test("the server's HTML already carries the mark: named, sized and drawn from --
   }
 });
 
+test("the box's style is exactly the mark's seven declarations, so nothing can hide or move it", () => {
+  // Matching declarations one at a time let a stray one through: a
+  // `display:none` (or a `visibility:hidden`, an `opacity:0`) added beside
+  // them still passed every assertion above, and the mark was gone from the
+  // first paint it is here to be in. So the whole list, in order.
+  for (const size of [26, 30, 36, 40, 56]) {
+    const style = /\bstyle="([^"]*)"/.exec(html({ size }))?.[1] ?? "";
+    const keys = style.split(";").filter(Boolean).map((d) => d.slice(0, d.indexOf(":")));
+    assert.deepEqual(keys, [
+      "width", "height", "background-image", "background-size",
+      "background-position", "background-repeat", "print-color-adjust",
+    ], `${size}: the box carries a declaration the mark does not`);
+  }
+});
+
 test("the box is 36 px when no size is given, and `eager` changes nothing", () => {
   assert.match(html({}), /width:36px;height:36px/);
   assert.equal(html({ size: 30, eager: true }), html({ size: 30 }));
