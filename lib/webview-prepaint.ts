@@ -53,15 +53,50 @@ export const HINT_PREPAINT_CSS =
   `html[${WEBVIEW_MARK}][${HINT_CLEAR_ATTR}] [${HINT_PREPAINT_ATTR}]{display:block}`;
 
 /**
- * The inline script that sets `data-auth-hint`. Plain ES5, like the page's
- * other prepaint script, and silent: storage that throws leaves the attribute
- * off, which leaves the line to React, as before.
+ * On <html>: this phone has a way out of the app's browser, so React's line
+ * will carry "Open in Safari/Chrome" above Copy link.
+ *
+ * React only knows that after its effect (`escapeKind` in lib/handoff.ts), so
+ * the HTML's copy has no press, and the line that grew a 44px button on
+ * hydration pushed Copy link down by its height plus its margin — a layout
+ * shift on the page's last paint. So the HTML's copy holds the press's place
+ * instead, with `ESCAPE_RESERVE_ATTR` below, shown only where this mark says
+ * the press will come.
+ */
+export const ESCAPE_MARK = "data-auth-escape";
+
+/**
+ * The phones `escapeKind` answers for, as the inline script tests them.
+ * tests/browser-hint-escape.test.ts holds the two to the same answers.
+ */
+export const ESCAPE_UA = /android|iphone|ipad|ipod/i;
+
+/** On the place the HTML's copy holds for the press. */
+export const ESCAPE_RESERVE_ATTR = "data-escape-reserve";
+
+/**
+ * The place is the press's own box: under 40rem the press is a full-width line
+ * of its own, which the reserve matches. Wider, it sits beside Copy link at
+ * its label's width, which the HTML cannot know, so the reserve gives no room
+ * there rather than the wrong room.
+ */
+export const ESCAPE_RESERVE_CSS =
+  `[${ESCAPE_RESERVE_ATTR}]{display:none}` +
+  `@media (max-width:39.99rem){html[${ESCAPE_MARK}] [${ESCAPE_RESERVE_ATTR}]{display:inline-block}}`;
+
+/**
+ * The inline script that sets `data-auth-hint`, and with it `ESCAPE_MARK` on a
+ * phone. Plain ES5, like the page's other prepaint script, and silent: storage
+ * that throws leaves the attribute off, which leaves the line to React, as
+ * before.
  */
 export function hintPrepaintScript(): string {
   return (
     `(function(){try{if(new URLSearchParams(location.search).has(${JSON.stringify(REDIRECT_PARAM)}))return;` +
     `var P=${JSON.stringify(PENDING_PACK_KEY)},D=${JSON.stringify(BROWSER_HINT_DISMISS_KEY)};` +
     `if(localStorage.getItem(P)!==null||localStorage.getItem(D)!==null)return;` +
-    `document.documentElement.setAttribute(${JSON.stringify(HINT_CLEAR_ATTR)},"");}catch(e){}})();`
+    `document.documentElement.setAttribute(${JSON.stringify(HINT_CLEAR_ATTR)},"");` +
+    `if(${ESCAPE_UA.toString()}.test(navigator.userAgent))document.documentElement.setAttribute(${JSON.stringify(ESCAPE_MARK)},"");` +
+    `}catch(e){}})();`
   );
 }

@@ -112,10 +112,13 @@ test("the refusal is recorded where the recogniser reports it, not read off the 
 });
 
 test("the strip is the one with the press, and it lands back on /notes", () => {
-  // The press is the `return` variant's and nobody else's; if that stops
-  // being so in BrowserHint, this file's choice of variant wants another look.
+  // Every strip has a press on a phone now, but only the `return` variant's
+  // carries the account across; a signed-out strip's opens the bare address,
+  // which would land a student on /notes signed out. If that stops being so
+  // in BrowserHint, this file's choice of variant wants another look.
   assert.match(HINT, /const returning = variant === "return"/);
-  assert.match(HINT, /const handsOff = returning && kind !== null/);
+  assert.match(HINT, /const handsOff = kind !== null/);
+  assert.match(HINT, /const press = returning \? \(\) => void handOff\(\) : openOutside;/);
   assert.match(HINT, /next: next \?\? `\$\{window\.location\.pathname\}\$\{window\.location\.search\}`/);
   assert.ok(STRIPS.length > 0, "no <BrowserHint> on /notes");
   for (const at of STRIPS) {

@@ -15,7 +15,7 @@ import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { urlWithLangParam } from "@/lib/i18n/config";
 import { copyLinkFor } from "@/lib/return-link";
-import { HINT_PREPAINT_ATTR, HINT_PREPAINT_CSS } from "@/lib/webview-prepaint";
+import { ESCAPE_RESERVE_ATTR, ESCAPE_RESERVE_CSS, HINT_PREPAINT_ATTR, HINT_PREPAINT_CSS } from "@/lib/webview-prepaint";
 import { fpLabel, fpText } from "@/lib/i18n/first-paint";
 import { loadAuthHeaders } from "@/lib/supabase-lazy";
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
@@ -273,14 +273,19 @@ export function BrowserHint({
     reportCopy(copyTimer, setCopied, (await copyText(href)) ? "ok" : "failed");
   }
 
-  // The one press that carries the account across; lib/handoff.ts has the
-  // whole of it. Only the signed-in strip offers it, and only on a phone.
-  // Everything that can go wrong — no session in this webview, a refusal, a
-  // rate limit, an answer that isn't our own link, an app that swallows the
-  // address — ends on the same sentence beside the copy button, which is the
-  // route that always works. What the copy copies is the tokenless address:
-  // a sign-in link never goes to the clipboard.
-  const handsOff = returning && kind !== null;
+  // The one press out of the app's browser, on every strip, on a phone. The
+  // signed-in strip's carries the account across (`handOff`, lib/handoff.ts
+  // has the whole of it); a signed-out strip's has no account to carry, so it
+  // is the copied address itself, handed to the phone's browser (`openOutside`).
+  // That strip used to offer only the copy and "use the ⋯ menu", on /try and
+  // under /auth's form, where a webview's visitor signs up less often than
+  // one in a real browser and has no Google button. Everything that can go
+  // wrong — no session in this webview, a refusal, a rate limit, an answer
+  // that isn't our own link, an app that swallows the address — ends on the
+  // same sentence beside the copy button, which is the route that always
+  // works. What the copy copies is the tokenless address: a sign-in link
+  // never goes to the clipboard.
+  const handsOff = kind !== null;
   const android = kind === "android";
   const pressLabel = handoff === "busy"
     ? t("growth.handoff.opening")
@@ -320,6 +325,21 @@ export function BrowserHint({
       setHandoff("stuck");
     }
   }
+
+  // The signed-out press. No token, so no request and no session read: the
+  // address is `href`, the one Copy link copies — this page with `?lang=` and
+  // its query kept, so /auth?mode=signup opens as the signup form, in the
+  // reader's language, still headed where `redirect` said. Synchronous, so
+  // there is no 'busy' to show; an app that swallows it ends on the copy's
+  // sentence, as the signed-in press does.
+  function openOutside() {
+    if (!kind || !href) return;
+    cancelLeave.current?.();
+    setHandoff("idle");
+    cancelLeave.current = leaveFor(escapeUrl(kind, href, navigator.userAgent), () => setHandoff("stuck"));
+  }
+
+  const press = returning ? () => void handOff() : openOutside;
 
   function dismiss() {
     setDismissed(true);
@@ -380,7 +400,7 @@ export function BrowserHint({
           {handsOff && (
             <button
               data-handoff
-              onClick={() => void handOff()}
+              onClick={press}
               disabled={handoff === "busy"}
               className="relative btn-glow mt-2 min-h-11 w-full px-3 py-1.5 text-xs"
             >
@@ -457,12 +477,28 @@ export function BrowserHint({
           {handsOff && (
             <button
               data-handoff
-              onClick={() => void handOff()}
+              onClick={press}
               disabled={handoff === "busy"}
               className="btn-glow mt-3 min-h-11 w-full sm:mr-2 sm:w-auto px-3 py-1.5 text-xs"
             >
               {pressLabel}
             </button>
+          )}
+          {/* The press's place in the HTML's copy, which cannot know yet
+              whether there will be one: lib/webview-prepaint.ts shows it on a
+              phone, so Copy link is already where it will stay. Gone with the
+              mark, in the same render the press arrives in. A space, not the
+              label, so its line sits the way the press's does and no English
+              word is left for the first-paint script to miss. */}
+          {early && (
+            <span
+              aria-hidden
+              {...{ [ESCAPE_RESERVE_ATTR]: "" }}
+              className="invisible btn-glow mt-3 min-h-11 w-full px-3 py-1.5 text-xs"
+            >
+              <style dangerouslySetInnerHTML={{ __html: ESCAPE_RESERVE_CSS }} />
+              {" "}
+            </span>
           )}
           <button
             onClick={() => void copyLink()}

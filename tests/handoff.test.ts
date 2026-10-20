@@ -562,9 +562,16 @@ test("the copy button copies only an address built from the one the student is o
   // Nothing in the strip writes the clipboard except through `copyText`.
   const code = HINT.replace(/^import\b[^;]*;/gm, "");
   assert.doesNotMatch(code, /\bclipboard\b|\bwriteText\b|\bexecCommand\b|\bClipboardItem\b/);
-  // One way to the escape, and it goes through the origin check first.
-  assert.equal(HINT.match(/\bleaveFor\(/g)?.length, 1);
-  assert.ok(HINT.indexOf("checkedHandoffUrl(") < HINT.indexOf("leaveFor("));
+  // Two ways to the escape. The signed-in one leaves for the server's sign-in
+  // link, so it goes through the origin check first; the signed-out one
+  // leaves for `href` itself — the address above, which carries no token.
+  assert.equal(HINT.match(/\bleaveFor\(/g)?.length, 2);
+  const handOffAt = HINT.indexOf("async function handOff(");
+  const outsideAt = HINT.indexOf("function openOutside(");
+  const signedIn = HINT.slice(handOffAt, outsideAt);
+  assert.ok(signedIn.indexOf("checkedHandoffUrl(") < signedIn.indexOf("leaveFor("));
+  assert.ok(signedIn.indexOf("checkedHandoffUrl(") !== -1);
+  assert.match(HINT.slice(outsideAt), /^function openOutside\(\) \{[^}]*\bleaveFor\(escapeUrl\(kind, href, navigator\.userAgent\),/);
 });
 
 test("the signed-in strip copies the sign-in page, returning to where the student is", () => {
