@@ -1,0 +1,51 @@
+{
+ "v": 1,
+ "steps": [
+  {
+   "say": "This is y equals x squared minus 4. It's a parabola opening upward.",
+   "draw": [
+    {
+     "kind": "axes",
+     "x": [
+      -4,
+      4
+     ],
+     "y": [
+      -6,
+      4
+     ],
+     "xLabel": "x",
+     "yLabel": "y",
+     "grid": true
+    },
+    {
+     "kind": "plot",
+     "fn": "x^2 - 4",
+     "label": "y = x² - 4"
+    }
+   ]
+  },
+  {
+   "say": "The vertex is the lowest point, right here at zero comma negative four.",
+   "draw": [
+    {
+     "kind": "highlight",
+     "target": "(0, -4)"
+    }
+   ]
+  },
+  {
+   "say": "The roots are where the graph crosses the x-axis, at negative two and positive two.",
+   "draw": [
+    {
+     "kind": "highlight",
+     "target": "(-2, 0)"
+    },
+    {
+     "kind": "highlight",
+     "target": "(2, 0)"
+    }
+   ]
+  }
+ ]
+}

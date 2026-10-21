@@ -48,7 +48,16 @@ function num(o: unknown, key: string, required: boolean): number | undefined {
   return checkNum(v);
 }
 
-function checkNum(v: unknown): number {
+/** A number the model quoted ("30", " -2.5 ") is that number; anything else stays as sent. */
+const NUMERIC = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+function unquote(v: unknown): unknown {
+  if (typeof v !== "string") return v;
+  const t = v.trim();
+  return NUMERIC.test(t) ? Number(t) : v;
+}
+
+function checkNum(raw: unknown): number {
+  const v = unquote(raw);
   if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > LIMITS.absValue) return fail("bad_number");
   return v;
 }
@@ -274,6 +283,8 @@ function checkForces(p: unknown, f: Figure): PieceIn {
     surface = surfaceV as "none" | "floor" | "incline";
   }
   let incline = num(p, "incline", false);
+  // An angle with no surface is a slope: {"incline": 30} alone was a dot with a straight-up normal.
+  if (surface === undefined && incline !== undefined && incline > 0) surface = "incline";
   if (surface === "incline") {
     if (incline === undefined) fail("missing_field");
     if (!((incline as number) >= 5 && (incline as number) <= 75)) fail("bad_number");
@@ -285,7 +296,7 @@ function checkForces(p: unknown, f: Figure): PieceIn {
   for (const fo of raw) {
     if (!isObj(fo)) fail("missing_field");
     const nm = name(fo, "name");
-    const dirV = own(fo, "dir");
+    const dirV = unquote(own(fo, "dir"));
     let dir: Direction | number;
     if (typeof dirV === "string") {
       const d = DIRECTIONS.find((w) => w === dirV);
@@ -297,7 +308,7 @@ function checkForces(p: unknown, f: Figure): PieceIn {
       dir = checkNum(dirV);
     }
     const size = num(fo, "size", false);
-    if (size !== undefined && !(size >= 0.1 && size <= 10)) fail("bad_number");
+    if (size !== undefined && !(size > 0)) fail("bad_number");
     const lab = label(fo);
     if (seen.has(nm) || f.names.has(nm)) fail("missing_field");
     seen.add(nm);
@@ -306,6 +317,12 @@ function checkForces(p: unknown, f: Figure): PieceIn {
     if (lab !== undefined) out.label = lab;
     forces.push(out);
   }
+  // Sizes are relative; past 10 they are newtons, so the largest becomes 5 and the rest keep their ratio.
+  const biggest = Math.max(0, ...forces.map((fo) => fo.size ?? 0));
+  if (biggest > 10) {
+    for (const fo of forces) if (fo.size !== undefined) fo.size = Math.max(0.1, Math.round((fo.size * 5 * 100) / biggest) / 100);
+  }
+  if (forces.some((fo) => fo.size !== undefined && fo.size < 0.1)) fail("bad_number");
   setKind(f, "forces");
   if (f.forces + forces.length > LIMITS.forces) fail("too_complex");
   f.forces += forces.length;

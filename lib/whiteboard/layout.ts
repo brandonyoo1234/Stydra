@@ -337,7 +337,7 @@ export class Figure {
   private nlDrawn = false;
 
   // forces
-  private fz: { surface: "none" | "floor" | "incline"; incline: number; body?: string; c: Pt; plans: Map<ForceIn, ForcePlan>; byName: Map<string, ForcePlan>; up: Pt; normal: Pt } | null = null;
+  private fz: { surface: "none" | "floor" | "incline"; incline: number; body?: string; c: Pt; plans: Map<ForceIn, ForcePlan>; byName: Map<string, ForcePlan>; up: Pt; normal: Pt; extra: ForceIn[] } | null = null;
   private fzDrawn = false;
 
   // circle
@@ -481,15 +481,31 @@ export class Figure {
     for (const v of yt) ticks.move([ox - 4, this.sy(v)]).line([ox + 4, this.sy(v)]);
     if (xt.length || yt.length) this.push(out, ticks, "soft", "fine");
     const crossing = this.xr[0] < 0 && this.xr[1] > 0 && this.yr[0] < 0 && this.yr[1] > 0;
-    for (const v of xt) {
-      if (crossing && v === 0) continue;
-      this.pushText(out, textAt(this.sx(v), oy + 6 + BOARD.tickSize * 0.8, BOARD.tickSize, fmt(v), "soft", "middle"));
-    }
-    for (const v of yt) {
-      if (crossing && v === 0) continue;
-      if (Math.abs(this.sy(v) - oy) < 4) continue;
-      this.pushText(out, textAt(ox - 6, this.sy(v) + BOARD.tickSize * 0.3, BOARD.tickSize, fmt(v), "soft", "end"));
-    }
+    // Every curve this board will draw, so a tick number never sits on one: it
+    // goes to the other side of its axis, or, in the middle of an axis, is left out.
+    const curves = new Obstacles();
+    for (const plan of this.plots.values()) for (const run of plan.runs) curves.addPolyline(run);
+    const tick = (sides: TextStroke[], end: boolean) => {
+      const t = sides.find((c) => curves.clear(textBox(c))) ?? (end ? sides[0] : null);
+      if (t) this.pushText(out, t);
+    };
+    xt.forEach((v, i) => {
+      if (crossing && v === 0) return;
+      const x = this.sx(v);
+      tick([
+        textAt(x, oy + 6 + BOARD.tickSize * 0.8, BOARD.tickSize, fmt(v), "soft", "middle"),
+        textAt(x, oy - 8, BOARD.tickSize, fmt(v), "soft", "middle"),
+      ], i === 0 || i === xt.length - 1);
+    });
+    yt.forEach((v, i) => {
+      if (crossing && v === 0) return;
+      if (Math.abs(this.sy(v) - oy) < 4) return;
+      const y = this.sy(v) + BOARD.tickSize * 0.3;
+      tick([
+        textAt(ox - 6, y, BOARD.tickSize, fmt(v), "soft", "end"),
+        textAt(ox + 6, y, BOARD.tickSize, fmt(v), "soft", "start"),
+      ], i === 0 || i === yt.length - 1);
+    });
     if (ax && ax.xLabel) out.push({ t: "label", text: ax.xLabel, anchor: [P.x + P.w, oy], prefer: [-0.3, -1], of: "x", ink: "ink" });
     if (ax && ax.yLabel) out.push({ t: "label", text: ax.yLabel, anchor: [ox, P.y], prefer: [1, 0.2], of: "y", ink: "ink" });
   }
@@ -693,7 +709,6 @@ export class Figure {
       c = [mid[0] + normal[0] * 20, mid[1] + normal[1] * 20];
     }
     const all = fs.flatMap((f) => f.forces);
-    const max = Math.max(...all.map((f) => f.size ?? 1));
     const dirOf = (d: Direction | number): Pt => {
       if (typeof d === "number") {
         const a = (d * Math.PI) / 180;
@@ -710,6 +725,20 @@ export class Figure {
       }
       return [0, -1];
     };
+    // On a floor or a slope the normal force is always drawn: when the model sent
+    // none, an `N` the weight's size (times cos of the slope) is added.
+    const extra: ForceIn[] = [];
+    if (surface !== "none") {
+      const along = (f: ForceIn, v: Pt) => { const d = dirOf(f.dir); return d[0] * v[0] + d[1] * v[1] > 0.98; };
+      const hasNormal = all.some((f) => along(f, normal) || /^(n|normal|normal force|f_?n|r)$/i.test(f.name));
+      if (!hasNormal) {
+        const weight = all.find((f) => along(f, [0, 1]));
+        const size = (weight?.size ?? 1) * Math.cos((incline * Math.PI) / 180);
+        extra.push({ name: "N", dir: "normal", size: Math.round(size * 100) / 100 });
+        all.push(...extra);
+      }
+    }
+    const max = Math.max(...all.map((f) => f.size ?? 1));
     // Two forces the same way sit side by side rather than on top of each other.
     const groups = new Map<string, ForceIn[]>();
     for (const f of all) {
@@ -745,7 +774,7 @@ export class Figure {
       plans.set(r.force, plan);
       byName.set(r.force.name, plan);
     }
-    this.fz = { surface, incline, body, c, plans, byName, up, normal };
+    this.fz = { surface, incline, body, c, plans, byName, up, normal, extra };
   }
 
   /** The incline's wedge: bottom left, bottom right, top right. */
@@ -763,13 +792,21 @@ export class Figure {
   private drawForces(p: ForcesIn, out: Entry[]) {
     const z = this.fz;
     if (!z) return;
-    if (!this.fzDrawn) {
+    const first = !this.fzDrawn;
+    if (first) {
       this.fzDrawn = true;
       const [cx, cy] = z.c;
-      const bw = Math.max(56, z.body ? textWidth(z.body, BOARD.labelSize) + 14 : 0);
+      const bw = z.surface === "floor" ? 64 : Math.max(56, z.body ? textWidth(z.body, BOARD.labelSize) + 14 : 0);
+      // Every arrow this board will draw is in the way from the start, so the
+      // body's name (and any label before a later arrow) is placed clear of them all.
+      for (const plan of z.plans.values()) this.obs.addPolyline([plan.from, plan.tip]);
       if (z.surface === "floor") {
         this.push(out, seg([this.R.x + 20, cy + 20], [this.R.x + this.R.w - 20, cy + 20]), "ink", "normal");
-        this.push(out, new PathB().move([cx - bw / 2, cy + 20]).line([cx - bw / 2, cy - 20]).line([cx + bw / 2, cy - 20]).line([cx + bw / 2, cy + 20]).close(), "ink", "normal");
+        const block: Pt[] = [[cx - bw / 2, cy + 20], [cx - bw / 2, cy - 20], [cx + bw / 2, cy - 20], [cx + bw / 2, cy + 20]];
+        this.push(out, new PathB().move(block[0]).line(block[1]).line(block[2]).line(block[3]).close(), "ink", "normal");
+        this.obs.addPolygon(block);
+        // The arrows start from the block's middle, so its name goes outside, off its top corner.
+        if (z.body) out.push({ t: "label", text: z.body, anchor: block[1], prefer: [-1, -1], of: "body", ink: "ink" });
       } else if (z.surface === "incline") {
         const [a, b, c] = this.wedge(z.incline);
         this.push(out, new PathB().move(a).line(b).line(c).close(), "ink", "normal");
@@ -788,13 +825,10 @@ export class Figure {
         out.push({ t: "dot", cx: r2(cx), cy: r2(cy), r: 5, ink: "ink", open: false });
         this.obs.addBox(ptBox(z.c, 5));
       }
-      if (z.body) {
-        const t = textAt(cx, cy + BOARD.labelSize * 0.3, BOARD.labelSize, z.body, "ink", "middle");
-        if (z.surface === "none") out.push({ t: "label", text: z.body, anchor: z.c, prefer: [-1, 1], of: "body", ink: "ink" });
-        else if (z.surface === "floor") this.pushText(out, t);
-      }
+      if (z.body && z.surface === "none") out.push({ t: "label", text: z.body, anchor: z.c, prefer: [-1, 1], of: "body", ink: "ink" });
     }
-    for (const f of p.forces) {
+    const drawn = first ? [...p.forces, ...z.extra] : p.forces;
+    for (const f of drawn) {
       const plan = z.plans.get(f);
       if (!plan) continue;
       const { from, tip, dir } = plan;
@@ -1032,17 +1066,36 @@ const SIGNS = new Set(["+", "-", "\u2212", "=", "\u00b1", "\u00d7", "<", ">", "\
 function isSign(w: Words[number]): boolean {
   if (w.length !== 1) return false;
   const n = w[0];
+  if (n.k === "slash") return true;
   return n.k === "text" && n.chunks.length === 1 && SIGNS.has(n.chunks[0].d);
 }
 
+/** A unit after a number: 1 to 5 letters, a degree or per cent sign, or m/s^2 and the like. */
+const UNIT = /^(?:[A-Za-z\u03a9\u00b5]{1,5}|\u00b0[CF]?|%|[A-Za-z]{1,3}\/[A-Za-z]{1,3}(?:\^?[0-9\u00b2\u00b3])?)$/;
+/** Ends in a number (19.6, =50, 2pi is not one). */
+const NUMBER_END = /[0-9]$/;
+
+/** Is `word` a unit that must stay on the row of the number before it? */
+export function isUnitAfter(prev: string, word: string): boolean {
+  return NUMBER_END.test(prev) && UNIT.test(word);
+}
+
+const wordSrc = (src: string, w: Words[number]) => src.slice(w[0].s0, w[w.length - 1].s1);
+
 /** Greedy wrap of `ws` at `size`; null past `maxRows` rows or when one word alone is too wide. */
-function wrapMath(ws: Words, size: number, maxRows: number): SetBox[] | null {
+function wrapMath(ws: Words, size: number, maxRows: number, src: string): SetBox[] | null {
   const rows: SetBox[] = [];
   let cur: Words = [];
-  // A lone sign breaks with the word after it, so a row never ends on "-" or "=".
+  // A lone sign breaks with the word after it, so a row never ends on "-" or "=";
+  // and a unit stays with its number, so "19.6" and "N" are never split.
   const units: Words[] = [];
   let pending: Words = [];
   for (const w of ws) {
+    const last = units[units.length - 1];
+    if (!pending.length && last && isUnitAfter(wordSrc(src, last[last.length - 1]), wordSrc(src, w))) {
+      last.push(w);
+      continue;
+    }
     pending.push(w);
     if (!isSign(w)) { units.push(pending); pending = []; }
   }
@@ -1065,6 +1118,11 @@ function wrapPlain(src: string, size: number): SetBox[] {
   const parts: string[] = [];
   for (const word of src.split(" ")) {
     if (!word) continue;
+    const prev = parts[parts.length - 1];
+    if (prev !== undefined && isUnitAfter(prev, word) && textWidth(`${prev} ${word}`, size) <= W_ROW) {
+      parts[parts.length - 1] = `${prev} ${word}`;
+      continue;
+    }
     if (textWidth(word, size) <= W_ROW) { parts.push(word); continue; }
     let part = "";
     for (const ch of word) {
@@ -1095,7 +1153,7 @@ export function lineRows(src: string): Row[] {
     for (const size of [BOARD.textSize, BOARD.minTextSize]) {
       const one = setMath(nodes, size);
       if (one.w <= W_ROW) return [rowOf(one)];
-      const rows = wrapMath(ws, size, 3);
+      const rows = wrapMath(ws, size, 3, src);
       if (rows) return rows.map(rowOf);
     }
   }

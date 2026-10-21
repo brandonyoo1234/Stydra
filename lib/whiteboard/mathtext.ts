@@ -36,6 +36,7 @@ class Unreadable extends Error {}
 const isAsciiLetter = (c: string | undefined) => !!c && ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z"));
 const isDigit = (c: string | undefined) => !!c && c >= "0" && c <= "9";
 const isRunChar = (c: string | undefined) => isAsciiLetter(c) || isDigit(c) || c === ".";
+const isWordChar = (c: string | undefined) => isAsciiLetter(c) || isDigit(c) || c === "_";
 
 /** A run's display: `pi` (alone or after digits, as in 25pi) is the letter. */
 function runChunks(src: string, s0: number, s1: number): Chunk[] {
@@ -85,6 +86,16 @@ class MathParser {
         this.i++;
         const kids = this.operand(false);
         out.push({ k: "sqrt", kids, s0: at, s1: this.i });
+        continue;
+      }
+      if (c === "_" && isAsciiLetter(s[this.i + 1]) && !(s.startsWith("pi", this.i + 1) && !isWordChar(s[this.i + 3]))) {
+        // A subscript that starts with a letter is the rest of the word: W_parallel,
+        // f_s_max (a further `_` is drawn as a space). x_1 and x_(n+1) are as before.
+        this.i++;
+        const from = this.i;
+        while (this.i < s.length && isWordChar(s[this.i])) this.i++;
+        const d = s.slice(from, this.i).replace(/_+/g, " ").trim();
+        out.push({ k: "sub", kids: [{ k: "text", chunks: [{ d, s0: from, s1: this.i }], run: true, s0: from, s1: this.i }], s0: at, s1: this.i });
         continue;
       }
       if (c === "^" || c === "_") {

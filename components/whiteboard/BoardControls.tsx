@@ -58,7 +58,7 @@ export function BoardControls({ t, step, total, playing, onPress }: BoardControl
   const atFirst = step <= 1;
   const atLast = step >= total;
   return (
-    <div className="mt-2 flex w-full items-center gap-2" data-board-controls="">
+    <div className="mt-2 flex w-full flex-wrap items-center gap-2" data-board-controls="">
       <button
         type="button"
         className={BUTTON}
@@ -98,7 +98,7 @@ export function BoardControls({ t, step, total, playing, onPress }: BoardControl
       >
         <ControlGlyph name="replay" />
       </button>
-      <p className="min-w-0 flex-1 text-right text-sm" style={{ color: "var(--muted)" }} aria-live="polite">
+      <p className="flex-1 whitespace-nowrap text-right text-sm" style={{ color: "var(--muted)" }} aria-live="polite">
         {t("whiteboard.stepOf", { n: step, total })}
       </p>
     </div>

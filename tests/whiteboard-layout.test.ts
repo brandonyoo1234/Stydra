@@ -70,7 +70,7 @@ function labelBoxes(p: LaidPiece): Box[] {
 const placed = (p: LaidPiece) => p.layer === "figure" && !["axes", "numberline"].includes(p.kind);
 
 test("every fixture lays out, with steps one-for-one with the checked board", () => {
-  assert.equal(NAMES.length, 14);
+  assert.equal(NAMES.length, 18);
   for (const name of NAMES) {
     const b = board(name);
     assert.equal(b.v, 1);

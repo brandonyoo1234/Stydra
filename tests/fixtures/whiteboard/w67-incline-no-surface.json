@@ -1,0 +1,50 @@
+{
+ "v": 1,
+ "steps": [
+  {
+   "say": "Here is a 5 kg box on a frictionless incline tilted at 30 degrees.",
+   "draw": [
+    {
+     "kind": "forces",
+     "incline": 30,
+     "forces": [
+      {
+       "name": "weight",
+       "dir": "down",
+       "size": 2
+      },
+      {
+       "name": "normal",
+       "dir": "normal",
+       "size": 1.7
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "Weight pulls straight down with force 50 newtons.",
+   "write": "W = mg = 5 × 10 = 50 N"
+  },
+  {
+   "say": "We split weight into two parts: one perpendicular to the slope, one along it.",
+   "write": "W_parallel = mg sin(30°) = 50 × 0.5 = 25 N",
+   "draw": [
+    {
+     "kind": "label",
+     "at": "along slope",
+     "text": "mg sin(θ)"
+    }
+   ]
+  },
+  {
+   "say": "The parallel part is what accelerates the box down the slope.",
+   "write": "a = F/m = 25/5 = 5 m/s²",
+   "draw": [
+    {
+     "kind": "box"
+    }
+   ]
+  }
+ ]
+}

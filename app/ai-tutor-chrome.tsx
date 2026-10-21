@@ -41,6 +41,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
 import { useBoardSpeech } from "@/lib/use-board-speech";
 import { replyBoard, type ReplyBoard } from "@/lib/reply-board";
+import { useMediaMatch } from "@/lib/media-match";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 // The whiteboard under a reply (w67). Only fetched once a reply carries one,
@@ -903,6 +904,12 @@ function useScrollAnchor(dep: readonly SidebarMessage[], active: boolean) {
  */
 /** Where the rail is drawn: Tailwind's `md`, the breakpoint its `hidden md:flex` reads. */
 const RAIL_MEDIA = "(min-width: 48rem)";
+/**
+ * Is the rail the tutor on screen? Both lists hold every message, and CSS hides
+ * one; a board is mounted only in the list that shows (the rail when this is
+ * true, the sheet when false), so a reply's board is drawn and driven once.
+ */
+const useRailWide = () => useMediaMatch(RAIL_MEDIA);
 /** What app/signed-in-home.tsx dispatches and app/loading-wrapper.tsx opens the sheet on. */
 const OPEN_TUTOR_EVENT = "open-ai-tutor";
 
@@ -1052,6 +1059,7 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
     messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, canRetry, retryLast, aiDown, restored, t,
     canHear, listening, speaking, startListening, stopListening, stopSpeaking, boardSpeechFor,
   } = tutor;
+  const railWide = useRailWide();
   // Collapsed, the list isn't rendered at all, so there is nothing to follow.
   //
   // And a conversation put back after a reload is not followed either. The rail
@@ -1177,7 +1185,7 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
                   }}>
                   {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-sm">{msg.content}</p>}
                   {msg.truncated && <PartialAnswer />}
-                  {msg.boardId && (
+                  {msg.boardId && railWide && (
                     <TutorBoard raw={msg.board} locked={msg.boardLocked} more={msg.boardMore}
                       newest={i === messages.length - 1} speech={boardSpeechFor(msg.boardId)} />
                   )}
@@ -1344,6 +1352,7 @@ function MobileAISheet({ tutor, open, onClose }: {
     messages, input, setInput, loading, packsFailed, retryPacks, sendMessage, canRetry, retryLast, aiDown, t,
     canHear, listening, speaking, startListening, stopListening, stopSpeaking, sheetOpenRef, boardSpeechFor,
   } = tutor;
+  const railWide = useRailWide();
   // Closed, the sheet is still mounted and merely translated off-screen, so it
   // would otherwise chase a conversation nobody is looking at.
   const { bottomRef, replyRef } = useScrollAnchor(messages, open);
@@ -1530,7 +1539,7 @@ function MobileAISheet({ tutor, open, onClose }: {
                 }}>
                 {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-sm">{msg.content}</p>}
                 {msg.truncated && <PartialAnswer />}
-                {msg.boardId && (
+                {msg.boardId && !railWide && (
                   <TutorBoard raw={msg.board} locked={msg.boardLocked} more={msg.boardMore}
                     newest={i === messages.length - 1} speech={boardSpeechFor(msg.boardId)} />
                 )}

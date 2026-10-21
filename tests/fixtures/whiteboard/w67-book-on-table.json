@@ -1,0 +1,70 @@
+{
+ "v": 1,
+ "steps": [
+  {
+   "say": "The book has weight pulling it down.",
+   "write": "Weight = mg = 2 × 9.8 = 19.6 N",
+   "draw": [
+    {
+     "kind": "forces",
+     "body": "book on table",
+     "surface": "floor",
+     "forces": [
+      {
+       "name": "Weight",
+       "dir": "down",
+       "size": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "The table pushes up with normal force.",
+   "draw": [
+    {
+     "kind": "forces",
+     "body": "book on table",
+     "surface": "floor",
+     "forces": [
+      {
+       "name": "Weight",
+       "dir": "down",
+       "size": 2
+      },
+      {
+       "name": "Normal force",
+       "dir": "up",
+       "size": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "say": "The book is at rest, so forces balance.",
+   "write": "N = W = 19.6 N",
+   "draw": [
+    {
+     "kind": "forces",
+     "body": "book on table",
+     "surface": "floor",
+     "forces": [
+      {
+       "name": "Weight",
+       "dir": "down",
+       "size": 2,
+       "label": "19.6 N"
+      },
+      {
+       "name": "Normal force",
+       "dir": "up",
+       "size": 2,
+       "label": "19.6 N"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

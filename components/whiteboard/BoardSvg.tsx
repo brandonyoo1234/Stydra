@@ -102,7 +102,10 @@ export function textLeft(s: TextStroke): number {
   return s.x;
 }
 
-function textStroke(s: TextStroke, p: number, id: string): ReactNode {
+/** The board's own paper, drawn round figure text so a grid line or a curve under a number stops short of it. */
+export const HALO = "var(--surface)";
+
+function textStroke(s: TextStroke, p: number, id: string, halo: boolean): ReactNode {
   const text = (
     <text
       x={s.x}
@@ -111,6 +114,7 @@ function textStroke(s: TextStroke, p: number, id: string): ReactNode {
       textAnchor={s.anchor}
       dominantBaseline="alphabetic"
       fill={INK[s.ink]}
+      {...(halo ? { stroke: HALO, strokeWidth: 3, strokeLinejoin: "round" as const, paintOrder: "stroke" } : {})}
       clipPath={p < 1 ? `url(#${id}-c)` : undefined}
     >
       {s.text}
@@ -155,11 +159,11 @@ function dotStroke(s: DotStroke, p: number, id: string): ReactNode {
   );
 }
 
-function strokeNode(s: Stroke, p: number, id: string, board: LaidBoard): ReactNode {
+function strokeNode(s: Stroke, p: number, id: string, board: LaidBoard, halo: boolean): ReactNode {
   if (!(p > 0)) return null;
   const q = Math.min(1, p);
   if (s.t === "path") return pathStroke(s, q, id, board.height, board.width);
-  if (s.t === "text") return textStroke(s, q, id);
+  if (s.t === "text") return textStroke(s, q, id, halo);
   return dotStroke(s, q, id);
 }
 
@@ -183,7 +187,7 @@ export function BoardSvg({ board, current, frame, reduced, uid, label }: BoardSv
     const live = step.n === current ? frame : null;
     step.pieces.forEach((piece: LaidPiece, i) => {
       const nodes = piece.strokes.map((s, j) =>
-        strokeNode(s, live ? (live[i]?.[j] ?? 0) : 1, `${uid}-${piece.id}-${j}`, board),
+        strokeNode(s, live ? (live[i]?.[j] ?? 0) : 1, `${uid}-${piece.id}-${j}`, board, piece.layer === "figure"),
       );
       layers[piece.layer].push(
         <g key={piece.id} data-piece={piece.id}>
