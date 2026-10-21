@@ -753,8 +753,17 @@ function VoiceTutorInner() {
         // not build — the right thing to say to a student who is waiting to be
         // heard, and the wrong thing to say over a reply that is playing, where
         // it replaced the line above one statement after it was set.
-        bargeInBrokenRef.current = false;
-        if (canHear && activeRef.current) startListeningRef.current();
+        //
+        // A board's steps are one reply, so its mic comes up once. Every step
+        // passes through here, and `startListening` retires the live recogniser
+        // to build a new one: called per step, it threw away whatever the
+        // student had said over the step before, and chimed again under the
+        // voice on the browsers that chime. A live mic is left alone, and one
+        // that refused during this board stays refused until the board ends —
+        // `speakSteps` clears that once, as a whole reply clears it here.
+        if (!step) bargeInBrokenRef.current = false;
+        const micHeld = !!step && (micLiveRef.current || bargeInBrokenRef.current);
+        if (canHear && activeRef.current && !micHeld) startListeningRef.current();
         step?.onStart();
       },
       onEnd: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },
@@ -788,7 +797,8 @@ function VoiceTutorInner() {
   /**
    * A reply with a whiteboard is said a step at a time, the board drawing each
    * step while its sentence is spoken (lib/board-speech.ts). The mic comes up
-   * with the first sentence, as it does with a whole reply, and is handed back
+   * with the first sentence, as it does with a whole reply, stays up under the
+   * rest rather than being rebuilt at each one, and is handed back
    * on the last one's end. A board that does not check out, or a first sentence
    * that cannot be said at all (no voice, an in-app browser), and the reply is
    * spoken the old way; the board then plays on its own clock.
@@ -796,6 +806,7 @@ function VoiceTutorInner() {
   const speakSteps = useCallback((owner: string, raw: unknown, reply: string) => {
     const turn = ++boardTurnRef.current;
     abortBoard();
+    bargeInBrokenRef.current = false;
     setPhase("speaking");
     void import("@/components/TutorBoard").then(({ readBoard }) => readBoard(raw), () => null).then((laid) => {
       if (turn !== boardTurnRef.current) return;

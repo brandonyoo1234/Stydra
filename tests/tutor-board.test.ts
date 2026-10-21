@@ -22,7 +22,7 @@ import { replyBoard } from "../lib/reply-board";
 import { recentHistory, type TutorMessage } from "../lib/tutor-history";
 import TutorBoard, { readBoard } from "../components/TutorBoard";
 import { loadDictionary, translate } from "../lib/i18n";
-import { src } from "./source-scan";
+import { block, closeParen, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const fixture = (name: string) =>
@@ -255,6 +255,72 @@ test("/solve never saves the board with the solution", () => {
   assert.ok(!/\bboard\b/.test(save), "the board is persisted with the solution");
 });
 
+/* ── the voice tutor's microphone under a board ─────────────────────── */
+
+/**
+ * The voice tutor's `speak` runs its `onStart` for every step of a board, and
+ * `startListening` retires the live recogniser to build a new one. Run once per
+ * step, it threw away what the student was saying over the step before. Here
+ * the handler itself is run, lifted out of the page, against stand-in refs.
+ */
+function voiceOnStart() {
+  const code = withoutComments(src("app/voice-tutor/page.tsx"));
+  const speakAt = code.indexOf("const speak = useCallback(");
+  assert.ok(speakAt >= 0, "the voice tutor's speak was not found");
+  const at = code.indexOf("onStart: () => {", speakAt);
+  assert.ok(at >= 0, "speak has no onStart");
+  const open = code.indexOf("{", at);
+  const body = block(code, open).slice(1, -1);
+  const names = ["setPhase", "speechRecognitionSupported", "setStatusText", "tRef", "lectureModeRef",
+    "bargeInBrokenRef", "micLiveRef", "activeRef", "startListeningRef", "step"];
+  return { run: new Function(...names, body), names };
+}
+
+test("the voice tutor brings the mic up once for a board, not once per step", () => {
+  const { run } = voiceOnStart();
+  const world = () => {
+    const w = {
+      starts: 0,
+      micLiveRef: { current: false },
+      bargeInBrokenRef: { current: false },
+      activeRef: { current: true },
+    };
+    return {
+      w,
+      call: (step: { onStart: () => void } | undefined) => run(
+        () => {}, () => true, () => {}, { current: (k: string) => k }, { current: false },
+        w.bargeInBrokenRef, w.micLiveRef, w.activeRef,
+        { current: () => { w.starts++; w.micLiveRef.current = true; } }, step,
+      ),
+    };
+  };
+  const step = { onStart: () => {} };
+
+  const board = world();
+  for (let i = 0; i < 4; i++) board.call(step);
+  assert.equal(board.w.starts, 1, "the mic was rebuilt at a later step, dropping what the student was saying");
+
+  const refused = world();
+  refused.w.bargeInBrokenRef.current = true;
+  refused.call(step);
+  assert.equal(refused.w.starts, 0, "a mic that refused during this board was asked again at the next step");
+
+  const whole = world();
+  whole.w.micLiveRef.current = true;
+  whole.w.bargeInBrokenRef.current = true;
+  whole.call(undefined);
+  assert.equal(whole.w.starts, 1, "a whole reply no longer brings the mic up with its voice");
+  assert.equal(whole.w.bargeInBrokenRef.current, false);
+});
+
+test("the voice tutor clears a refused mic once per board, before its first step", () => {
+  const code = withoutComments(src("app/voice-tutor/page.tsx"));
+  const at = code.indexOf("const speakSteps = useCallback(");
+  assert.ok(at >= 0);
+  const head = code.slice(at, code.indexOf("startBoard(", at));
+  assert.match(head, /bargeInBrokenRef\.current = false;/, "a board inherits the last reply's refused mic");
+});
+
 /* ── the lock ──────────────────────────────────────────────────────── */
 
 const render = (props: Parameters<typeof TutorBoard>[0]) => renderToStaticMarkup(createElement(TutorBoard, props));
@@ -281,4 +347,32 @@ test("the unlock row says how many steps are behind Pro, with no price", async (
   await loadDictionary("en");
   assert.equal(translate("en", "whiteboard.moreSteps", { count: 3 }), "3 more steps on the whiteboard");
   assert.equal(translate("en", "whiteboard.unlockPro"), "Unlock the full whiteboard with Pro");
+});
+
+/**
+ * SPEC67 section 6: a locked board is never driven, and the reply it came with
+ * is spoken whole, exactly as a reply without a board is.
+ */
+for (const rel of ["app/ai-tutor-chrome.tsx", "app/voice-tutor/page.tsx"]) {
+  test(`${rel} speaks a locked board's reply whole and never steps it`, () => {
+    const code = withoutComments(src(rel));
+    const calls = [...code.matchAll(/(?<!const )\bspeakSteps\(/g)].map((m) => m.index);
+    assert.equal(calls.length, 1, "expected one place the reply is read by steps");
+    const at = calls[0];
+    const ifAt = code.lastIndexOf("if (", at);
+    const cond = code.slice(ifAt + 3, closeParen(code, ifAt + 3));
+    assert.ok(closeParen(code, ifAt + 3) <= at, "speakSteps is not under an if");
+    assert.match(cond, /!\s*\w+\.boardLocked\b/, `a locked board is read by steps: if ${cond}`);
+    assert.match(code.slice(at, at + 200), /\bspeak\(reply\)/, "the reply is not spoken whole when there are no steps");
+  });
+}
+
+test("a locked board is drawn still even when a speech drive is handed to it", () => {
+  const raw = replyBoard(fixture("chat-locked")).board;
+  const speech = { drive: { step: 1, playing: true, fraction: 0.5, durationMs: 1000 }, run: 1, control: () => {} };
+  const still = render({ raw, locked: true, more: 3, newest: true, speech: null });
+  assert.equal(render({ raw, locked: true, more: 3, newest: true, speech }), still, "a locked board was driven by the voice");
+  // The comparison can tell a driven board from a still one.
+  const full = fixture("chat-full").board;
+  assert.notEqual(render({ raw: full, newest: true, speech }), render({ raw: full, newest: true, speech: null }));
 });
