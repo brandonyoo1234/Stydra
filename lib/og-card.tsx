@@ -30,11 +30,11 @@ import { resultCardFill, resultCardWords, resultScoreFontSize } from "./result-c
  *   the same ones so both cards look like the same product in the same feed.
  */
 
-const BG = "#0A1510";
-const SURFACE = "#111D16";
-const BORDER = "#1E3028";
-const PRIMARY = "#10B981";
-const TEXT = "#F0FDF4";
+const BG = "#121A16";
+const SURFACE = "#19221D";
+const BORDER = "#304038";
+const PRIMARY = "#5FA986";
+const TEXT = "#D6E0D9";
 const MUTED = "#5B9572";
 
 /** Facebook, X, LinkedIn and Slack all crop to roughly this. */

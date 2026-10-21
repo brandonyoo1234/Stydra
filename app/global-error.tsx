@@ -205,7 +205,7 @@ export default function GlobalError({
     // that layout, so its viewport export's <meta name="color-scheme"> is gone
     // with it, and `color-scheme: dark` on :root is in a sheet this page cannot
     // count on. Without either the browser drew the scrollbar, the focus ring
-    // and the button's own chrome for a light page, on #0A1510.
+    // and the button's own chrome for a light page, on #121A16.
     <html lang={lang} style={{ colorScheme: "dark" }}>
       <head>
         <meta name="color-scheme" content="dark" />
@@ -220,8 +220,8 @@ export default function GlobalError({
           justifyContent: "center",
           padding: "0 1.5rem",
           textAlign: "center",
-          background: "#0A1510",
-          color: "#F0FDF4",
+          background: "#121A16",
+          color: "#D6E0D9",
           fontFamily:
             "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         }}
@@ -239,7 +239,7 @@ export default function GlobalError({
             marginBottom: "1.5rem",
             fontSize: "1.5rem",
             background: "rgba(16, 185, 129, 0.1)",
-            border: "1px solid #1E3028",
+            border: "1px solid #304038",
           }}
           aria-hidden
         >
@@ -253,7 +253,7 @@ export default function GlobalError({
             maxWidth: "24rem",
             fontSize: "0.875rem",
             lineHeight: 1.6,
-            color: "#629F7A",
+            color: "#81A090",
           }}
         >
           {t.body}
@@ -275,8 +275,8 @@ export default function GlobalError({
               padding: "0.75rem 1.5rem",
               fontSize: "0.875rem",
               fontWeight: 600,
-              background: "#10B981",
-              color: "#0A1510",
+              background: "#5FA986",
+              color: "#121A16",
               border: "none",
               cursor: "pointer",
             }}
@@ -291,8 +291,8 @@ export default function GlobalError({
               padding: "0.75rem 1.5rem",
               fontSize: "0.875rem",
               fontWeight: 500,
-              border: "1px solid #1E3028",
-              color: "#10B981",
+              border: "1px solid #304038",
+              color: "#5FA986",
               textDecoration: "none",
             }}
           >
@@ -310,7 +310,7 @@ export default function GlobalError({
               // layout itself throws, the digest is the only handle support has
               // to find it in the logs, and they have to read 11px of it off
               // the screen to quote it. Faded it sat at 3.6:1.
-              color: "#629F7A",
+              color: "#81A090",
             }}
           >
             {t.reference}: {error.digest}

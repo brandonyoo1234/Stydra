@@ -34,10 +34,10 @@ import type { ReactElement } from "react";
 // and no CSS custom properties, and the card has no theme to read — whoever
 // pastes the link is not the person who picked one. tests/theme-contrast.test.ts
 // checks these four against the real palette.
-const BG = "#0A1510";
-const PRIMARY = "#10B981";
-const TEXT = "#F0FDF4";
-const MUTED = "#629F7A";
+const BG = "#121A16";
+const PRIMARY = "#5FA986";
+const TEXT = "#D6E0D9";
+const MUTED = "#81A090";
 
 /** Facebook, X, KakaoTalk and Discord all crop to roughly this. */
 export const PACK_CARD_SIZE = { width: 1200, height: 630 } as const;

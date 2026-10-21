@@ -90,21 +90,21 @@
    on — see the note in lib/themes.ts for how those values were chosen. */
 :root,
 [data-theme="forest"] {
-  --bg:           #0A1510;
-  --surface:      #111D16;
-  --surface-hover:#162318;
-  --border:       #1E3028;
-  --primary:      #10B981;
-  --primary-dark: #0A1510;
-  --primary-hover:#059669;
-  --text:         #F0FDF4;
-  --muted:        #629F7A;
-  --accent:       #86EFAC;
+  --bg:           #121A16;
+  --surface:      #19221D;
+  --surface-hover:#1E2924;
+  --border:       #304038;
+  --primary:      #5FA986;
+  --primary-dark: #121A16;
+  --primary-hover:#529877;
+  --text:         #D6E0D9;
+  --muted:        #81A090;
+  --accent:       #B8DBC7;
   --logo:         url('/logo-224.webp');
   /* legacy aliases kept for any raw var() calls in old code */
-  --text-primary: #F0FDF4;
-  --text-secondary:#86EFAC;
-  --text-muted:   #629F7A;
+  --text-primary: #D6E0D9;
+  --text-secondary:#B8DBC7;
+  --text-muted:   #81A090;
 }
 
 [data-theme="ocean"] {
