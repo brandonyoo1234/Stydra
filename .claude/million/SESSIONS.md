@@ -16667,3 +16667,158 @@ Owner-approved, local build only: worktree build at 9fe74466, app on 127.0.0.1:4
     - Keep the step counter on one line.
   - Cost: about 900 input tokens ride every board:true turn. Prompt-cache the static system block, or send `board: true` only on turns that look mathematical.
   - Full table and contact sheets: ~/.stydra-waves/w67/live/REPORT.md and boards/. No application code was changed.
+
+## Session 78 — w68, the voice tutor rebuilt around the whiteboard, with the w67 live test's fixes, integrated, gated, walked against a fake in headless Chrome, deployed and checked by curl
+
+**Where it ran.** The owner's Mac (`/Users/brandon/memora`, Node 24). The
+w68 script (`a91f6016`): lean wave, 3 built, 3 reviewed. board-reply-fixes
+and board-drawing-fixes SHIP with no blocking finding; voice-tutor-layout
+had one blocking finding (a board reply hid its words in the closed
+Conversation fold while the no-voice line said "read the reply above"),
+fixed with a test by its fix agent (`1a0fc57c`) and landed with it. All
+five commits cherry-picked cleanly. The first full suite failed 2 tests in
+tests/untranslated.test.ts, repaired in `2bc8b200`: the allow-list still
+named the removed `voiceTutor.tutorLabel`, and French "Conversation" is the
+same word as English, now allowed.
+
+Gate on the merged tree (origin/main 767f878c unmoved by fetch): tsc 0 ·
+build **87/87** · eslint silent · `STYDRA_GATE=1 npm test` **10328 pass /
+0 fail** (Session 77: 10296; +32). en.ts key count unchanged (two keys out,
+two in; docs.test passes). The first-load budget tests pass; no budget
+moved.
+
+- `voice-tutor-layout` a05528fe → cd4b2401, d902b52f → 6da7cb09, 1a0fc57c →
+  a66e9d7f · `board-reply-fixes` 48ff183a → c5a7f53c · `board-drawing-fixes`
+  1bd08a2e → 6828bc30 · repair 2bc8b200 · briefs + SPEC68.md 9151b82f
+  (`.claude/million/waves/w68-briefs/`).
+
+**Deploy.** Pushed `767f878c..9151b82f` at 15:03 UTC on 2026-10-21;
+`stydra-bvdygevf9` Ready (Production) about two minutes later. Curl only:
+`/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`,
+`/upgrade`, `/dashboard`, `/solve`, `/voice-tutor` all 200; `/upgrade` has
+149.99. `npm run indexnow` ran once: "IndexNow 200: submitted 23 URLs for
+stydra.xyz". No /api/generate or /api/try, no browser on production, no
+cron, mail or push, no model call of any kind.
+
+### (0) The voice tutor and the board, in plain words
+
+- **The screen now.** One calm column: the whiteboard in the middle, one
+  short line under it that says what the tutor is doing ("Tap the button to
+  talk", "Listening…", "Thinking…", "Tap the button or speak to
+  interrupt"), and one big round talk/stop button with "End session"
+  beside it. The earlier conversation is folded away under "Conversation"
+  and opens with a tap. Gone: the glowing orb, the sound-wave bars, the
+  gradients and glows, the 📖 emoji, the separate "Tutor" label and the
+  always-open transcript.
+- **Free and Pro.** A Free student gets the first board of the month in
+  full; on the next one they see the first step, "3 more steps on the
+  whiteboard" and an Unlock link to /upgrade, with the tutor's words written
+  out under it. Pro sees every board in full.
+- **The wrong-answer bug is fixed.** In the w67 live test the tutor once
+  said "the block won't slide", drew its board, then corrected itself after
+  the board ("it actually does slide"). The app kept only the first part,
+  so the student saw the wrong answer. Now everything written after the
+  board is kept, and when more than a short closing question follows the
+  board, the board is dropped so the text (with the correction) wins. The
+  walk showed the full corrected answer on the stage.
+- **No voice on the device** (for example Sinhala): the reply's words now
+  sit under the board, where the "read the reply above" line points.
+- **Drawing.** Subscripts keep their whole word (W with "parallel" under
+  it), "19.6 N" never splits across lines, tick numbers sit off the curve on
+  a small halo, a block on a floor or slope always shows its normal force
+  with its name clear of the arrows, and an "incline" with no surface is
+  drawn as a slope. The typed tutor no longer draws each board twice.
+- **Pictures.** Before: `~/.stydra-waves/w68/before/{idle,board}-{360,1280}.png`.
+  After: `~/.stydra-waves/w68/integrate/shots/` (idle, listening, thinking,
+  mic-denied, Free full and locked, Pro full, incline, corrupt, no board,
+  closing question, no-voice; 360 and 1280). Board drawings:
+  `~/.stydra-waves/w68/boards/`.
+- **Next.** w70 makes the colours easier on the eyes (3-4 calmer palettes
+  that keep the green tint, owner picks one); then w69 redesigns the landing
+  page so its screenshots use the new palette.
+
+### (a) What shipped
+
+- **voice-tutor-layout.** Page, ten dictionaries, three pinning tests
+  rewritten, tests/voice-tutor-calm.test.ts (9). Walk (headless Chrome, own
+  profile, fake Supabase on 4098, app 4097, DBG 9897, kill switch before
+  Chrome; /api/chat answered by a fake with a 2.5 s delay; fake mic and
+  voice): at 360x740 with the IG webview UA, 390x844 and 1280x800, as Free
+  (full then locked with `/upgrade` Unlock) and Pro (full, full, incline,
+  corrupt, no board, closing question): idle / listening / thinking /
+  speaking lines all seen; End shows once a session runs; the button is
+  72x72; mic refused once shows "Microphone access is blocked…"; 0 sideways
+  scroll, 0 hydration warnings, 0 console messages, 0 blocked requests, 14
+  fake AI turns all sent `board:true`. No-voice run (only a French voice):
+  status "No voice available…" and `[data-stage-prose]` under the board.
+- **board-reply-fixes.** `splitBoardReply` returns `{prose, json,
+  trailing}`; `takeBoard` keeps trailing prose and drops the board unless
+  one closing question (≤240 chars, ends "?") follows. The real w67 replies
+  are fixtures; board-reply 30, ai-spend 22 pass. BOARD_RULE chat 3,212 /
+  solve 3,293 chars. ai-spend prints "Boards drawn: N".
+- **board-drawing-fixes.** validate/layout/BoardSvg changes above, new
+  `lib/media-match.ts` so only one of the rail/sheet mounts the typed
+  tutor's board; whiteboard-drawing-fixes 11, tutor-board-once 3,
+  whiteboard-layout 17 pass.
+
+### (b) Unverified
+
+No live model call ran. Untested against the real model: the new BOARD_RULE
+wording (force/incline: draw the figure once, always the normal force;
+chemistry), the closing-question rule's effect on how often boards survive,
+and the token cost of the longer rule. The voice was a fake; a real phone's
+speech engine, the IG webview's mic prompt and a real Free account's first
+vs second board were not run.
+
+### (c) Still open
+
+Session 77's (c) unchanged (owner items 4, 5, 6, 8, 9, 10, 11, 13; Anthropic
+credit; free trial, `db/funnel-events.sql`, monthly-first plans step,
+voice-tutor's tokenless press, /upgrade's budget 232,805; reminder email
+deliverability). New: at 360 the talk button sits under the board and
+behind the bottom nav while a board shows (a scroll reaches it); at 1280 a
+locked board pushes the button below the fold. TutorBoard keeps a tall
+aspect with empty space under short boards. Live DOM has 3-5 `role=status`
+regions (chrome, rail, TutorBoard), worth a duplicate-announcement audit.
+
+### (d) Next
+
+1. **w70 colour comfort** before w69, so the landing screenshots use the new
+   palette: 3-4 lower-glare, softer-contrast palettes that keep the green
+   tint, via the existing tokens, WCAG-checked, side-by-side at 360/1280 from
+   the local harness; owner picks before it ships.
+2. **w69 landing redesign** (fewer gradients/glows/emoji/buzzwords, real
+   tutor screenshots or a short clip, one headline, one CTA; remove
+   components/ScrollStoryMotion.tsx; keep SEO, JSON-LD, hreflang, ten
+   locales, webview prepaint, /try, first-load budgets).
+3. **Later small live test** (owner-approved, 1-token balance check, local
+   build only) of w68's prompt rules for force/incline and chemistry;
+   consider prompt-caching the fixed system block.
+4. Non-blocking review notes: closing-question test is ASCII "?" only
+   (zh/ja/ar lose the board, text kept whole); a correction ending in "?"
+   keeps a possibly stale board; SPEC68 should note truncated stays true
+   when the cut falls after a complete board, and that the halo is
+   `var(--surface)`; incline outside 5-75° with no surface degrades that
+   step; useRailWide's server snapshot is false, so a wide screen remounts
+   the board after hydration; the summary chevron does not rotate; status
+   strings read as instructions ("Stop the reply").
+
+Left out on purpose: prompt-caching the fixed system block (needs a live
+test); sending board:true only on maths-looking turns (that changes cost and
+behaviour, so it belongs to the next live test); merging re-issued force
+pieces in later steps (the prompt rule 'draw the figure once' covers it);
+TutorBoard remounting Whiteboard on every sentence, and pausing resetting
+the held step's fraction (Session 77 notes: TutorBoard.tsx has no owner this
+wave, so these are carried); the 'ja/ko/zh 1,711 leaves' doc wording; w69
+landing and w70 palette. No other item changes the wire contract (board,
+boardLocked, boardSteps, reply text). The only change is that the text now
+keeps trailing prose. Before-PNGs are at
+/Users/brandon/.stydra-waves/w68/before/{idle,board}-{360,1280}.png. They
+came from a git-archive build at a91f6016 in ~/.stydra-waves/w68/before/src,
+with node_modules cloned via cp -cR because a symlink breaks Turbopack. The
+run used fake Supabase on 4069, the app on 4068 and Chrome on 9868, all now
+stopped, with 0 blocked requests and 0 console errors. The harness is in
+~/.stydra-waves/w68/before/h/; shots.mjs fakes SpeechRecognition and answers
+/api/chat with a board. The 360 board shot also shows the hidden tutor sheet
+because it was captured with captureBeyondViewport, and the briefs say to
+capture the viewport only. The repo was not edited.
