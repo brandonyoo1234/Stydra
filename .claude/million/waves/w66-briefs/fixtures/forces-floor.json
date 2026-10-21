@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "A box sits on the floor. Its weight pulls down and the floor pushes back up just as hard.", "draw": [{ "kind": "forces", "body": "5 kg", "surface": "floor", "forces": [{ "name": "W", "dir": "down", "size": 2, "label": "W = 49 N" }, { "name": "N", "dir": "up", "size": 2, "label": "N = 49 N" }] }] },
+    { "say": "Now push it right with twenty newtons, while friction holds back with eight.", "draw": [{ "kind": "forces", "forces": [{ "name": "P", "dir": "right", "size": 2, "label": "P = 20 N" }, { "name": "F", "dir": "left", "size": 0.8, "label": "F = 8 N" }] }] },
+    { "say": "The net force is twenty minus eight, which is twelve newtons to the right.", "write": "F = 20 - 8 = 12 N", "draw": [{ "kind": "box" }] }
+  ]
+}

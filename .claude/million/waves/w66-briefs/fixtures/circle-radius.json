@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "A circle has radius five centimetres.", "draw": [{ "kind": "circle", "radius": 5, "center": "O", "label": "r = 5 cm", "show": "radius" }] },
+    { "say": "Area is pi r squared.", "write": "A = pi r^2" },
+    { "say": "Five squared is twenty five, so the area is twenty five pi, about seventy eight point five.", "write": "A = 25pi ≈ 78.5 cm^2", "draw": [{ "kind": "box" }] }
+  ]
+}

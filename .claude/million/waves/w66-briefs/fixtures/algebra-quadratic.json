@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "This is a quadratic, so line it up as a x squared plus b x plus c equals zero.", "write": "2x^2 - 3x - 2 = 0" },
+    { "say": "Here a is 2, b is minus 3 and c is minus 2.", "write": "a = 2, b = -3, c = -2", "draw": [{ "kind": "highlight", "target": { "text": "b = -3" } }] },
+    { "say": "Put them into the quadratic formula.", "write": "x = (-b ± sqrt(b^2 - 4ac))/(2a)" },
+    { "say": "b squared minus four a c is nine plus sixteen, which is twenty five.", "write": "x = (3 ± sqrt(25))/4" },
+    { "say": "The square root of twenty five is five, so x is eight over four or minus two over four.", "write": "x = (3 + 5)/4 or x = (3 - 5)/4" },
+    { "say": "That gives x equals 2 or x equals minus one half.", "write": "x = 2 or x = -1/2", "draw": [{ "kind": "box" }, { "kind": "underline", "target": { "step": 1 } }] }
+  ]
+}

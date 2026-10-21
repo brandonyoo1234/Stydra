@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "Let's put one half, three quarters and one and a quarter on a number line from zero to two.", "draw": [{ "kind": "numberline", "from": 0, "to": 2, "step": 0.25 }] },
+    { "say": "One half is halfway to one.", "write": "1/2 = 0.5", "draw": [{ "kind": "label", "at": "0.5", "text": "1/2" }] },
+    { "say": "Three quarters is one more quarter along.", "write": "3/4 = 0.75", "draw": [{ "kind": "label", "at": "0.75", "text": "3/4" }] },
+    { "say": "And one and a quarter is just past one. So three quarters is the middle one.", "write": "1/2 < 3/4 < 5/4", "draw": [{ "kind": "label", "at": "1.25", "text": "5/4" }, { "kind": "highlight", "target": { "ref": "0.75" } }] }
+  ]
+}

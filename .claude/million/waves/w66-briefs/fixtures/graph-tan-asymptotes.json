@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "Here is y equals tan x from minus pi to pi.", "write": "y = tan(x)", "draw": [{ "kind": "axes", "x": [-3.14159, 3.14159], "y": [-4, 4], "grid": true }, { "kind": "plot", "fn": "tan(x)", "label": "tan x" }] },
+    { "say": "It has no value at plus and minus pi over two, so the curve breaks there and shoots off.", "write": "undefined at x = ±pi/2", "draw": [{ "kind": "line", "from": "(1.5708, -4)", "to": "(1.5708, 4)", "dashed": true }, { "kind": "line", "from": "(-1.5708, -4)", "to": "(-1.5708, 4)", "dashed": true }] },
+    { "say": "Compare it with one over x minus one, which breaks at x equals one.", "write": "y = 1/(x - 1)", "draw": [{ "kind": "plot", "fn": "1/(x - 1)", "x": [-3, 3], "label": "g" }] }
+  ]
+}

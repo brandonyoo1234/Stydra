@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "Two sides are seven and nine with forty degrees between them.", "draw": [{ "kind": "triangle", "vertices": ["P", "Q", "R"], "sides": [{ "side": "PQ", "length": 9 }, { "side": "PR", "length": 7 }, { "side": "QR", "label": "r" }], "angles": [{ "at": "P", "deg": 40 }] }, { "kind": "angle", "at": "P", "label": "40°" }] },
+    { "say": "Two sides and the angle between them means the cosine rule.", "write": "r^2 = 7^2 + 9^2 - 2(7)(9)cos(40°)" },
+    { "say": "That works out to about thirty three point five.", "write": "r^2 ≈ 33.5" },
+    { "say": "So r is about five point eight.", "write": "r ≈ 5.8", "draw": [{ "kind": "box" }, { "kind": "label", "at": "QR", "text": "≈ 5.8" }] }
+  ]
+}

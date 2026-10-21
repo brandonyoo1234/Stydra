@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "A busy graph of three curves.", "draw": [{ "kind": "axes", "x": [-3, 3] }, { "kind": "plot", "fn": "x^3 - 3x", "label": "f" }, { "kind": "plot", "fn": "sin(3x)", "label": "g" }, { "kind": "plot", "fn": "exp(x)/4", "label": "h" }] },
+    { "say": "Every crossing labelled at once, crowded on top of each other.", "draw": [{ "kind": "label", "at": "(0, 0)", "text": "origin" }, { "kind": "label", "at": "(0.05, 0)", "text": "root one" }, { "kind": "label", "at": "(0, 0.05)", "text": "root two" }, { "kind": "label", "at": "(0.05, 0.05)", "text": "crossing" }, { "kind": "label", "at": "(0.1, 0)", "text": "another" }, { "kind": "label", "at": "(0, 0.1)", "text": "and more" }] },
+    { "say": "A fourth curve is past the limit: this plot is dropped and said in words.", "draw": [{ "kind": "plot", "fn": "abs(x)" }] },
+    { "say": "Seven pieces in one step is too many: plain text.", "write": "too many", "draw": [{ "kind": "underline" }, { "kind": "underline" }, { "kind": "underline" }, { "kind": "underline" }, { "kind": "underline" }, { "kind": "underline" }, { "kind": "underline" }] },
+    { "say": "And a triangle on a board that already has a graph is a second figure: plain text.", "draw": [{ "kind": "triangle", "vertices": ["A", "B", "C"], "sides": [{ "side": "AB", "length": 3 }, { "side": "BC", "length": 4 }, { "side": "CA", "length": 5 }] }] }
+  ]
+}
