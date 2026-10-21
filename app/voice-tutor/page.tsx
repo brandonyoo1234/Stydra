@@ -769,8 +769,8 @@ function VoiceTutorInner() {
       onEnd: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },
       onError: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },
     };
-    if (step) return speakText(text, { ...opts, onProgress: step.onProgress, onEnd: step.onEnd, onError: step.onError });
-    const said = speakText(text, opts);
+    if (step) return speakText(text, { ...opts, signal: opts.signal, onProgress: step.onProgress, onEnd: step.onEnd, onError: step.onError });
+    const said = speakText(text, { ...opts, signal: opts.signal });
     void said.then((outcome) => {
       // Below the early return, never above it. `speak` resolves as soon as the
       // utterances are queued, not when they finish — an "ok" here means the

@@ -89,7 +89,7 @@ export default function TutorBoard({ raw, locked, more, newest, speech }: TutorB
           )}
           <Link
             href="/upgrade"
-            className="tap inline-flex items-center justify-center px-3 text-sm font-semibold underline underline-offset-4"
+            className="tap relative inline-flex items-center justify-center px-3 text-sm font-semibold underline underline-offset-4"
             style={{ color: S.accent, minHeight: 44 }}
             data-board-unlock=""
           >
