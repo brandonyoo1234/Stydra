@@ -108,8 +108,12 @@ export class PathB {
    * y down), as cubics split at every quarter so each one's control points
    * stay inside the ellipse's own box.
    */
-  arc(c: Pt, rx: number, ry: number, a0: number, sweep: number, moveFirst = true): this {
-    const at = (a: number): Pt => [c[0] + rx * Math.cos(a), c[1] + ry * Math.sin(a)];
+  arc(c: Pt, rx: number, ry: number, a0: number, sweep: number, moveFirst = true, rot = 0): this {
+    // An ellipse turned by `rot` is the same cubics turned: a rotation keeps a Bezier a Bezier.
+    const cr = Math.cos(rot);
+    const sr = Math.sin(rot);
+    const turn = (dx: number, dy: number): Pt => [c[0] + dx * cr - dy * sr, c[1] + dx * sr + dy * cr];
+    const at = (a: number): Pt => turn(rx * Math.cos(a), ry * Math.sin(a));
     const cuts: number[] = [a0];
     const end = a0 + sweep;
     const q = Math.PI / 2;
@@ -124,10 +128,9 @@ export class PathB {
       const a = cuts[i - 1];
       const b = cuts[i];
       const k = (4 / 3) * Math.tan((b - a) / 4);
-      const p0 = at(a);
       const p3 = at(b);
-      const c1: Pt = [p0[0] - k * rx * Math.sin(a), p0[1] + k * ry * Math.cos(a)];
-      const c2: Pt = [p3[0] + k * rx * Math.sin(b), p3[1] - k * ry * Math.cos(b)];
+      const c1 = turn(rx * Math.cos(a) - k * rx * Math.sin(a), ry * Math.sin(a) + k * ry * Math.cos(a));
+      const c2 = turn(rx * Math.cos(b) + k * rx * Math.sin(b), ry * Math.sin(b) - k * ry * Math.cos(b));
       this.cubic(c1, c2, p3);
     }
     return this;
@@ -173,6 +176,62 @@ export function ellipseRound(b: Box, R: Box, padX = 10, padY = 7): PathB | null 
   return new PathB().arc([cx, cy], rx, ry, -2.2, Math.PI * 2 * 1.1);
 }
 
+/**
+ * A ring along the segment a-b (a triangle's side): an ellipse turned to the
+ * side, centred on its middle, half as long as the side and a tenth, 11 across
+ * at most. It narrows (to 6) and then shortens (to the side itself) until it
+ * crosses none of `avoid` (the figure's labels), and stays inside `R`. Null
+ * when even the smallest ring leaves `R`.
+ */
+export function ringAlong(a: Pt, b: Pt, R: Box, avoid: Box[]): PathB | null {
+  const c: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
+  if (half < 4) return null;
+  const rot = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const lim = STROKE.normal;
+  const sample = (rx: number, ry: number): Pt[] => {
+    const out: Pt[] = [];
+    for (let i = 0; i < 48; i++) {
+      const t = (i / 48) * Math.PI * 2;
+      const x = rx * Math.cos(t);
+      const y = ry * Math.sin(t);
+      out.push([c[0] + x * Math.cos(rot) - y * Math.sin(rot), c[1] + x * Math.sin(rot) + y * Math.cos(rot)]);
+    }
+    return out;
+  };
+  const inR = (ps: Pt[]) => ps.every((p) => p[0] >= R.x0 + lim && p[0] <= R.x1 - lim && p[1] >= R.y0 + lim && p[1] <= R.y1 - lim);
+  const hits = (ps: Pt[], o: Box) => {
+    const g = { x0: o.x0 - 1, y0: o.y0 - 1, x1: o.x1 + 1, y1: o.y1 + 1 };
+    const inBox = (p: Pt) => p[0] >= g.x0 && p[0] <= g.x1 && p[1] >= g.y0 && p[1] <= g.y1;
+    for (let i = 0; i < ps.length; i++) {
+      const p = ps[i];
+      const q = ps[(i + 1) % ps.length];
+      for (let k = 0; k < 4; k++) if (inBox([p[0] + ((q[0] - p[0]) * k) / 4, p[1] + ((q[1] - p[1]) * k) / 4])) return true;
+    }
+    // The box wholly inside the ring.
+    const dx = (g.x0 + g.x1) / 2 - c[0];
+    const dy = (g.y0 + g.y1) / 2 - c[1];
+    const u = dx * Math.cos(rot) + dy * Math.sin(rot);
+    const v = -dx * Math.sin(rot) + dy * Math.cos(rot);
+    const rx = Math.hypot(ps[0][0] - c[0], ps[0][1] - c[1]);
+    const ry = Math.hypot(ps[12][0] - c[0], ps[12][1] - c[1]);
+    return (u / rx) ** 2 + (v / ry) ** 2 < 1;
+  };
+  const tries: [number, number][] = [];
+  for (let ry = 11; ry >= 6; ry--) tries.push([half * 1.1, ry]);
+  for (const f of [1.07, 1.04, 1.0]) tries.push([half * f, 6]);
+  const ring = ([rx, ry]: [number, number]) => new PathB().arc(c, rx, ry, -2.2, Math.PI * 2 * 1.1, true, rot);
+  let smallest: [number, number] | null = null;
+  for (const t of tries) {
+    const ps = sample(t[0], t[1]);
+    if (!inR(ps)) continue;
+    smallest = t;
+    if (!avoid.some((o) => hits(ps, o))) return ring(t);
+  }
+  // Nothing clears every label: the smallest ring that fits still marks the side.
+  return smallest ? ring(smallest) : null;
+}
+
 export function rectRound(b: Box, R: Box, pad = 5): PathB | null {
   const lim = STROKE.bold;
   const x0 = Math.max(b.x0 - pad, R.x0 + lim);
@@ -205,7 +264,10 @@ export type LabelReq = {
   ink: Ink;
 };
 
-export type Entry = Stroke | LabelReq;
+/** A ring along a triangle's side, drawn once every label is placed so it can keep clear of them. */
+export type RingReq = { t: "ring"; a: Pt; b: Pt };
+
+export type Entry = Stroke | LabelReq | RingReq;
 
 /** Where a ref is: a point, the box round it, and the side a label prefers. */
 export type Spot = { pt: Pt; box: Box; prefer: Pt };
@@ -716,7 +778,12 @@ export class Figure {
         out.push({ t: "label", text: fmt(z.incline) + DEGREE, anchor: [a[0] + 34 * Math.cos(th / 2), a[1] - 34 * Math.sin(th / 2)], prefer: [1, -0.2], of: "slope", ink: "ink" });
         const u = z.up, n = z.normal, hw = bw / 2;
         const corner = (su: number, sn: number): Pt => [cx + u[0] * hw * su + n[0] * 20 * sn, cy + u[1] * hw * su + n[1] * 20 * sn];
-        this.push(out, new PathB().move(corner(-1, -1)).line(corner(1, -1)).line(corner(1, 1)).line(corner(-1, 1)).close(), "ink", "normal");
+        const block = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+        this.push(out, new PathB().move(block[0]).line(block[1]).line(block[2]).line(block[3]).close(), "ink", "normal");
+        this.obs.addPolygon(block);
+        // The forces start from the tilted block's middle, so its name goes
+        // outside it, off the top corner down the slope, clear of its true outline.
+        if (z.body) out.push({ t: "label", text: z.body, anchor: corner(-1, 1), prefer: norm([n[0] - u[0], n[1] - u[1]]), of: "body", ink: "ink" });
       } else {
         out.push({ t: "dot", cx: r2(cx), cy: r2(cy), r: 5, ink: "ink", open: false });
         this.obs.addBox(ptBox(z.c, 5));
@@ -724,7 +791,7 @@ export class Figure {
       if (z.body) {
         const t = textAt(cx, cy + BOARD.labelSize * 0.3, BOARD.labelSize, z.body, "ink", "middle");
         if (z.surface === "none") out.push({ t: "label", text: z.body, anchor: z.c, prefer: [-1, 1], of: "body", ink: "ink" });
-        else this.pushText(out, t);
+        else if (z.surface === "floor") this.pushText(out, t);
       }
     }
     for (const f of p.forces) {
@@ -871,6 +938,11 @@ export class Figure {
       }
       case "highlight": case "underline": case "box": {
         if (!p.target || !("ref" in p.target)) return;
+        const side = p.kind === "highlight" && this.tri ? sideIndex(this.tri.vs, p.target.ref) : -1;
+        if (side >= 0 && this.tri) {
+          out.push({ t: "ring", a: this.tri.pts[(side + 1) % 3], b: this.tri.pts[(side + 2) % 3] });
+          return;
+        }
         const s = this.spot(p.target.ref);
         if (!s) return;
         const Rb = this.Rb;
@@ -1236,6 +1308,20 @@ export function layoutBoard(b: CheckedBoard): LaidBoard {
       }
     }
   }
+  // ...then every side's ring, clear of every label on the board.
+  if (fig && figR) {
+    const R: Box = { x0: figR.x, y0: figR.y, x1: figR.x + figR.w, y1: figR.y + figR.h };
+    const avoid = fig.obs.boxes;
+    for (const w of work) {
+      for (const p of w.pieces) {
+        p.entries = p.entries.flatMap((e): Entry[] => {
+          if (e.t !== "ring") return [e];
+          const ring = ringAlong(e.a, e.b, R, avoid);
+          return ring ? [ring.stroke("accent", "normal", { fill: "tint" })] : [];
+        });
+      }
+    }
+  }
   const notes = work.map((w) => w.notes.flatMap(noteRows));
 
   const rowsH = (rows: Row[]) => rows.reduce((h, r) => h + r.h, 0);
@@ -1274,7 +1360,7 @@ export function layoutBoard(b: CheckedBoard): LaidBoard {
       else if (p.target) {
         const s = lineTargetStroke(p.target, w.n, written, b.steps, visible);
         strokes = s ? [s] : [];
-      } else strokes = p.entries.filter((e): e is Stroke => e.t !== "label");
+      } else strokes = p.entries.filter((e): e is Stroke => e.t !== "label" && e.t !== "ring");
       if (strokes.length) pieces.push({ id: p.id, kind: p.kind, layer: p.layer, strokes });
     }
     if (pn.length) pieces.push({ id: `s${w.n}n`, kind: "note", layer: "lines", strokes: pn.flatMap(rowStrokes) });

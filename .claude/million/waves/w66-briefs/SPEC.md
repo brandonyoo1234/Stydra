@@ -260,4 +260,4 @@ production /api/generate or /api/try) is w67's.
 | circle-radius | circle, centre O, radius drawn and labelled, pi drawn as the letter |
 | invalid-steps | steps 2-6 plain text (unknown_piece, bad_number, impossible_triangle, bad_expression, missing_field), steps 1 and 7 normal, nothing evaluated |
 | too-complex | 3 plots drawn, crowded labels moved to notes, step 3 too_complex, step 4 too_many_pieces, step 5 second_figure |
-| plain-long-lines | 8 lines, wraps and shrinks, nested power `(x^2)^3`, lines shift up, step 4 underlined from step 8 |
+| plain-long-lines | 8 lines, wraps and shrinks, nested power `(x^2)^3`, board sized to its 8 lines (370 tall, section 4), no shift, step 4 underlined from step 8 |

@@ -9,6 +9,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { BOARD, boardFrom } from "../lib/whiteboard";
 import { lineRows } from "../lib/whiteboard/layout";
+import { typeset } from "../lib/whiteboard/mathtext";
+import { textWidth } from "../lib/whiteboard/types";
+import { Obstacles } from "../lib/whiteboard/place";
 import type { LaidBoard, LaidPiece, Rect, Stroke } from "../lib/whiteboard";
 
 const DIR = new URL("./fixtures/whiteboard/", import.meta.url);
@@ -226,8 +229,8 @@ test("a boxed line's frame stays clear of its first and last letters", () => {
 });
 
 test("plain-long-lines: every line fits without a shift, because a board with no figure grows instead", () => {
-  // SPEC section 8 asks this fixture to shift, but section 3 sizes a figureless
-  // board to its rows (at most 448 of the 480), so it never runs out of room.
+  // SPEC section 4 sizes a figureless board to its rows (at most 448 of the
+  // 480), so it never runs out of room; section 8 now says the same.
   const b = board("plain-long-lines");
   assert.equal(b.figure, null);
   assert.deepEqual(b.steps.map((s) => s.shift), [0, 0, 0, 0, 0, 0, 0, 0]);
@@ -238,4 +241,61 @@ test("plain-long-lines: every line fits without a shift, because a board with no
   const ub = strokeBox(u.strokes[0]);
   const fb = four.strokes.map(strokeBox).reduce((a, c) => ({ x0: Math.min(a.x0, c.x0), y0: Math.min(a.y0, c.y0), x1: Math.max(a.x1, c.x1), y1: Math.max(a.y1, c.y1) }));
   assert.ok(ub.y0 >= fb.y0 && ub.y0 <= fb.y1 + 8, "under step 4's line");
+});
+
+// -- w67 board-polish: a raised power and a stacked fraction sit tight on what is before them
+
+type T = Extract<Stroke, { t: "text" }>;
+const textsOf = (src: string, size = 20): T[] =>
+  typeset(src, size).strokes.filter((k): k is T => k.t === "text");
+/** The right edge of a text that holds in any face: only an end-anchored text's right edge is where the layout says. */
+const fixedEnd = (k: T): number | null => (k.anchor === "end" ? k.x : null);
+
+test("a raised power starts where its base ends, in any handwriting face (3^2 + 4^2, x^2 - 3x)", () => {
+  const cases: [string, string][] = [["x^2 = 3^2 + 4^2", "3"], ["x^2 = 3^2 + 4^2", "4"], ["x^2 - 3x", "x"], ["2x^2 - 3x - 2 = 0", "2x"], ["(x^2)^3", ")"]];
+  for (const [src, base] of cases) {
+    const ks = textsOf(src);
+    const i = ks.findIndex((k, j) => k.size === 20 && k.text.endsWith(base) && ks[j + 1] && ks[j + 1].size < 20);
+    assert.ok(i >= 0, `${src}: ${ks.map((k) => k.text).join("|")}`);
+    const end = fixedEnd(ks[i]);
+    assert.ok(end !== null, `${src}: "${ks[i].text}" is anchored at its end, so the face's real width cannot open a gap`);
+    const gap = ks[i + 1].x - end;
+    assert.ok(gap >= 0 && gap <= 1.5, `${src}: the power is ${gap} after its base`);
+  }
+});
+
+test("a minus before a stacked fraction is as close as an inline minus (x = -1/2)", () => {
+  const set = typeset("x = 2 or x = -1/2", 20);
+  const ks = set.strokes.filter((k): k is T => k.t === "text");
+  const minus = ks.find((k) => k.text.endsWith("−"));
+  assert.ok(minus, ks.map((k) => k.text).join("|"));
+  const end = fixedEnd(minus);
+  assert.ok(end !== null, `"${minus.text}" is anchored at its end`);
+  const bar = set.strokes.find((k) => k.t === "path");
+  assert.ok(bar && bar.t === "path");
+  const barX = Number(bar.d.split(" ")[1]);
+  // Inline "-1" is one text: the gap between its minus and its 1 is the face's own, 0 in layout terms.
+  const inline = textsOf("x = -1");
+  assert.ok(inline.some((k) => k.text.endsWith("−1")), inline.map((k) => k.text).join("|"));
+  const gap = barX - end;
+  assert.ok(gap >= -0.01 && gap <= 1, `the fraction starts ${gap} after the minus`);
+});
+
+test("a filled shape is an obstacle inside as well as along its edge (a label is never written on the block)", () => {
+  const o = new Obstacles();
+  o.addPolygon([[0, 0], [100, 30], [70, 130], [-30, 100]]);
+  assert.equal(o.clear({ x0: 30, y0: 50, x1: 45, y1: 62 }), false, "a label wholly inside the tilted square");
+  assert.equal(o.clear({ x0: 200, y0: 200, x1: 215, y1: 212 }), true, "a label well outside it");
+});
+
+test("the run before a pinned base is written word by word, so its spare width is not one gap before the base", () => {
+  for (const src of ["(x + 3)(x - 2) = x^2", "x = 2 or x = -1/2", "a = 2x^2"]) {
+    const ks = typeset(src, 20).strokes.filter((k): k is T => k.t === "text");
+    const pinned = ks.findIndex((k) => k.anchor === "end");
+    assert.ok(pinned > 0, `${src}: ${ks.map((k) => k.text).join("|")}`);
+    const before = ks[pinned - 1];
+    assert.ok(!before.text.trim().includes(" "), `${src}: "${before.text}" runs into "${ks[pinned].text}" as one text`);
+    // Each word sits where the line was laid out: the word before the base ends at most a space short of it.
+    assert.ok(fixedEnd(ks[pinned])! - ks[pinned].w - (before.x + before.w) <= textWidth(" ", 20) + 0.01, `${src}: "${before.text}" is not next to "${ks[pinned].text}"`);
+  }
 });

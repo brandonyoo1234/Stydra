@@ -277,6 +277,10 @@ test("too-complex: 3 plots drawn, crowded labels moved to notes, steps 3 to 5 pl
 
 test("plain-long-lines: 8 lines, wrapped and shrunk, (x^2)^3 nested, step 4 underlined from step 8", () => {
   const b = board("plain-long-lines");
+  // SPEC section 4 wins over the old "lines shift up": a figureless board is
+  // clamp(32 + rows, 160, 480) tall, so these 8 lines make it 370 and never shift.
+  assert.equal(b.height, 370);
+  assert.deepEqual(b.steps.map((s) => s.shift), [0, 0, 0, 0, 0, 0, 0, 0]);
   const w = b.steps.map((s) => piece(s, "write"));
   assert.equal(w.length, 8);
   const rows = (p: LaidPiece) => new Set(texts(p).filter((k) => k.size >= 15).map((k) => Math.round(k.y))).size;
@@ -286,14 +290,96 @@ test("plain-long-lines: 8 lines, wrapped and shrunk, (x^2)^3 nested, step 4 unde
   assert.ok(texts(w[2]).some((k) => k.size < 20), "the fraction's parts are set smaller");
   const first = texts(w[0]);
   assert.ok(!/[-\u2212=+]$/.test(first.filter((k) => k.y === first[0].y).map((k) => k.text).join("").trim()), "a wrapped row does not end on a sign");
-  // (x^2)^3: the 2 raised inside the bracket, the 3 raised after it.
+  // (x^2)^3: the 2 raised inside the bracket, the 3 raised after it. The x and
+  // the ")" are each their own text, set at their end so the power sits tight on them.
   const five = texts(w[4]);
   const at = (s: string) => five.findIndex((k) => k.text === s);
-  const [open, two, close, three] = [at("(x"), at("2"), at(")"), at("3")];
+  const [open, two, close, three] = [at("x"), at("2"), at(")"), at("3")];
+  assert.equal(five[open - 1]?.text, "(");
   assert.ok(open >= 0 && open < two && two < close && close < three, five.map((k) => k.text).join("|"));
   assert.ok(five[two].y < five[open].y && five[three].y < five[close].y, "both powers raised");
-  assert.ok(five[two].x < five[close].x && five[close].x < five[three].x);
+  assert.ok(five[two].x < five[close].x && five[close].x <= five[three].x, "the 3 starts where the bracket ends");
   const u = boxOf(pts(paths(piece(b.steps[7], "underline"))[0].d));
   const four = pieceBox(w[3]);
   assert.ok(u.y0 >= four.y0 && u.y0 <= four.y1 + 8, "under step 4's line");
+});
+
+// -- w67 board-polish: Session 76's four drawing defects ----------------------
+
+/** A path as the curve it draws: each L, Q and C sampled, so control points do not count. */
+function curve(d: string): [number, number][] {
+  const tok = d.trim().split(/\s+/);
+  const out: [number, number][] = [];
+  let cur: [number, number] = [0, 0];
+  let start: [number, number] = [0, 0];
+  for (let i = 0; i < tok.length;) {
+    const c = tok[i++];
+    const n = (k: number) => tok.slice(i, i + k).map(Number);
+    if (c === "M" || c === "L") { const [x, y] = n(2); i += 2; cur = [x, y]; if (c === "M") start = cur; out.push(cur); }
+    else if (c === "Q") {
+      const [cx, cy, x, y] = n(4); i += 4;
+      for (let t = 1 / 16; t <= 1 + 1e-9; t += 1 / 16) { const u = 1 - t; out.push([u * u * cur[0] + 2 * u * t * cx + t * t * x, u * u * cur[1] + 2 * u * t * cy + t * t * y]); }
+      cur = [x, y];
+    } else if (c === "C") {
+      const [ax, ay, bx, by, x, y] = n(6); i += 6;
+      for (let t = 1 / 16; t <= 1 + 1e-9; t += 1 / 16) {
+        const u = 1 - t;
+        out.push([u * u * u * cur[0] + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * x, u * u * u * cur[1] + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * y]);
+      }
+      cur = [x, y];
+    } else if (c === "Z") { out.push(start); cur = start; }
+    else throw new Error(`unexpected ${c} in ${d}`);
+  }
+  return out;
+}
+function inPoly(p: [number, number], poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+/** Does the filled region `poly` touch box `b` (an edge inside it, or a corner of it inside the region)? */
+function polyTouchesBox(poly: [number, number][], b: Box): boolean {
+  if (poly.some((p) => within(b, ...p))) return true;
+  const corners: [number, number][] = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]];
+  if (corners.some((c) => inPoly(c, poly))) return true;
+  for (let i = 1; i < poly.length; i++) {
+    const [a, z] = [poly[i - 1], poly[i]];
+    for (let t = 0; t <= 1; t += 0.05) if (within(b, a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t)) return true;
+  }
+  return false;
+}
+
+test("triangle-right-pythagoras: highlighting CA is a ring along CA, clear of B and of every label", () => {
+  const b = board("triangle-right-pythagoras");
+  const [A, B, C] = pts(paths(piece(b.steps[0], "triangle"))[0].d);
+  const ring = paths(piece(b.steps[1], "highlight"))[0];
+  assert.ok(/^[MLQCAZ0-9.\s-]+$/.test(ring.d), "only M L Q C A Z");
+  const poly = curve(ring.d);
+  // CA is the hypotenuse, so B is a corner of CA's own axis box: what keeps B out
+  // is a ring that hugs the line CA, not one round the box.
+  assert.ok(!inPoly(B, poly), "B is outside the ring");
+  const off = (p: [number, number]) => Math.abs((C[0] - A[0]) * (p[1] - A[1]) - (C[1] - A[1]) * (p[0] - A[0])) / len(A, C);
+  const widest = Math.max(...poly.map(off));
+  assert.ok(widest <= 12.5, `the ring reaches ${widest} from CA, more than an ellipse 11 across would`);
+  assert.ok(inPoly([(A[0] + C[0]) / 2, (A[1] + C[1]) / 2], poly), "CA's middle is inside");
+  for (const v of [A, C]) assert.ok(poly.some((p) => len(p, v) < 25), "it reaches both ends of CA");
+  const labels = b.steps.flatMap((s) => s.pieces.filter((p) => p.layer === "figure").flatMap(texts));
+  assert.ok(labels.length >= 6, labels.map((k) => k.text).join("|"));
+  for (const k of labels) assert.ok(!polyTouchesBox(poly, textBox(k)), `the ring crosses "${k.text}"`);
+  // The same board twice is the same ring.
+  assert.equal(paths(piece(board("triangle-right-pythagoras").steps[1], "highlight"))[0].d, ring.d);
+});
+
+test("forces-incline: the body's label m is clear of the tilted block, not written over it", () => {
+  const f = piece(board("forces-incline").steps[0], "forces");
+  // The block is the closed path with four corners (the wedge has three).
+  const poly = paths(f).map((k) => k.d).filter((d) => /Z\s*$/.test(d)).map(pts).find((q) => q.length === 4);
+  assert.ok(poly, "the block is drawn");
+  const m = texts(f).find((k) => k.text === "m");
+  assert.ok(m, "m is written");
+  assert.ok(!polyTouchesBox([...poly, poly[0]], textBox(m)), `m ${JSON.stringify(textBox(m))} clears the block ${JSON.stringify(poly)}`);
 });

@@ -16,6 +16,8 @@ const ROOT_SIGN = "\u221a";
 const TIMES = "\u00d7";
 const MINUS = "\u2212";
 const PI = "\u03c0";
+/** A sign a stacked fraction can follow with no space: -1/2, +3/4, the plus-minus sign. */
+const SIGNS = [MINUS, "+", "\u00b1"];
 
 type Chunk = { d: string; s0: number; s1: number };
 
@@ -280,17 +282,26 @@ function setNodes(nodes: MNode[], size: number, top: boolean): SetBox {
     desc = Math.max(desc, b.desc + dy);
     tall = tall || b.tall;
   };
-  const glyph = (s: string) => {
+  // textWidth is deliberately wide, so a text drawn from its start ends short of
+  // where the layout thinks it does. Before a raised power or a stacked
+  // fraction that shortfall is a visible gap, so the text right before one is
+  // anchored at its end instead: its real right edge is then exactly where the
+  // power or the bar starts, in whatever face draws it, and the slack moves to
+  // its left, where a space or an operator hides it.
+  const glyph = (s: string, tight = false) => {
     const w = textWidth(s, size);
-    strokes.push(text(x, 0, size, s));
+    strokes.push(tight ? { ...text(x + w, 0, size, s), anchor: "end" } : text(x, 0, size, s));
     x += w;
   };
-  for (const n of nodes) {
+  const tightBefore = (n: MNode | undefined) => !!n && (n.k === "sup" || n.k === "sub" || n.k === "frac");
+  for (let ni = 0; ni < nodes.length; ni++) {
+    const n = nodes[ni];
+    const next = nodes[ni + 1];
     const x0 = x;
     switch (n.k) {
       case "text": {
         const d = n.chunks.map((c) => c.d).join("");
-        glyph(d);
+        glyph(d, tightBefore(next));
         if (top) {
           let cx = x0;
           for (const c of n.chunks) {
@@ -308,7 +319,7 @@ function setNodes(nodes: MNode[], size: number, top: boolean): SetBox {
         const b = setNodes(n.kids, size, false);
         place(b);
         x += b.w;
-        glyph(")");
+        glyph(")", tightBefore(next));
         break;
       }
       case "sup": case "sub": {
@@ -322,6 +333,9 @@ function setNodes(nodes: MNode[], size: number, top: boolean): SetBox {
         const nb = setNodes(n.num, cs, false);
         const db = setNodes(n.den, cs, false);
         const pad = size * 0.12;
+        // After a sign the bar starts right at the sign's end, as close as an inline minus one.
+        const prev = nodes[ni - 1];
+        if (prev && prev.k === "text" && SIGNS.includes(prev.chunks[prev.chunks.length - 1]?.d.slice(-1) ?? "")) x -= pad * 0.5;
         const w = Math.max(nb.w, db.w) + 2 * pad;
         const bar = -size * 0.3;
         const gap = size * 0.14;
@@ -363,7 +377,7 @@ function mergeText(strokes: Stroke[]): Stroke[] {
   const out: Stroke[] = [];
   for (const s of strokes) {
     const prev = out[out.length - 1];
-    if (s.t === "text" && prev && prev.t === "text" && prev.y === s.y && prev.size === s.size &&
+    if (s.t === "text" && prev && prev.t === "text" && prev.anchor === "start" && s.anchor === "start" && prev.y === s.y && prev.size === s.size &&
         prev.ink === s.ink && Math.abs(prev.x + prev.w - s.x) < 0.05) {
       const joined = prev.text + s.text;
       out[out.length - 1] = { ...prev, text: joined, w: textWidth(joined, prev.size) };
@@ -371,8 +385,29 @@ function mergeText(strokes: Stroke[]): Stroke[] {
       out.push(s);
     }
   }
-  return out;
+  // textWidth runs wide, so a run written up to a base pinned at its end (x in "= x^2") would leave all its
+  // spare width in one gap before that base. Written word by word at the widths it was laid out with,
+  // the spare width spreads over its spaces instead.
+  const spread: Stroke[] = [];
+  out.forEach((s, i) => {
+    const next = out[i + 1];
+    if (s.t !== "text" || s.anchor !== "start" || !s.text.includes(" ") || !next || next.t !== "text" || next.anchor !== "end" ||
+        next.y !== s.y || next.size !== s.size || next.ink !== s.ink || Math.abs(s.x + s.w - (next.x - next.w)) >= 0.05) {
+      spread.push(s);
+      return;
+    }
+    for (const m of s.text.matchAll(/\S+/g)) {
+      const word = m[0];
+      spread.push({ ...s, text: word, x: r2(s.x + textWidth(s.text.slice(0, m.index), s.size)), w: textWidth(word, s.size) });
+    }
+  });
+  // An operator left on its own, as in " = " between (x^2)^3 and x^6, is centred in its room: a renderer drops
+  // the spaces around it, and textWidth's spare width then splits evenly on both sides instead of all after.
+  return spread.map((s) => s.t === "text" && s.anchor === "start" && OPERATOR.test(s.text) ? { ...s, anchor: "middle", x: r2(s.x + s.w / 2) } : s);
 }
+
+/** A sign or two with spaces on both sides: " = ", " + ", " <= ". */
+const OPERATOR = /^ +\S{1,2} +$/;
 
 /** `src` as one line of plain text: what a line that cannot be typeset becomes. */
 export function setPlain(src: string, size: number): SetBox {

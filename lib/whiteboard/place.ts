@@ -43,6 +43,8 @@ export function segHitsBox(s: Seg, b: Box): boolean {
 export class Obstacles {
   boxes: Box[] = [];
   segs: Seg[] = [];
+  /** Filled shapes (a tilted block): a label may not sit inside one either. */
+  polys: [number, number][][] = [];
 
   addBox(b: Box) { this.boxes.push(b); }
 
@@ -50,9 +52,20 @@ export class Obstacles {
     for (let i = 1; i < pts.length; i++) this.segs.push([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]]);
   }
 
+  /** A closed shape: its edges, and its inside. */
+  addPolygon(pts: [number, number][]) {
+    this.addPolyline([...pts, pts[0]]);
+    this.polys.push(pts);
+  }
+
   clear(b: Box): boolean {
     const g = grow(b, BOARD.clearance);
     for (const o of this.boxes) if (overlaps(g, o)) return false;
+    for (const q of this.polys) {
+      // The box inside the shape (a corner of it in the shape), or round it (a corner of the shape in the box).
+      if (q.some(([x, y]) => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1)) return false;
+      if (inside([g.x0, g.y0], q)) return false;
+    }
     for (const s of this.segs) {
       if (Math.max(s[0], s[2]) < g.x0 || Math.min(s[0], s[2]) > g.x1) continue;
       if (Math.max(s[1], s[3]) < g.y0 || Math.min(s[1], s[3]) > g.y1) continue;
@@ -62,7 +75,18 @@ export class Obstacles {
   }
 }
 
-const DIRS: [number, number][] = [
+/** Is `p` inside the polygon `q` (even-odd)? */
+function inside(p: [number, number], q: [number, number][]): boolean {
+  let n = false;
+  for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+    const [xi, yi] = q[i];
+    const [xj, yj] = q[j];
+    if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) n = !n;
+  }
+  return n;
+}
+
+const DIRS:[number, number][] = [
   [1, 0], [Math.SQRT1_2, -Math.SQRT1_2], [0, -1], [-Math.SQRT1_2, -Math.SQRT1_2],
   [-1, 0], [-Math.SQRT1_2, Math.SQRT1_2], [0, 1], [Math.SQRT1_2, Math.SQRT1_2],
 ];
