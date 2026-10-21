@@ -1518,12 +1518,17 @@ Cover these, in order: ${topics.join(", ")}`;
         {/* The stage. The latest reply's whiteboard when it carried one (w67),
             read aloud step by step while it is driven and otherwise playing on
             its own clock, with its own step controls under it. Without one,
-            the tutor's last reply, or what to do first. */}
-        <section data-stage className="flex min-h-[240px] w-full flex-col justify-center rounded-2xl p-4 md:min-h-[360px]"
-          style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            the tutor's last reply, or what to do first. The board brings its
+            own frame, so the stage only draws one round the words. */}
+        <section data-stage className={`flex min-h-[240px] w-full flex-col justify-center rounded-2xl md:min-h-[360px] ${latestBoard?.boardId ? "" : "p-4"}`}
+          style={latestBoard?.boardId ? undefined : { background: S.surface, border: `1px solid ${S.border}` }}>
           {latestBoard?.boardId ? (
-            <TutorBoard raw={latestBoard.board} locked={latestBoard.boardLocked} more={latestBoard.boardMore}
-              newest speech={boardSpeechFor(latestBoard.boardId)} />
+            // Narrower on a wide screen so the whole board and the controls
+            // under it fit one 800px-tall window; a phone gets the full width.
+            <div className="mx-auto w-full md:max-w-[340px]">
+              <TutorBoard raw={latestBoard.board} locked={latestBoard.boardLocked} more={latestBoard.boardMore}
+                newest speech={boardSpeechFor(latestBoard.boardId)} />
+            </div>
           ) : (
             <p className="text-lg leading-relaxed" style={{ color: latestBoard ? S.prose : S.muted }}>
               {latestBoard ? latestBoard.content : t("voiceTutor.stageIdle")}
