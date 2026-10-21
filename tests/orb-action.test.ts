@@ -99,13 +99,14 @@ function entries(text: string): Map<string, string> {
   return out;
 }
 
-/** The orb's own `<button …>`, found through the picture it draws. */
+/**
+ * The orb's own `<button …>`: since w68 the big talk / stop circle, marked
+ * `data-orb`, and the one such button on the screen.
+ */
 function orbTag(): string {
-  const orb = code.indexOf("<TutorOrb");
-  assert.ok(orb > -1, "the orb moved");
-  const button = code.lastIndexOf("<button", orb);
-  assert.ok(button > -1, "the orb isn't inside a button any more");
-  return tag(code, button);
+  const marks = [...code.matchAll(/<button\b[^>]*?\bdata-orb\b/g)];
+  assert.equal(marks.length, 1, "the orb moved, or there are two");
+  return tag(code, marks[0].index);
 }
 
 /** The value of a JSX attribute written `name={…}`, braces balanced. */

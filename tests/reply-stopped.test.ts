@@ -297,10 +297,10 @@ test("tapping the orb during a reply stops it, and the screen says so", () => {
   // The orb is found through the picture it draws, not by the handler's name:
   // the button is the claim, and a tap that silences the tutor while the orb
   // goes on pulsing 🔊 is the defect this whole file is about.
-  const orb = TUTOR.indexOf("<TutorOrb");
-  assert.ok(orb > -1, "the orb moved");
-  const button = TUTOR.lastIndexOf("<button", orb);
-  assert.ok(button > -1, "the orb isn't inside a button any more");
+  // Since w68 the orb is the big talk / stop circle, marked `data-orb`.
+  const marks = [...TUTOR.matchAll(/<button\b[^>]*?\bdata-orb\b/g)];
+  assert.equal(marks.length, 1, "the orb moved, or there are two");
+  const button = marks[0].index;
   const handler = /onClick=\{([\w$]+)\}/.exec(tag(TUTOR, button));
   assert.ok(handler, "the orb has no handler");
 

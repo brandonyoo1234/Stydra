@@ -64,7 +64,10 @@ function claim(): { flag: string; raise: string; button: string } {
   const shown = [...code.matchAll(/\bt\("([\w.]*endSession)"\)/g)];
   assert.equal(shown.length, 1, "the offer to end a session is made in more than one place, or in none");
   const key = shown[0][1].replace(/\./g, "\\.");
-  const chosen = new RegExp(`([A-Za-z_$][\\w$]*)\\s*\\?\\s*t\\("${key}"\\)`).exec(code);
+  // Since w68 End is a button of its own, drawn only while there is a session:
+  // `{flag && (<button …>{t("…endSession")}</button>)}`, the gate and the
+  // offer on the same button.
+  const chosen = new RegExp(`\\{\\s*([A-Za-z_$][\\w$]*)\\s*&&\\s*\\(\\s*<button\\b(?:(?!</button>)[^])*?\\bt\\("${key}"\\)`).exec(code);
   assert.ok(chosen, "the offer to end a session is made without asking whether there is one to end");
   const flag = chosen[1];
   const setter = new RegExp(`\\[\\s*${flag}\\s*,\\s*([A-Za-z_$][\\w$]*)\\s*\\]\\s*=\\s*useState`).exec(code);

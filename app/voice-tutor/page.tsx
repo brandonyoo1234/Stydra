@@ -90,59 +90,6 @@ type OrbPress = "toggleSession" | "openMic" | "stopReply";
 type OrbAction = { labelKey: string; press: OrbPress | null };
 
 // ---------------------------------------------------------------------------
-// Animated orb — reacts to phase
-// ---------------------------------------------------------------------------
-function TutorOrb({ phase }: { phase: Phase }) {
-  const lit = phase !== "idle";
-  return (
-    <div className="relative flex items-center justify-center" style={{ width: 180, height: 180 }}>
-      {/* Core orb */}
-      <div
-        className="relative rounded-full flex items-center justify-center"
-        style={{
-          width: 120,
-          height: 120,
-          background: `color-mix(in srgb, var(--primary) ${lit ? 16 : 8}%, var(--bg))`,
-          border: `1px solid color-mix(in srgb, var(--primary) ${lit ? 55 : 30}%, transparent)`,
-          transition: "background var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out)",
-        }}
-      >
-        {/* Inner icon */}
-        {/* The phase this glyph stands for is announced by the status text
-            under the orb, which is a live region. This is the picture of it. */}
-        <Icon size={36} weight={1.5}
-          style={{ color: lit ? S.primary : S.muted }}
-          name={phase === "idle" ? "cap" : phase === "listening" ? "mic" : phase === "thinking" ? "chat" : "volume"} />
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Sound wave bars shown when AI is speaking
-// ---------------------------------------------------------------------------
-function SoundWave({ active }: { active: boolean }) {
-  const bars = [3, 6, 9, 5, 8, 10, 4, 7, 6, 9, 3, 8, 5];
-  return (
-    <div className="flex items-center justify-center gap-0.5" style={{ height: 24 }}>
-      {bars.map((h, i) => (
-        <div
-          key={i}
-          className="rounded-full"
-          style={{
-            width: 3,
-            height: active ? `${h * 2}px` : "4px",
-            background: `color-mix(in srgb, var(--primary) ${active ? 80 : 30}%, transparent)`,
-            transition: "height var(--dur-fast) var(--ease-out)",
-            animation: active ? `soundBar 0.6s ease-in-out ${i * 0.05}s infinite alternate` : "none",
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // The typed tutor, offered where the spoken one cannot run
 // ---------------------------------------------------------------------------
 /**
@@ -1429,197 +1376,178 @@ Cover these, in order: ${topics.join(", ")}`;
   }
 
   return (
-    <main id="main" tabIndex={-1} className="min-h-screen flex flex-col" style={{ background: S.bg, position: "relative" }}>
-      {/* Keyframes */}
-      <style>{`
-        @keyframes soundBar {
-          from { transform: scaleY(0.3); }
-          to { transform: scaleY(1); }
-        }
-        @keyframes fadeUp {
-          from { opacity: 0; transform: translateY(8px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
+    <main id="main" tabIndex={-1} className="min-h-screen flex flex-col" style={{ background: S.bg }}>
+      {/* One column: the whiteboard in the middle, one line saying what the
+          tutor is doing, and the two controls a thumb needs. The title is for
+          a screen reader; the pack pill says what is being studied. */}
+      <h1 className="sr-only">{isLectureMode ? t("voiceTutor.lectureMode") : t("voiceTutor.title")}</h1>
 
-      {/* Nav */}
-      <nav className="relative z-10 flex items-center justify-between px-6 py-4">
-        <Link href="/dashboard" className="relative tap tap-tall flex items-center gap-2" aria-label={t("nav.home")}>
-          <NavLogo size={32} />
-        </Link>
-        <h1 className="text-sm font-semibold font-display" style={{ color: S.muted }}>
-        {isLectureMode ? t("voiceTutor.lectureMode") : t("voiceTutor.title")}
-      </h1>
-        <div style={{ width: 32 }} />
-      </nav>
-
-      {/* Pack picker — compact dropdown */}
-      <div className="relative z-20 flex justify-center px-6 pt-2 pb-6">
-        <div className="relative" style={{ width: "100%", maxWidth: 280 }}>
-          <button
-            ref={packMenuTriggerRef}
-            onClick={() => setPackMenuOpen((o) => !o)}
-            onKeyDown={onPackMenuTriggerKeyDown}
-            aria-haspopup="listbox"
-            aria-expanded={packMenuOpen}
-            aria-controls={packMenuOpen ? packMenuId : undefined}
-            // The pack title is right there in the button, but an aria-label
-            // replaces the visible text rather than adding to it — so this said
-            // "Choose a pack" and never which one was already chosen.
-            aria-label={`${t("voiceTutor.packPickerAria")}: ${subjectLabel}`}
-            className="w-full flex items-center justify-between gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-            style={{
-              background: "color-mix(in srgb, var(--primary) 10%, transparent)",
-              color: S.text,
-              border: `1px solid color-mix(in srgb, var(--primary) 35%, transparent)`,
-            }}>
-            <span className="flex items-center gap-1.5 min-w-0">
-              <Icon name={selectedPack ? "book" : "chat"} size={14} />
-              <span className="truncate" style={{ color: selectedPack ? S.text : S.muted }}>
-                {subjectLabel}
+      <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-4 px-4 pb-16">
+        {/* Top bar: home, and what the tutor answers from. */}
+        <nav className="relative z-20 flex h-14 items-center gap-3">
+          <Link href="/dashboard" className="relative tap tap-tall flex shrink-0 items-center" aria-label={t("nav.home")}>
+            <NavLogo size={32} />
+          </Link>
+          <div className="relative min-w-0 flex-1" style={{ maxWidth: 280 }}>
+            <button
+              ref={packMenuTriggerRef}
+              onClick={() => setPackMenuOpen((o) => !o)}
+              onKeyDown={onPackMenuTriggerKeyDown}
+              aria-haspopup="listbox"
+              aria-expanded={packMenuOpen}
+              aria-controls={packMenuOpen ? packMenuId : undefined}
+              // The pack title is right there in the button, but an aria-label
+              // replaces the visible text rather than adding to it — so this said
+              // "Choose a pack" and never which one was already chosen.
+              aria-label={`${t("voiceTutor.packPickerAria")}: ${subjectLabel}`}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-full px-4 text-sm font-medium transition-colors"
+              style={{ background: S.surface, color: S.text, border: `1px solid ${S.border}` }}>
+              <span className="flex items-center gap-1.5 min-w-0">
+                <Icon name={selectedPack ? "book" : "chat"} size={14} />
+                <span className="truncate" style={{ color: selectedPack ? S.text : S.muted }}>
+                  {subjectLabel}
+                </span>
               </span>
-            </span>
-            <span aria-hidden style={{ color: S.muted, transition: "transform var(--dur-fast) var(--ease-out)", transform: packMenuOpen ? "rotate(180deg)" : "none" }}>▾</span>
-          </button>
+              <span aria-hidden className="flex" style={{ color: S.muted, transition: "transform var(--dur-fast) var(--ease-out)", transform: packMenuOpen ? "rotate(180deg)" : "none" }}>
+                <Icon name="chevronDown" size={16} />
+              </span>
+            </button>
 
-          {packMenuOpen && (
-            <>
-              {/* Click-away backdrop — mouse only; the keyboard is the hook's. */}
-              <div className="fixed inset-0" style={{ zIndex: 25 }} onClick={() => setPackMenuOpen(false)} aria-hidden />
-              <div
-                ref={packMenuListRef}
-                id={packMenuId}
-                role="listbox"
-                aria-label={t("voiceTutor.packPickerAria")}
-                className="absolute left-0 right-0 mt-2 rounded-xl overflow-hidden no-scrollbar"
-                style={{
-                  zIndex: 30,
-                  background: S.surface,
-                  border: `1px solid ${S.border}`,
-                  boxShadow: "0 4px 8px -2px color-mix(in srgb, black 25%, transparent)",
-                  maxHeight: 280,
-                  overflowY: "auto",
-                  animation: "fadeUp 0.18s ease",
-                }}>
-                <button
-                  role="option"
-                  aria-selected={onGeneral}
-                  onClick={() => { setSelectedPackId(null); closePackMenu(); }}
-                  className="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center gap-2"
+            {packMenuOpen && (
+              <>
+                {/* Click-away backdrop — mouse only; the keyboard is the hook's. */}
+                <div className="fixed inset-0" style={{ zIndex: 25 }} onClick={() => setPackMenuOpen(false)} aria-hidden />
+                <div
+                  ref={packMenuListRef}
+                  id={packMenuId}
+                  role="listbox"
+                  aria-label={t("voiceTutor.packPickerAria")}
+                  className="absolute left-0 right-0 mt-2 rounded-xl overflow-hidden no-scrollbar"
                   style={{
-                    background: onGeneral ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
-                    color: onGeneral ? S.primary : S.text,
+                    zIndex: 30,
+                    background: S.surface,
+                    border: `1px solid ${S.border}`,
+                    maxHeight: 280,
+                    overflowY: "auto",
                   }}>
-                  <Icon name="chat" size={16} /> {t("voiceTutor.generalNoPack")}
-                </button>
-                {/* The rows a read actually handed over. Drawn under a failure
-                    as well as under a clean list: a pack the student can see is
-                    worth more than a tidy error, and hiding one here is how the
-                    tutor ends up answering from general knowledge. */}
-                {(menu.state === "list" || menu.state === "failed") && menu.packs.map((p) => (
                   <button
-                    key={p.id}
                     role="option"
-                    aria-selected={selectedPackId === p.id}
-                    onClick={() => { setSelectedPackId(p.id); closePackMenu(); }}
+                    aria-selected={onGeneral}
+                    onClick={() => { setSelectedPackId(null); closePackMenu(); }}
                     className="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center gap-2"
                     style={{
-                      background: selectedPackId === p.id ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
-                      color: selectedPackId === p.id ? S.primary : S.text,
-                      borderTop: `1px solid ${S.border}`,
+                      background: onGeneral ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
+                      color: onGeneral ? S.primary : S.text,
                     }}>
-                    <Icon name="book" size={16} />
-                    <span className="truncate">{p.title}</span>
+                    <Icon name="chat" size={16} /> {t("voiceTutor.generalNoPack")}
                   </button>
-                ))}
-                {/* And the sentence, which is three sentences. "No packs yet"
-                    is only one of them and it is the only one that is a claim
-                    about the student's library — so it is drawn on the one
-                    state that has been told. `aria-live`, because the menu can
-                    be open across the moment the read lands and the row that
-                    replaces this one is not announced by anything else. */}
-                {menu.state !== "list" && (
-                  <p className="px-4 py-3 text-xs" aria-live="polite"
-                    style={{ color: menu.state === "failed" ? "#F87171" : S.muted, borderTop: `1px solid ${S.border}` }}>
-                    {menu.state === "loading" ? t("common.loading")
-                      : menu.state === "failed" ? t("common.loadFailed")
-                      : t("voiceTutor.noPacksYet")}
-                  </p>
-                )}
+                  {/* The rows a read actually handed over. Drawn under a failure
+                      as well as under a clean list: a pack the student can see is
+                      worth more than a tidy error, and hiding one here is how the
+                      tutor ends up answering from general knowledge. */}
+                  {(menu.state === "list" || menu.state === "failed") && menu.packs.map((p) => (
+                    <button
+                      key={p.id}
+                      role="option"
+                      aria-selected={selectedPackId === p.id}
+                      onClick={() => { setSelectedPackId(p.id); closePackMenu(); }}
+                      className="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center gap-2"
+                      style={{
+                        background: selectedPackId === p.id ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
+                        color: selectedPackId === p.id ? S.primary : S.text,
+                        borderTop: `1px solid ${S.border}`,
+                      }}>
+                      <Icon name="book" size={16} />
+                      <span className="truncate">{p.title}</span>
+                    </button>
+                  ))}
+                  {/* And the sentence, which is three sentences. "No packs yet"
+                      is only one of them and it is the only one that is a claim
+                      about the student's library — so it is drawn on the one
+                      state that has been told. `aria-live`, because the menu can
+                      be open across the moment the read lands and the row that
+                      replaces this one is not announced by anything else. */}
+                  {menu.state !== "list" && (
+                    <p className="px-4 py-3 text-xs" aria-live="polite"
+                      style={{ color: menu.state === "failed" ? "#F87171" : S.muted, borderTop: `1px solid ${S.border}` }}>
+                      {menu.state === "loading" ? t("common.loading")
+                        : menu.state === "failed" ? t("common.loadFailed")
+                        : t("voiceTutor.noPacksYet")}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </nav>
+
+        {/* This month's free tutor replies, and the offer once they are gone.
+            Above the board rather than beside the controls: a number that
+            appears beside a refusal for the first time is the mistake
+            tests/quota-visible.test.ts exists about.
+
+            `usage` is null on every paid plan and on a read that failed, and
+            draws nothing in both cases — UsageMeter returns null on an infinite
+            quota, and there is no meter here to be wrong. */}
+        {usage && (
+          <div>
+            <UsageMeter used={usage.used} quota={usage.quota} label={t("tutor.repliesMeter")} />
+            {/* The offer, at the one moment somebody has proof the tutor works:
+                they have had ten answers out of it and want an eleventh. Amber,
+                not a wall and not a red error — nothing has gone wrong, and the
+                session they are in the middle of is still on the screen behind
+                it.
+
+                No live region on it, deliberately: the refusal that puts it here
+                came back through `apiErrorMessage`, which means this same
+                sentence is already on the transcript and already spoken out loud
+                in the tutor's own voice. A second announcement would say it
+                twice, over the top of itself — the rule the phase text owns
+                alone. See tests/transcript-announced.test.ts. */}
+            {usage.used >= usage.quota && (
+              <div className="mt-3 rounded-lg p-4" style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
+                <p className="text-sm leading-relaxed" style={{ color: "#F59E0B" }}>
+                  {t("errors.quotaChatFree", { quota: usage.quota })}
+                </p>
+                <UpgradePrompt kind="free" userId={userId} email={userEmail} />
               </div>
-            </>
+            )}
+          </div>
+        )}
+
+        {/* The stage. The latest reply's whiteboard when it carried one (w67),
+            read aloud step by step while it is driven and otherwise playing on
+            its own clock, with its own step controls under it. Without one,
+            the tutor's last reply, or what to do first. */}
+        <section data-stage className="flex min-h-[240px] w-full flex-col justify-center rounded-2xl p-4 md:min-h-[360px]"
+          style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+          {latestBoard?.boardId ? (
+            <TutorBoard raw={latestBoard.board} locked={latestBoard.boardLocked} more={latestBoard.boardMore}
+              newest speech={boardSpeechFor(latestBoard.boardId)} />
+          ) : (
+            <p className="text-lg leading-relaxed" style={{ color: latestBoard ? S.prose : S.muted }}>
+              {latestBoard ? latestBoard.content : t("voiceTutor.stageIdle")}
+            </p>
           )}
-        </div>
-      </div>
+        </section>
 
-      {/* This month's free tutor replies, and the offer once they are gone.
-          Drawn here rather than under the orb because the orb is the one thing
-          on this screen that moves, and a number that appears beside a
-          refusal for the first time is the mistake tests/quota-visible.test.ts
-          exists about.
-
-          `usage` is null on every paid plan and on a read that failed, and
-          draws nothing in both cases — UsageMeter returns null on an infinite
-          quota, and there is no meter here to be wrong. */}
-      {usage && (
-        <div className="relative z-10 mx-auto w-full max-w-md px-6 pb-2">
-          <UsageMeter used={usage.used} quota={usage.quota} label={t("tutor.repliesMeter")} />
-          {/* The offer, at the one moment somebody has proof the tutor works:
-              they have had ten answers out of it and want an eleventh. Amber,
-              not a wall and not a red error — nothing has gone wrong, and the
-              session they are in the middle of is still on the screen behind
-              it.
-
-              No live region on it, deliberately: the refusal that puts it here
-              came back through `apiErrorMessage`, which means this same
-              sentence is already on the transcript and already spoken out loud
-              in the tutor's own voice. A second announcement would say it
-              twice, over the top of itself — the rule the phase text owns
-              alone. See tests/transcript-announced.test.ts. */}
-          {usage.used >= usage.quota && (
-            <div className="mt-3 rounded-lg p-4" style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
-              <p className="text-sm leading-relaxed" style={{ color: "#F59E0B" }}>
-                {t("errors.quotaChatFree", { quota: usage.quota })}
-              </p>
-              <UpgradePrompt kind="free" userId={userId} email={userEmail} />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Main area */}
-      <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-8 px-6 pb-16">
-
-        {/* Orb. `rounded-full` is not decoration — it is what the focus ring
-            follows. The button is the orb's 180px square, so a rectangle drawn
-            round a circle is the one place in the app where the shared ring in
-            globals.css would look like a mistake. It used to carry
-            `focus:outline-none` instead, which said no ring and never got one:
-            Tailwind's utilities are inside `@layer utilities` and globals.css
-            is not in a layer at all, so the app's rule won whatever the
-            specificity said. A class that has never once applied is worse than
-            no class — it is a note saying the opposite of what the screen does. */}
-        <button onClick={handleOrbClick} disabled={!orb.press} className="rounded-full" style={{ touchAction: "manipulation" }}
-          aria-label={t(orb.labelKey)}>
-          <TutorOrb phase={phase} />
-        </button>
-
-        {/* Sound wave */}
-        <SoundWave active={phase === "speaking"} />
-
-        {/* Status. The orb above carries the phase in colour and motion, which
-            is nothing to somebody who can't see it — and this screen has no
-            other chrome, so without a live region a blind student gets silence
-            between tapping and the tutor speaking. role="status" and not a log
-            on the transcript below: the reply is read out by the tutor's own
-            voice, and a live region on that list would say all of it a second
-            time, over the top of itself. */}
-        <div className="text-center space-y-2 max-w-xs">
-          <p role="status" className="text-sm font-medium" style={{ color: phase === "listening" ? S.primary : S.muted, transition: "color var(--dur-base) var(--ease-out)" }}>
-            {shownStatus}
-          </p>
+        {/* The one state indicator: a dot and the phase in words. The dot is
+            the picture; the words are the live region, the only one on this
+            screen, because the reply is read out by the tutor's own voice and a
+            region on the transcript would say all of it a second time. The dot
+            breathes while the microphone is open, and only where motion is
+            welcome. */}
+        <div className="flex flex-col items-center gap-2 text-center">
+          <div className="inline-flex items-center gap-2 rounded-full px-3 py-1.5" style={{ border: `1px solid ${S.border}` }}>
+            <span aria-hidden data-phase-dot
+              className={`block h-2 w-2 shrink-0 rounded-full ${phase === "listening" ? "motion-safe:animate-pulse" : ""}`}
+              style={{ background: phase === "listening" || phase === "speaking" ? S.primary : S.muted }} />
+            <p role="status" className="text-sm font-medium" style={{ color: phase === "listening" ? S.primary : S.prose }}>
+              {shownStatus}
+            </p>
+          </div>
           {transcript && (
-            <p className="text-sm italic" style={{ color: S.prose }}>
+            <p className="line-clamp-2 max-w-[var(--measure)] text-sm italic" style={{ color: S.prose }}>
               &ldquo;{transcript}&rdquo;
             </p>
           )}
@@ -1629,54 +1557,55 @@ Cover these, in order: ${topics.join(", ")}`;
               on. It stays through a reply that is still playing (the refusal
               can arrive in the middle of one) and goes when a microphone
               opens. */}
-          {micBlocked && <TextTutorOffer className="pt-2 text-sm leading-relaxed" />}
+          {micBlocked && <TextTutorOffer className="pt-1 text-sm leading-relaxed" />}
         </div>
 
-        {/* Session toggle label */}
-        <button
-          onClick={toggleSession}
-          className={`${active ? "btn-ghost" : "btn-glow"} px-5 py-2.5 text-sm`}
-          style={active ? {
-            background: "color-mix(in srgb, #F87171 15%, var(--bg))",
-            color: "#F87171",
-            border: "1px solid color-mix(in srgb, #F87171 40%, transparent)",
-          } : undefined}>
-          {active ? t("voiceTutor.endSession") : t("voiceTutor.startTalking")}
-        </button>
+        {/* The controls. The big circle is the one button that does the next
+            thing — start, open the microphone again, stop the reply — and its
+            name says which (see `orbAction`). `rounded-full` is what the focus
+            ring follows. End sits beside it only while there is a session. */}
+        <div className="flex items-center justify-center gap-6">
+          {active && (
+            <button onClick={toggleSession}
+              className="flex h-12 min-w-12 items-center justify-center rounded-full px-5 text-sm font-medium"
+              style={{ color: S.text, border: `1px solid ${S.border}`, background: "transparent" }}>
+              {t("voiceTutor.endSession")}
+            </button>
+          )}
+          <button data-orb onClick={handleOrbClick} disabled={!orb.press}
+            className="flex h-[72px] w-[72px] items-center justify-center rounded-full disabled:opacity-50"
+            style={{ touchAction: "manipulation", background: S.primary, color: S.bg }}
+            aria-label={t(orb.labelKey)}>
+            {orb.press === "stopReply" || (orb.press === "toggleSession" && active)
+              ? <span aria-hidden className="block h-5 w-5 rounded-sm" style={{ background: "currentColor" }} />
+              : <Icon name="mic" size={28} weight={2} />}
+          </button>
+        </div>
 
-        {/* The latest reply's whiteboard, between the orb and the transcript
-            (w67). Read aloud step by step while it is driven; otherwise it
-            plays on its own clock. */}
-        {latestBoard?.boardId && (
-          <div className="w-full max-w-md">
-            <TutorBoard raw={latestBoard.board} locked={latestBoard.boardLocked} more={latestBoard.boardMore}
-              newest speech={boardSpeechFor(latestBoard.boardId)} />
-          </div>
-        )}
-
-        {/* Last exchange */}
+        {/* What was said, folded away: the board and the voice carry the
+            lesson, and the words are here for reading back. */}
         {shownMessages.length > 0 && (
-          <div className="w-full max-w-md space-y-3 mt-4">
-            {shownMessages.slice(-4).map((m, i) => (
-              <div
-                key={i}
-                className="rounded-2xl px-4 py-3"
-                style={{
-                  background: m.role === "user"
-                    ? "color-mix(in srgb, var(--primary) 10%, var(--bg))"
-                    : S.surface,
-                  border: `1px solid ${m.role === "user" ? "color-mix(in srgb, var(--primary) 25%, transparent)" : S.border}`,
-                  textAlign: m.role === "user" ? "right" : "left",
-                }}>
-                <p className="label" style={{ marginBottom: 2 }}>
-                  {m.role === "user" ? t("leaderboard.you") : t("voiceTutor.tutorLabel")}
-                </p>
-                <p className="text-sm" style={{ color: S.text, lineHeight: 1.5 }}>{m.content}</p>
-                {m.truncated && <PartialAnswer />}
-              </div>
-            ))}
-            {aiDown && <AiDownNote className="px-1 text-left" text={t("errors.aiDownShort")} />}
-          </div>
+          <details className="w-full" open={aiDown || undefined}>
+            <summary className="relative tap flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium" style={{ color: S.prose }}>
+              <Icon name="chevronDown" size={16} />
+              {t("voiceTutor.conversation")}
+            </summary>
+            <div className="mt-2 space-y-3">
+              {shownMessages.slice(-4).map((m, i) => (
+                <div
+                  key={i}
+                  className={`max-w-[85%] rounded-2xl px-4 py-3 ${m.role === "user" ? "ml-auto" : ""}`}
+                  style={{
+                    background: m.role === "user" ? S.bg : S.surface,
+                    border: `1px solid ${S.border}`,
+                  }}>
+                  <p className="text-sm" style={{ color: S.text, lineHeight: 1.5 }}>{m.content}</p>
+                  {m.truncated && <PartialAnswer />}
+                </div>
+              ))}
+              {aiDown && <AiDownNote className="px-1 text-left" text={t("errors.aiDownShort")} />}
+            </div>
+          </details>
         )}
       </div>
     </main>
