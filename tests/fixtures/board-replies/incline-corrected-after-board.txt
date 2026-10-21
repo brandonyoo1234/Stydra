@@ -1,0 +1,9 @@
+The block won't slide. Here's why: gravity pulls it down the slope with a force of about 33.6 newtons, but friction can push back with up to 37.6 newtons. Since friction is strong enough, the block stays put.
+
+Let me show you the forces so you can see how they balance.
+
+BOARD: {"v":1,"steps":[{"say":"The block sits on a 20 degree slope. Weight pulls straight down with force mg equals 10 times 9.8 equals 98 newtons.","write":"W = 10 × 9.8 = 98 N","draw":[{"kind":"forces","body":"block","surface":"incline","incline":20,"forces":[{"name":"W","dir":"down","size":3,"label":"98 N"}]}]},{"say":"We split weight into two parts: along the slope and pushing into it.","write":"W_parallel = 98 sin(20°) = 33.6 N","draw":[{"kind":"forces","body":"block","surface":"incline","incline":20,"forces":[{"name":"W","dir":"down","size":3},{"name":"W_parallel","dir":"downslope","size":2,"label":"33.6 N"},{"name":"W_normal","dir":"normal","size":2.5,"label":"92.1 N"}]}]},{"say":"Normal force balances the part pushing into the slope.","write":"N = 98 cos(20°) = 92.1 N"},{"say":"Maximum static friction is mu times normal force.","write":"f_s_max = 0.2 × 92.1 = 18.4 N","draw":[{"kind":"underline","target":{"text":"18.4 N"}}]},{"say":"Wait, I made an error. Let me recalculate. Maximum friction is actually 0.2 times 92.1.","write":"f_s_max = 0.2 × 92.1 = 18.4 N"},{"say":"Since 33.6 newtons down the slope is greater than 18.4 newtons of friction, the block does slide.","draw":[{"kind":"box"}]}]}
+
+I made a mistake in my first answer. The block actually does slide because the downslope component of weight (33.6 N) exceeds the maximum static friction (18.4 N).
+
+Now here's the question: if you increased the coefficient of static friction, what value would you need to just barely keep it from sliding?

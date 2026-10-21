@@ -26,7 +26,12 @@ import {
   BOARD_RULE,
   boardFromModel,
   splitBoardReply,
+  takeBoard,
 } from "../lib/whiteboard/reply";
+import { readFileSync } from "node:fs";
+
+/** Two real w67 live-test replies, verbatim (calls.jsonl n=11 and n=27). */
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/board-replies/${name}.txt`, import.meta.url), "utf8");
 
 const USER = "66666666-6666-4666-8666-666666666666";
 
@@ -36,11 +41,11 @@ const PROSE = "Take 5 from both sides, then divide by 3. So x = 5. What would yo
 // ── the split ───────────────────────────────────────────────────────────────
 
 test("a reply with no BOARD line is left exactly as it is", () => {
-  assert.deepEqual(splitBoardReply(PROSE), { prose: PROSE, json: null });
+  assert.deepEqual(splitBoardReply(PROSE), { prose: PROSE, json: null, trailing: "" });
 });
 
 test("a BOARD last line leaves the prose and hands back its JSON", () => {
-  assert.deepEqual(splitBoardReply(`${PROSE}\nBOARD: ${LINEAR}`), { prose: PROSE, json: LINEAR });
+  assert.deepEqual(splitBoardReply(`${PROSE}\nBOARD: ${LINEAR}`), { prose: PROSE, json: LINEAR, trailing: "" });
 });
 
 test("a fenced board is read without its fence", () => {
@@ -56,16 +61,102 @@ test("of two BOARD lines the last one wins, and both leave the prose", () => {
   assert.equal(got.json, LINEAR);
 });
 
-test("prose written after a BOARD line goes with it", () => {
+test("prose written after a BOARD line stays in the reply, and only the JSON leaves", () => {
   const got = splitBoardReply(`${PROSE}\n  BOARD: ${LINEAR}\nHope that helps!`);
-  assert.equal(got.prose, PROSE);
-  assert.equal(got.json, `${LINEAR}\nHope that helps!`);
-  assert.equal(boardFromModel(got.json), null, "trailing prose makes the JSON unreadable, and that is no board");
+  assert.equal(got.prose, `${PROSE}\n\nHope that helps!`);
+  assert.equal(got.json, LINEAR);
+  assert.equal(got.trailing, "Hope that helps!");
+  assert.ok(boardFromModel(got.json));
+});
+
+test("a } or a BOARD: inside a string in the board does not end it", () => {
+  const tricky = '{"v":1,"steps":[{"say":"Close it with } and say \\"BOARD: }\\" {","write":"x = 5"}]}';
+  assert.ok(boardFromModel(tricky), "the hand-written board is valid");
+  const got = splitBoardReply(`${PROSE}\nBOARD: ${tricky} What is 2x + 1 = 7?`);
+  assert.equal(got.json, tricky);
+  assert.equal(got.trailing, "What is 2x + 1 = 7?");
+  assert.equal(got.prose, `${PROSE}\n\nWhat is 2x + 1 = 7?`);
+});
+
+test("a fenced board followed by a question keeps both, the fence gone", () => {
+  const got = splitBoardReply(`${PROSE}\nBOARD: \`\`\`json\n${LINEAR}\n\`\`\`\nWhat would you do with 4x = 12?`);
+  assert.equal(got.json, LINEAR);
+  assert.equal(got.trailing, "What would you do with 4x = 12?");
+  const kept = takeBoard(`${PROSE}\nBOARD: \`\`\`json\n${LINEAR}\n\`\`\`\nWhat would you do with 4x = 12?`, false);
+  assert.ok(kept.checked, "one closing question keeps the board");
+  assert.equal(kept.text, `${PROSE}\n\nWhat would you do with 4x = 12?`);
+});
+
+test("w67's incline reply: the correction after the board is kept, and the board that disagreed is dropped", () => {
+  const raw = fixture("incline-corrected-after-board");
+  const got = takeBoard(raw, false);
+  assert.equal(got.checked, null, "the text wins over a board written before the model corrected itself");
+  assert.match(got.text, /The block actually does slide/);
+  assert.match(got.text, /what value would you need to just barely keep it from sliding\?$/);
+  assert.ok(got.text.startsWith("The block won't slide."));
+  assert.ok(!got.text.includes("BOARD"));
+  assert.ok(!got.text.includes('"steps"'));
+  assert.equal(got.truncated, false);
+});
+
+test("w67's Lewis reply: one closing question after the board keeps the question and the board", () => {
+  const got = splitBoardReply(fixture("question-after-board"));
+  assert.ok(got.json && JSON.parse(got.json));
+  assert.equal(got.trailing, "Now, can you tell me why carbon forms double bonds with each oxygen instead of single bonds?");
+  assert.match(got.prose, /^Carbon dioxide has one carbon atom/);
+  assert.match(got.prose, /Here's what it looks like:\n\nNow, can you tell me why/);
+  const taken = takeBoard(`${PROSE}\nBOARD: ${LINEAR}\n\n${got.trailing}`, false);
+  assert.ok(taken.checked);
+  assert.equal(taken.text, `${PROSE}\n\n${got.trailing}`);
+});
+
+test("two paragraphs, a long note or a statement after the board drop it, and keep every word", () => {
+  for (const after of [
+    "Wait, I made a mistake: x is 5.\n\nWhat is 2x + 1 = 7?",
+    "That is the whole method.",
+    `${"Why ".repeat(70)}?`,
+  ]) {
+    const got = takeBoard(`${PROSE}\nBOARD: ${LINEAR}\n${after}`, false);
+    assert.equal(got.checked, null, after);
+    assert.equal(got.text, `${PROSE}\n\n${after}`, after);
+  }
+});
+
+test("a cut in the prose after a whole board is still called cut, and keeps no board", () => {
+  const got = takeBoard(`${PROSE}\nBOARD: ${LINEAR}\nAnd now we check by putting five back in`, true);
+  assert.equal(got.checked, null);
+  assert.equal(got.truncated, true);
+  assert.equal(got.text, `${PROSE}\n\nAnd now we check by putting five back in`);
+});
+
+test("a reply that is only its board and a question is its spoken lines, then the question", () => {
+  const said = (JSON.parse(LINEAR) as { steps: { say: string }[] }).steps.map((s) => s.say).join(" ");
+  const got = takeBoard(`BOARD: ${LINEAR}\nWhat is 2x = 8?`, false);
+  assert.ok(got.checked);
+  assert.equal(got.text, `${said}\n\nWhat is 2x = 8?`);
 });
 
 test("a board past 16,000 characters is not read, and still leaves the reply", () => {
   const huge = `{"v":1,"steps":[{"say":"${"a".repeat(16_100)}"}]}`;
-  assert.deepEqual(splitBoardReply(`${PROSE}\nBOARD: ${huge}`), { prose: PROSE, json: null });
+  assert.deepEqual(splitBoardReply(`${PROSE}\nBOARD: ${huge}`), { prose: PROSE, json: null, trailing: "" });
+});
+
+test("the rule carries w68's lines and stays inside its length budget", () => {
+  const rule = BOARD_RULE("chat");
+  assert.ok(rule.length <= 3300, `chat rule is ${rule.length} chars`);
+  assert.ok(BOARD_RULE("solve").length <= 3300 + 100);
+  for (const line of [
+    "chemistry working (balancing, moles)",
+    "Numbers are JSON numbers, never quoted.",
+    "size is relative, 1-5 (equal forces, equal size); newtons go in its label",
+    'surface "incline" with incline, and always its normal force',
+    "Draw the one figure once, in step 1; later steps only write, label, highlight, underline or box.",
+    "names, never coordinates or descriptions",
+    "the reply and the board give the same final answer, and nothing comes after the BOARD line",
+  ]) {
+    assert.ok(rule.includes(line), line);
+    assert.ok(BOARD_RULE("solve").includes(line), line);
+  }
 });
 
 test("every example in the rule is a board the validator passes whole", () => {
@@ -78,7 +169,7 @@ test("every example in the rule is a board the validator passes whole", () => {
   }
   for (const kind of ["chat", "solve"] as const) {
     const rule = BOARD_RULE(kind);
-    assert.ok(rule.length <= 3000, `${kind} rule is ${rule.length} chars`);
+    assert.ok(rule.length <= 3400, `${kind} rule is ${rule.length} chars`);
     for (const e of BOARD_EXAMPLES) assert.ok(rule.includes(e));
   }
   assert.ok(BOARD_RULE("solve").includes("numbered solution step"));
@@ -251,6 +342,13 @@ test("/solve puts the rule on the solution only, and leaves the hint alone", asy
   const solOf = (bs: Record<string, unknown>[]) => bs.find((b) => !JSON.stringify(b).includes("HINT:"))!;
   assert.equal(hintOf(modelBodies), plain.find((b) => b.includes("HINT:")));
   assert.ok(JSON.stringify(solOf(modelBodies)).includes("numbered solution step"));
+  // The old last-line rule ("nothing after it") forbade the BOARD line the board rule asks for.
+  const solText = JSON.stringify(solOf(modelBodies));
+  assert.ok(solText.includes("The final answer is the last line of the solution; the BOARD line, when there is one, comes after it."));
+  assert.ok(!solText.includes("The last line is the final answer on its own, with nothing after it."));
+  const plainSol = plain.find((b) => !b.includes("HINT:"))!;
+  assert.ok(plainSol.includes("The last line is the final answer on its own, with nothing after it."));
+  assert.ok(!plainSol.includes("BOARD"));
   assert.equal(solOf(modelBodies).max_tokens, outputTokens(2000 + BOARD_EXTRA_TOKENS, "en"));
 });
 

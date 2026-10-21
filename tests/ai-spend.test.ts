@@ -267,6 +267,30 @@ test("the printed report names user ids and says what it cannot see", () => {
   assert.match(empty, /no rows in this window/);
 });
 
+test("a drawn board is counted as a board, never as a call or a cost", () => {
+  // w67 logs one `board` row per whiteboard drawn, beside the chat or solve
+  // call that wrote it. Read as a call it doubled the board turns and showed
+  // up as an unpriced route; read as paid traffic it hid a stop.
+  const boards = (user: string, n: number, day: string, hour: number) => calls(user, "board", n, day, hour);
+  const plain = summarise(FIXED, [], { days: 30, now: NOW });
+  const s = summarise([...FIXED, ...boards(A, 4, DAY, 9), ...boards(B, 2, DAY, 11)], [], { days: 30, now: NOW });
+  assert.equal(s.boards, 6);
+  assert.equal(plain.boards, 0);
+  assert.deepEqual(s.total, plain.total);
+  assert.deepEqual(s.byRoute, plain.byRoute);
+  assert.deepEqual(s.byDay, plain.byDay);
+  assert.deepEqual(s.topUsers, plain.topUsers);
+  assert.deepEqual(s.unpriced, []);
+  assert.match(formatReport(s), /^Boards drawn: 6 /m);
+  assert.doesNotMatch(formatReport(s), /^ +board +\d/m);
+
+  // Boards drawn after the last paid call are not paid calls: the stop stands.
+  const burst = [...calls(A, "quiz-explain", 9, "2026-10-07", 21), ...calls(B, "chat", 1, "2026-10-09", 9)];
+  const withBoards = summarise([...burst, ...boards(A, 3, "2026-10-08", 2)], [], { days: 30, now: NOW });
+  assert.deepEqual(withBoards.abruptStops, summarise(burst, [], { days: 30, now: NOW }).abruptStops);
+  assert.equal(withBoards.abruptStops.length, 1);
+});
+
 test("--days is read, defaulted and refused when it is not a day count", () => {
   assert.equal(daysFrom([]), DEFAULT_DAYS);
   assert.equal(DEFAULT_DAYS, 30);

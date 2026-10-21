@@ -200,7 +200,15 @@ export type Summary = {
   abruptStops: AbruptStop[];
   /** Rows whose route has no price, by route. Counted as calls, priced at $0. */
   unpriced: RouteLine[];
+  /** `board` rows in the window: a drawn board, not a call, costing nothing of its own. */
+  boards: number;
 };
+
+/**
+ * The route a drawn whiteboard is logged under (lib/rate-limit.ts's `logBoard`).
+ * It rides on the chat or solve call that wrote it, so it is no call and no spend.
+ */
+export const BOARD_ROUTE = "board";
 
 /** How many accounts the report names. */
 export const TOP_USERS = 10;
@@ -256,9 +264,14 @@ export function summarise(
 
   type Event = { at: number; iso: string; user: string | null; route: string; price: Price | null };
   const events: Event[] = [];
+  let boards = 0;
   const take = (iso: string, user: string | null, route: string) => {
     const at = Date.parse(iso);
     if (!Number.isFinite(at) || at < since || at > until) return;
+    if (route === BOARD_ROUTE) {
+      boards += 1;
+      return;
+    }
     events.push({ at, iso: new Date(at).toISOString(), user, route, price: priceOf(route) });
   };
   for (const r of rows) take(r.created_at, r.user_id, r.route);
@@ -338,6 +351,7 @@ export function summarise(
     topUsers,
     abruptStops,
     unpriced: lines(unpriced),
+    boards,
   };
 }
 
@@ -361,6 +375,7 @@ export function formatReport(s: Summary): string {
     `Estimated from the usage ledger: ${s.total.calls} calls, ${range(s.total)}.`,
     "The first figure prices every call as an ordinary one, the second prices",
     "every call at the caps the route enforces. No row records its tokens.",
+    `Boards drawn: ${s.boards} (each rides on its chat or solve call: not a call, no cost).`,
     "",
   );
 

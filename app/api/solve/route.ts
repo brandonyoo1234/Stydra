@@ -209,7 +209,7 @@ HINT: [your hint: one or two sentences that guide their thinking]${langNote ? `\
 
 Show your full working. Explain each step so the student understands WHY, not just WHAT the answer is.
 Number the steps 1., 2., 3., one step to a line. Start at step 1 with no introduction.
-The last line is the final answer on its own, with nothing after it.
+${board ? "The final answer is the last line of the solution; the BOARD line, when there is one, comes after it." : "The last line is the final answer on its own, with nothing after it."}
 ${PLAIN}
 ${MATH_FORMAT}${board ? `\n\n${BOARD_RULE("solve")}` : ""}${langNote ? `\n\n${langNote}` : ""}`,
                 },

@@ -1,0 +1,7 @@
+Carbon dioxide has one carbon atom in the middle bonded to two oxygen atoms, and each oxygen has two lone pairs of electrons. The bonds are double bonds, meaning each C=O connection has four shared electrons.
+
+Here's what it looks like:
+
+BOARD: {"v":1,"steps":[{"say":"Carbon is in the middle with four valence electrons available.","draw":[{"kind":"label","at":"C","text":"C"}]},{"say":"We bond carbon to two oxygens using double bonds, four electrons per bond.","draw":[{"kind":"label","at":"O left","text":"O = C = O"}]},{"say":"Each oxygen has two lone pairs left over, shown as dots.","draw":[{"kind":"label","at":"O left dots","text":"O has 2 lone pairs, C has 0, O has 2 lone pairs"}]}]}
+
+Now, can you tell me why carbon forms double bonds with each oxygen instead of single bonds?
