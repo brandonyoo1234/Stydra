@@ -126,7 +126,6 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "review.dashboardNav": "de", // "← Dashboard"
   "themes.label": "de", // "Themes" — and de's aria label says "Theme wechseln"
   "upload.flashcardsHeading": "pt", // "🃏 Flashcards"
-  "voiceTutor.tutorLabel": "de es pt", // "Tutor"
 
   // ── Words that are simply spelled this way in that language. ──
   "achievements.streak_100.title": "fr", // "Centurion"
@@ -150,6 +149,7 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "settings.notifications": "fr", // "Notifications"
   "settings.optional": "de", // "(optional)"
   "upload.question": "fr", // "Question"
+  "voiceTutor.conversation": "fr", // "Conversation"
 };
 
 /** Whether a `"de fr"`-style allowance covers `locale`. `"*"` covers every locale. */
