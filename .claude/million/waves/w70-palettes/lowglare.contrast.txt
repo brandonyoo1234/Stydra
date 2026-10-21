@@ -1,0 +1,62 @@
+pass  12.15:1  (min 4.5)  body  --text on bg
+pass  11.24:1  (min 4.5)  body  --text on surface
+pass  10.42:1  (min 4.5)  body  --text on surface-hover
+pass  10.40:1  (min 4.5)  body  --text on 10% primary on bg
+pass   9.33:1  (min 4.5)  body  --text on 12% primary on surface
+pass   5.94:1  (min 4.5)  body  --muted on bg
+pass   5.50:1  (min 4.5)  body  --muted on surface
+pass   5.10:1  (min 4.5)  body  --muted on surface-hover
+pass   5.08:1  (min 4.5)  body  --muted on 10% primary on bg
+pass   4.56:1  (min 4.5)  body  --muted on 12% primary on surface
+pass   6.05:1  (min 4.5)  body  --primary on bg
+pass   5.60:1  (min 4.5)  body  --primary on surface
+pass   5.19:1  (min 4.5)  body  --primary on surface-hover
+pass   5.17:1  (min 4.5)  body  --primary on 10% primary on bg
+pass   4.64:1  (min 4.5)  body  --primary on 12% primary on surface
+pass   9.18:1  (min 4.5)  body  --accent on bg
+pass   8.50:1  (min 4.5)  body  --accent on surface
+pass   7.87:1  (min 4.5)  body  --accent on surface-hover
+pass   7.86:1  (min 4.5)  body  --accent on 10% primary on bg
+pass   7.05:1  (min 4.5)  body  --accent on 12% primary on surface
+pass  10.36:1  (min 4.5)  body  --prose on bg
+pass   9.59:1  (min 4.5)  body  --prose on surface
+pass   8.89:1  (min 4.5)  body  --prose on surface-hover
+pass   8.87:1  (min 4.5)  body  --prose on 10% primary on bg
+pass   7.96:1  (min 4.5)  body  --prose on 12% primary on surface
+pass   6.05:1  (min 4.5)  body  --primary-dark (CTA label) on --primary
+pass   4.99:1  (min 4.5)  body  --primary-dark (CTA label) on --primary-hover
+pass  10.55:1  (min 4.5)  body  --text on blue card wash
+pass   5.16:1  (min 4.5)  body  --muted on blue card wash
+pass  10.71:1  (min 4.5)  body  --text on violet card wash
+pass   5.24:1  (min 4.5)  body  --muted on violet card wash
+pass   9.90:1  (min 4.5)  body  --text on amber card wash
+pass   4.84:1  (min 4.5)  body  --muted on amber card wash
+pass  10.73:1  (min 4.5)  body  --text on pink card wash
+pass   5.25:1  (min 4.5)  body  --muted on pink card wash
+pass   9.98:1  (min 4.5)  body  --text on teal card wash
+pass   4.88:1  (min 4.5)  body  --muted on teal card wash
+pass  10.12:1  (min 4.5)  body  --text on primary card wash
+pass   4.95:1  (min 4.5)  body  --muted on primary card wash
+pass   5.25:1  (min 4.5)  body  danger #F87171 on its 12% wash
+pass   6.50:1  (min 4.5)  body  warning #F59E0B on its 12% wash
+pass   7.61:1  (min 4.5)  body  Max badge #A5B4FC on its 12% wash
+pass   5.86:1  (min 4.5)  body  subject blue #60A5FA on its 12% wash
+pass   5.55:1  (min 4.5)  body  subject violet #A78BFA on its 12% wash
+pass   9.68:1  (min 4.5)  body  subject amber #FCD34D on its 12% wash
+pass   8.35:1  (min 4.5)  body  subject pink #F9A8D4 on its 12% wash
+pass   9.52:1  (min 4.5)  body  subject teal #5EEAD4 on its 12% wash
+pass   6.05:1  (min 3)  ui    --primary (button fill) on bg
+low    1.54:1  (min 3)  ui    --border on bg
+low    1.42:1  (min 3)  ui    --border on surface
+pass   1.08:1  (min 1)  ui    --surface (card) on bg
+pass  guard  --text/--muted on bg = 2.04 (>= 2)
+pass  guard  --prose 10.36 > 1.15 x --muted 5.94
+pass  guard  --prose 10.36 < 0.95 x --text 12.15
+pass  guard  darkest hue lum 0.1851 > 3 x BACKGROUND_MAX 0.0298
+pass  guard  --bg lum 0.0112 <= BACKGROUND_MAX (a page colour)
+pass  guard  --surface lum 0.0162 <= BACKGROUND_MAX (a page colour)
+pass  guard  --surface-hover lum 0.0214 <= BACKGROUND_MAX (a page colour)
+pass  guard  --primary-dark lum 0.0112 <= BACKGROUND_MAX (a page colour)
+pass  guard  no component hex collides with the variant / falls under BACKGROUND_MAX
+
+weakest body pair: --muted on 12% primary on surface 4.56:1 | text on bg 12.15:1 (glare) | muted on bg 5.94:1 | all body text passes AA

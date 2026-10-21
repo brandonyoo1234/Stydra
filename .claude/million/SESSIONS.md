@@ -16822,3 +16822,70 @@ stopped, with 0 blocked requests and 0 console errors. The harness is in
 /api/chat with a board. The 360 board shot also shows the hidden tutor sheet
 because it was captured with captureBeyondViewport, and the briefs say to
 capture the viewport only. The repo was not edited.
+
+## Session 79 — w70, colour comfort: four calmer palettes built on local branches and shown side by side; nothing deployed
+
+**Where it ran.** The owner's Mac (`/Users/brandon/memora`, Node 24). origin/main was
+`4ee7ee9f`, unmoved; local main was one commit ahead (the w70 script `0497d1a6`).
+**Nothing was deployed and no app code changed on main** (this commit is the record,
+SPEC70 and the contrast tables only): the owner has to pick a palette first, and
+w69's landing screenshots should use the chosen one. No model call, no production page.
+
+### (0) The colour choices, in plain words
+
+Today's green is bright (text glare 17.8:1). All four keep the green tint, stay
+dark-only, and pass the same contrast tests. Pictures, current | four variants, at 360
+and 1280, for /voice-tutor, /dashboard, / (also /pack/41 and /upgrade):
+`/Users/brandon/.stydra-waves/w70/compare/` (`index.html` has every pair and each
+contrast table).
+
+- **Soft sage** (`million/w70-palette-sage`, ce9c27cb): closest to today. A muted sage
+  green on an off-black with a green cast; glare 17.8 -> 13.1:1. Trades a little pop on
+  the buttons. Weakest pair: muted text on a tinted chip, 4.74:1.
+- **Paper** (`million/w70-palette-paper`, eb9ce766): the lightest, warmest dark: warm
+  charcoal, greige text, grey-green buttons. Softest on the eyes but the green is faint
+  and the button is muted. Weakest: muted on tinted chip 4.64:1 (text/muted hierarchy 2.04,
+  floor 2.00).
+- **Low glare dark** (`million/w70-palette-lowglare`, e17d1888): the lowest contrast the
+  tests allow (text 12.15:1), desaturated mint. Calmest, but the muted text is dim; the
+  small raster logo stays the old bright green. Weakest: muted on tinted chip 4.56:1.
+- **Moss** (`million/w70-palette-moss`, a81c7f8e): near-neutral grey ground, with a deeper
+  moss green only in buttons, links and accents. Least green overall; clean and sober.
+  Weakest: muted on tinted chip 4.74:1.
+- Current palette's weakest pair is 4.60:1, so no variant is worse on body text except
+  low glare by 0.04.
+
+Next session lands the one the owner picks (gate, push, deploy, curl, IndexNow), then
+deletes the other three branches.
+
+### (a) Per-variant evidence
+
+Each branch: one commit touching only the forest block in `app/globals.css`,
+`lib/themes.ts`, `app/global-error.tsx`, `lib/og-card.tsx`, `lib/og-pack-card.tsx` and the
+manifest colours. Each: tsc 0, eslint silent, theme-contrast/splash-logo/docs and related
+pinned tests fail 0, production build OK, harness 10 shots with 0 blocked requests and 0
+errors. No values adjusted; every body pair passes AA. Contrast tables in
+`.claude/million/waves/w70-palettes/<key>.contrast.txt`. Paper and moss also mapped the
+og-card's stray `#5B9572` muted to their new muted.
+
+### (b) Unverified
+
+Full-suite `STYDRA_GATE=1 npm test` and 87/87 build were not run per branch (pinned
+subsets only); the chosen branch gets the full four-check gate on landing. Moss's
+designer opened only two PNGs. Real phones, sunlight and the Sinhala locale were not
+checked. The raster logo (`public`) is unchanged in every variant.
+
+### (c) Still open
+
+Session 78's (c) unchanged: owner items 4, 5, 6, 8, 9, 10, 11, 13; Anthropic credit
+(`npm run ai-spend`); carried calls (free trial, `db/funnel-events.sql`, monthly-first
+plans step, voice-tutor's tokenless press, /upgrade budget 232,805); reminder email
+deliverability; at 360 the talk button hides behind the bottom nav while a board shows,
+at 1280 a locked board pushes it below the fold.
+
+### (d) Next
+
+1. Land the chosen palette (full gate, push, deploy Ready, curl, IndexNow once), delete
+   the other branches. 2. w69 landing redesign in the new palette. 3. The later small
+   live test of w68's prompt rules. Standing rule for every agent: be token-efficient,
+   cheapest capable model, no re-reading, short replies.
