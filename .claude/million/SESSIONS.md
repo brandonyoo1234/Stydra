@@ -16628,3 +16628,42 @@ settled in board-polish (SPEC 8 documented: 370 tall, no shift).
    to lines before a pinned power. Integrator — the tutor renders each
    board twice (hidden desktop sidebar + phone sheet).
 4. Nothing from w67 dropped. Kept out on purpose: w68 voice-tutor redesign and w69 landing (the board mounts on the existing layouts only); the live Anthropic test (it belongs to the script's final Live agent; SPEC67 2/5 define what it measures: [board] console.info with output tokens, steps, degraded, locked); the screen-reader spoken string for typeset maths and the w66 renderer's untested clock mutants (Session 76 (d) 4), not briefed. Design calls made: wire board = {v:1, steps: CheckedStep[]} re-validated on the client; 'board' rows are not a RouteName (no meter or day budget sees them); unreadable plan/count or failed insert = locked (fail closed); Unlock target is /upgrade because the w64 plans screen is only inside /onboarding; says capped at 140 chars in the prompt so a board turn adds an estimated 250-600 output tokens, not a second copy of the reply.
+
+### Live test (w67)
+
+Owner-approved, local build only: worktree build at 9fe74466, app on 127.0.0.1:4094 against a fake Supabase on 4095 (Pro), a server-side preload that failed every request except 127.0.0.1 and api.anthropic.com/v1/messages and hard-capped model calls at 30, Chrome DBG 9894 with its own profile and the usual kill switch. Production /api/generate and /api/try were never called. The key in .env.local is the same key and credit production runs on (Session 76), so spend was kept minimal.
+
+- **Balance check:** ok (one 1-token call). `npm run ai-spend` reads the usage ledger only and reports no balance, so it was not run.
+- **Calls:** 29 model calls through the local routes: 24 problems (21 /api/chat, 3 /api/solve at 2 calls each) plus 2 text-only baselines. 0 failures, 0 retries, 0 blocked requests. Model claude-haiku-4-5, priced from lib/ai-spend.ts at $1 in / $5 out per M.
+- **Tokens and cost:** 38,554 in and 7,415 out in total, $0.076. Per board:true reply, the board adds about 903 input tokens every time (the rule) and 128 output tokens on average. On the 14 turns that wrote a BOARD line it adds 220 (range 119-506, under SPEC67's 250-600 estimate). Two baselines agree: +184 and +210 out. Extra cost per reply is about $0.0015 on average, about $0.0020 on a drawing turn and about $0.0009 on a turn that draws nothing. A text-only chat turn costs about $0.0014, so board:true roughly doubles it.
+- **Drawn vs fell back:** 14 of 24 replies wrote a BOARD line and 12 boards were delivered. Two were dropped because the model wrote prose after the BOARD line, so the JSON did not parse. 10 replies wrote no board: all 7 chemistry chat problems, the triangle angle sum, Ohm's law and the circuit. Chemistry drew only through /solve. Of 46 delivered steps, 39 drew and 7 degraded to text: missing_field 4, bad_number 2, bad_ref 1.
+- **Verdict:** written working, the number line, the circle and graphs are neat and to scale. Force diagrams are weak, and chemistry rarely draws.
+  - Best: factorising x²−5x+6 (5 clean steps, boxed answer); −3 < x ≤ 2 on a number line (open and closed ends correct); Al + HCl balanced to 0.6 g H₂ on /solve.
+  - Worst:
+    - 10 kg block on a 20° incline. The board was dropped, and the model's correction after it was stripped with it, so the student reads "won't slide", which is wrong (33.6 N > 18.4 N).
+    - 5 kg box on a 30° incline. It was sent without `surface:"incline"` and is drawn as a dot with a vertical normal force.
+    - Book on a table. The normal force never draws, and the weight arrow cuts through the body label.
+  - Smaller layout faults:
+    - Tick labels collide with the curve and grid on both graphs.
+    - The highlight rings clip "cm".
+    - The answer box overlaps "13".
+    - "W_parallel" renders as W with subscript p, then "arallel".
+    - Lines wrap between a number and its unit.
+    - "Step n of N" wraps to two lines at 360 px.
+- **What to tune:**
+  - Parsing: `splitBoardReply` should take the first balanced JSON object after `BOARD:` and keep any prose after it. This is a bug: it loses a correction or a question.
+  - Prompt:
+    - Write numbers unquoted.
+    - Force `size` is relative, 1-5, not newtons.
+    - A slope needs `surface:"incline"`.
+    - Draw the figure once in step 1; later steps only highlight, label or write.
+    - Highlight targets are names, not coordinates.
+    - Nothing after the BOARD line.
+  - Validator and layout:
+    - Coerce numeric strings.
+    - An `incline` value implies the incline.
+    - `_` subscripts the whole word.
+    - Never break a line between a number and its unit.
+    - Keep the step counter on one line.
+  - Cost: about 900 input tokens ride every board:true turn. Prompt-cache the static system block, or send `board: true` only on turns that look mathematical.
+  - Full table and contact sheets: ~/.stydra-waves/w67/live/REPORT.md and boards/. No application code was changed.
