@@ -16325,3 +16325,174 @@ New owner call from w65: **reminder email deliverability** (above).
    item); aiDownNote saying "subscribe now" with the buy buttons hidden
    (outage only). Owner calls not briefed: free trial, price, free
    allowance, re-running db/funnel-events.sql.
+
+## Session 76 — w66, the tutor whiteboard's engine and renderer (no AI call, on no route yet) plus the onboarding plans frame, integrated, repaired where the merged suite caught them, gated, every fixture board drawn and checked in headless Chrome, deployed and checked by curl
+
+**Where it ran.** The owner's Mac (`/Users/brandon/memora`, Node 24). The
+w66 script (`43038120`): lean wave, 3 built, 3 reviewed, all SHIP with no
+blocking finding and no fix agent. All three cherry-picked cleanly
+(lib/whiteboard/types.ts identical in both board items, shasum ce29ba28 =
+spec). The first full suite on the merged tree failed 4 tests, repaired in
+one commit (`f1db6d55`): a bare `step <= 1` inside the board's button tags
+read as a tag to tests/clickable-elements.test.ts (hoisted to `atFirst`/
+`atLast`); WhiteboardView's rAF clock is a real new thing that asks
+`prefersReducedMotion()` and was reviewed onto tests/preview-reel.test.ts's
+list; the onboarding plans warm-up `import()` ran outside the save's try
+(tests/stuck-button.test.ts; moved inside); and /upgrade went 4 bytes over
+its 232,700 budget because the en dictionary, in every page's first
+scripts, gained 8 `whiteboard.*` strings (105 bytes gzipped; budget moved
+to 232,805, documented in tests/first-load-budget.test.ts). No board code is
+in any built chunk.
+
+Gate on the merged tree (main `d3d240c5`, origin/main 41002797 unmoved by
+fetch): tsc 0 · build **87/87** · eslint silent · `STYDRA_GATE=1 npm test`
+**10246 pass / 0 fail** (Session 75: 10157; +89). en.ts keys 1,701 →
+**1,709** (HANDOFF-CONVERSION.md matches). First loads: / 239,280 · /try
+255,035 · /auth 232,052 · /upgrade 232,704 (budget 232,805).
+
+- `board-engine` c52b009c → da89e3b1 · `board-renderer` 985081c5 →
+  36d041ed · `onboarding-plans-frame` d92afb1e → ff1b4cd8 · repair
+  f1db6d55 · briefs + SPEC.md + types.ts + fixtures d3d240c5
+  (`.claude/million/waves/w66-briefs/`).
+
+**Deploy.** Pushed `41002797..d3d240c5` at 01:53 UTC on 2026-10-21;
+`stydra-6g3ti3kh3` (dpl_3eeGbKifvGNYraQb8bSohWMToKJ2) Ready (Production)
+by 01:55. Curl only, at 01:55 UTC: `/api/health/ai` `{"ok":true}`; `/`,
+`/try`, `/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard`, `/solve`,
+`/voice-tutor` all 200; `/upgrade` has 149.99. `npm run indexnow` ran
+once: "IndexNow 200: submitted 23 URLs for stydra.xyz". No /api/generate
+or /api/try, no browser on production, no POST, no cron, mail or push, no
+model call.
+
+### (0) The whiteboard, in plain words
+
+**What it can draw now.** Given a list of steps, the app itself lays out
+and draws, on a phone-sized board, step by step: written algebra lines
+(powers raised, fractions stacked, square roots, the answer boxed, a line
+underlined or a number circled); graphs of a named function with tidy
+axis numbers, cut cleanly at asymptotes (tan x), with open/closed dots;
+triangles solved and drawn to scale from the sides and angles given,
+with the right-angle mark and side labels; circles with a radius; number
+lines with fractions and inequality rays; simple force diagrams on a
+floor or an incline. A student can pause, step back, step forward and
+replay; the controls are in all ten languages. Anything the model gets
+wrong (an unknown drawing, a bad number, an impossible triangle, a
+second figure, too much on one board) turns that one step into plain
+text instead of a broken drawing, and nothing the model writes is ever
+run as code. The app works out every coordinate; it never trusts the
+model's.
+
+**What it looks like.** 56 PNGs in
+`/Users/brandon/.stydra-waves/w66/integrate/boards/`: each of the 14
+example boards, every step's finished frame, at phone (360) and desktop
+(1280) width, in the dark Forest theme and in a trial light palette (the
+app has no light theme yet; the board uses only theme colours, so one
+would work). Checked by script: nothing drawn outside the board, no
+label on top of another label, no sideways scroll, no network request.
+
+**What it cannot do yet.** It is on no page. The tutor's replies do not
+carry steps yet, the drawing is not timed to the voice, and nothing
+gates it. Known rough edges: circling the long side of a triangle draws
+a big ellipse round the whole triangle; the squared signs in "3² + 4²"
+sit a little far from their numbers in the system font; a screen reader
+reads a stacked fraction as "15 2".
+
+**What w67 must do before any student sees it.** Make /api/chat and
+/api/solve replies carry the board (no extra AI call), sync strokes to
+speech, apply the owner's gating, count it in api_usage, and run the
+owner's approved live test on a local build.
+
+**The owner's gating decision, restated.** Pro/Max get the whiteboard
+inside their existing quotas (lib/plan.ts). Free gets 1 full whiteboard,
+then only the first step plus "Unlock with Pro" (to the w64 plans screen
+or /upgrade). No price, allowance or trial change.
+
+### (a) What shipped
+
+**board-engine.** lib/whiteboard/{types,validate,layout,expr,mathtext,
+triangle,ticks,place,index}.ts and four test files (67 tests); 14 spec
+fixtures in tests/fixtures/whiteboard (identical to spec). Merged-tree
+render: heights 184 (algebra-linear) to 480 (figures); invalid-steps
+steps 2-6 plain (unknown_piece, bad_number, impossible_triangle,
+bad_expression, missing_field), 1 and 7 drawn; too-complex step 2 a note
+of moved labels, 3 too_complex, 4 too_many_pieces, 5 second_figure,
+shifts 0,0,-68,-102,-204; every fixture notToScale false.
+
+**board-renderer.** components/Whiteboard.tsx (i18n wrapper),
+components/whiteboard/{WhiteboardView,BoardSvg,BoardControls}.tsx and
+timeline.ts; 8 keys × 10 locales; 19 tests. Merged-tree Chrome check
+(static server render of each step's final frame, headless Chrome on
+9797, own profile, host-resolver kill switch, Fetch interception, 0
+requests, 0 console messages): 0 elements outside the viewBox, 0 label
+overlaps, 0 horizontal scroll, 56 of 56 pages. The board markup is in no
+built route's HTML and its code in no client chunk.
+
+**onboarding-plans-frame.** app/onboarding/page.tsx: the plans step's
+`dynamic()` draws an aria-hidden `min-h-[100dvh]` frame on S.bg while it
+loads, and the name save warms the chunk (now inside its try). Test 3/3;
+onboarding-plans 6/6. No browser timing taken.
+
+### (b) Unverified
+
+- The board was rendered through WhiteboardView with the en `t` (what
+  components/Whiteboard.tsx passes), statically; the animation, the rAF
+  clock and reduced motion were not walked on the merged tree (the
+  renderer's own 17 shots cover them on its branch).
+- /, /try, /solve, /voice-tutor: checked by build output (no board) and
+  curl, not by a browser walk for hydration warnings.
+- The onboarding frame's effect on a slow network.
+
+### (c) Still open
+
+Session 75's (c) unchanged: owner items 4, 5, 6, 8, 9, 10, 11, 13 open;
+Anthropic credit (`npm run ai-spend`); carried calls (free trial,
+re-run `db/funnel-events.sql`, plans step leading with the monthly price,
+voice-tutor's tokenless press, /upgrade's budget — now 232,805, see
+above); reminder email deliverability.
+
+**Contract call for w67 (owner or w67 designer):** SPEC section 8 says
+plain-long-lines' "lines shift up", but section 4 sizes a figureless
+board to clamp(32 + rows, 160, 480), so it is 370 tall and never shifts;
+the test asserts 0. Change the fixture, SPEC 8, or cap the height before
+speech sync builds on it.
+
+### (d) Next
+
+1. **w67:** the reply carries steps (board JSON from /api/chat and
+   /api/solve, BOARD: trailing-line parsing), speech sync (lib/speech.ts
+   driving `drive`), Free/Pro gating with Unlock with Pro, api_usage
+   route='board', and the owner's approved live test (1-token balance
+   check, 20-30 problems on a local build).
+2. **w68:** voice-tutor redesign, board at centre.
+3. **w69:** landing redesign (remove the scroll animation).
+4. **Review notes, not acted on:** engine — a side's highlight should be
+   an ellipse rotated along the side (pythagoras step 2 circles the whole
+   triangle and crosses the "3"); plain-long-lines step 8's underline
+   sits on step 4's box edge; tick numbers are not obstacles, curves can
+   cross them. Renderer — the clock, driven effect, reduced-motion read,
+   autoplay gap and step-end callback are untested over time (mutant M3
+   survived); circle stroke-width unchecked (M4 survived); the
+   screen-reader transcript misreads typeset maths (read only `say` until
+   the contract adds a spoken string); Play/Pause sets both aria-pressed
+   and a changing label; a driven/autoplay board flashes its first step
+   once after hydration. Onboarding — test (b) checks position not
+   reachability; a paid or failed save still downloads the plans chunk
+   once. Integrator — exponent spacing ("3 ²") in the system font is wider
+   than the layout's estimate.
+5. Not briefed this wave: (1) all w67-w69 work (board JSON from /api/chat
+   and /api/solve, BOARD: trailing-line parsing, voice-tutor sync,
+   Free/Pro gating with Unlock with Pro, api_usage route='board', live
+   model test, landing redesign); SPEC section 7 describes the w67
+   contract only. (2) Other Session 75 (d) candidates: the measure
+   handoff (owner/SQL read, not a build item); push-ask held-row blank
+   and the 320x640 fold; review-day midnight staleness;
+   review-finish-offer io.observe mutant and test hardening; quiz result
+   next steps; ProOffer reorder; aiDownNote; owner calls (free trial,
+   price, allowance, db/funnel-events.sql, reminder deliverability).
+   Notes: SPEC.md runs 263 lines rather than ~200 because of the piece,
+   layout and fixture tables; 14 fixtures are in
+   /Users/brandon/.stydra-waves/w66/spec/fixtures/ (invalid-steps.json
+   deliberately does not typecheck as BoardIn). Both implementers copy
+   spec/types.ts byte for byte to lib/whiteboard/types.ts, the only shared
+   file; the renderer moves the HANDOFF-CONVERSION.md key count from
+   1,701 to 1,709 (8 new whiteboard keys).
