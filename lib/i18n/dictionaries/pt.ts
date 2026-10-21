@@ -124,6 +124,17 @@ const pt: Dictionary = {
     // above the box that still holds it.
     tooLong: "Essa pergunta tem {size} caracteres e o tutor lê até {limit}. Encurte e envie de novo.",
   },
+  // w66 board-renderer: the tutor whiteboard's name and its controls.
+  whiteboard: {
+    label: "Quadro",
+    play: "Reproduzir",
+    pause: "Pausar",
+    replay: "Repetir desde o início",
+    previous: "Passo anterior",
+    next: "Próximo passo",
+    stepOf: "Passo {n} de {total}",
+    notToScale: "Fora de escala",
+  },
   landing: {
     nav: {
       howItWorks: "Como funciona",

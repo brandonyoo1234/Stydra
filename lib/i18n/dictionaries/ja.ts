@@ -118,6 +118,17 @@ const ja: Dictionary = {
     // above the box that still holds it.
     tooLong: "この質問は {size} 文字で、チューターが読めるのは {limit} 文字までです。短くしてもう一度送ってください。",
   },
+  // w66 board-renderer: the tutor whiteboard's name and its controls.
+  whiteboard: {
+    label: "ホワイトボード",
+    play: "再生",
+    pause: "一時停止",
+    replay: "最初から再生",
+    previous: "前のステップ",
+    next: "次のステップ",
+    stepOf: "ステップ {n}/{total}",
+    notToScale: "縮尺は正確ではありません",
+  },
   landing: {
     nav: {
       howItWorks: "使い方",

@@ -121,6 +121,17 @@ const hi: Dictionary = {
     // above the box that still holds it.
     tooLong: "यह सवाल {size} अक्षरों का है और ट्यूटर {limit} अक्षर तक पढ़ता है। इसे छोटा करके फिर से भेजें।",
   },
+  // w66 board-renderer: the tutor whiteboard's name and its controls.
+  whiteboard: {
+    label: "व्हाइटबोर्ड",
+    play: "चलाएँ",
+    pause: "रोकें",
+    replay: "शुरू से दोबारा चलाएँ",
+    previous: "पिछला चरण",
+    next: "अगला चरण",
+    stepOf: "{total} में से चरण {n}",
+    notToScale: "पैमाने के अनुसार नहीं",
+  },
   landing: {
     nav: {
       howItWorks: "यह कैसे काम करता है",

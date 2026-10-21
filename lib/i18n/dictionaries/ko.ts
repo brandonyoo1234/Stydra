@@ -128,6 +128,17 @@ const ko: Dictionary = {
     // above the box that still holds it.
     tooLong: "질문이 {size}자인데 튜터는 {limit}자까지 읽습니다. 줄여서 다시 보내세요.",
   },
+  // w66 board-renderer: the tutor whiteboard's name and its controls.
+  whiteboard: {
+    label: "화이트보드",
+    play: "재생",
+    pause: "일시정지",
+    replay: "처음부터 다시 재생",
+    previous: "이전 단계",
+    next: "다음 단계",
+    stepOf: "{total}단계 중 {n}단계",
+    notToScale: "실제 비율이 아님",
+  },
   landing: {
     nav: {
       howItWorks: "이용 방법",

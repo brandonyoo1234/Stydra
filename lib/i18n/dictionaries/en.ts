@@ -189,6 +189,17 @@ const en = {
     // above the box that still holds it.
     tooLong: "That question is {size} characters and the tutor reads up to {limit}. Trim it and send again.",
   },
+  // w66 board-renderer: the tutor whiteboard's name and its controls.
+  whiteboard: {
+    label: "Whiteboard",
+    play: "Play",
+    pause: "Pause",
+    replay: "Replay from the start",
+    previous: "Previous step",
+    next: "Next step",
+    stepOf: "Step {n} of {total}",
+    notToScale: "Not to scale",
+  },
   landing: {
     nav: {
       howItWorks: "How it works",

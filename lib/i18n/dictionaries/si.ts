@@ -124,6 +124,17 @@ const si: Dictionary = {
     // above the box that still holds it.
     tooLong: "මෙම ප්‍රශ්නය අකුරු {size}ක් වන අතර ගුරුවරයා කියවන්නේ අකුරු {limit}ක් දක්වා පමණි. කෙටි කර නැවත යවන්න.",
   },
+  // w66 board-renderer: the tutor whiteboard's name and its controls.
+  whiteboard: {
+    label: "සුදු පුවරුව",
+    play: "වාදනය කරන්න",
+    pause: "විරාම කරන්න",
+    replay: "මුල සිට නැවත වාදනය කරන්න",
+    previous: "පෙර පියවර",
+    next: "ඊළඟ පියවර",
+    stepOf: "{total} න් {n} වන පියවර",
+    notToScale: "පරිමාණයට නොවේ",
+  },
   landing: {
     nav: {
       howItWorks: "එය ක්‍රියා කරන ආකාරය",

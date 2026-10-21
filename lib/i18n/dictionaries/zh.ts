@@ -118,6 +118,17 @@ const zh: Dictionary = {
     // above the box that still holds it.
     tooLong: "这个问题有 {size} 个字符，导师最多读 {limit} 个。请缩短后重新发送。",
   },
+  // w66 board-renderer: the tutor whiteboard's name and its controls.
+  whiteboard: {
+    label: "白板",
+    play: "播放",
+    pause: "暂停",
+    replay: "从头重播",
+    previous: "上一步",
+    next: "下一步",
+    stepOf: "第 {n} 步，共 {total} 步",
+    notToScale: "未按比例绘制",
+  },
   landing: {
     nav: {
       howItWorks: "工作原理",
