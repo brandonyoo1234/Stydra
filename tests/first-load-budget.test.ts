@@ -277,6 +277,13 @@ test("the script list is every src once, in order, without the polyfill or inlin
  * a checkout address may be drawn or followed, so neither can arrive later:
  * /upgrade measured 231,228 before the two and 232,402 with them, and the
  * budget moved by that much and no more room.
+ *
+ * /upgrade's was 232,700 until w66, when the tutor's whiteboard added eight
+ * `whiteboard.*` strings to en.ts. The English dictionary is in every page's
+ * first scripts, so each key added is paid on all four; no board code is (the
+ * board is mounted on no route). The eight cost 105 bytes gzipped: /upgrade
+ * measured 232,599 without them and 232,704 with them, and the budget moved
+ * by that much and no more room.
  */
 const PAGES: { route: string; html: string; budget: number; absent: [string, string][] }[] = [
   { route: "/", html: "index.html", budget: 241_500, absent: [["getImgProps", "next/image"]] },
@@ -286,7 +293,7 @@ const PAGES: { route: string; html: string; budget: number; absent: [string, str
     absent: [["getImgProps", "next/image"], ["rightleftharpoons", "lib/math-plain (the LaTeX cleaner)"]],
   },
   {
-    route: "/upgrade", html: "upgrade.html", budget: 232_700,
+    route: "/upgrade", html: "upgrade.html", budget: 232_805,
     absent: [["getImgProps", "next/image"], ["GoTrueClient", "@supabase/supabase-js"]],
   },
 ];

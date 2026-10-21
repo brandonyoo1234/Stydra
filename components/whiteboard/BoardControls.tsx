@@ -53,6 +53,10 @@ const BUTTON =
 
 export function BoardControls({ t, step, total, playing, onPress }: BoardControlsProps) {
   const ink = { color: "var(--text)", borderColor: "var(--border)" };
+  // Worked out here rather than inside the tags: a bare `<` in an attribute
+  // reads as the start of a tag to tests/clickable-elements.test.ts.
+  const atFirst = step <= 1;
+  const atLast = step >= total;
   return (
     <div className="mt-2 flex w-full items-center gap-2" data-board-controls="">
       <button
@@ -60,7 +64,7 @@ export function BoardControls({ t, step, total, playing, onPress }: BoardControl
         className={BUTTON}
         style={ink}
         aria-label={t("whiteboard.previous")}
-        disabled={step <= 1}
+        disabled={atFirst}
         onClick={() => onPress("previous")}
       >
         <ControlGlyph name="previous" />
@@ -80,7 +84,7 @@ export function BoardControls({ t, step, total, playing, onPress }: BoardControl
         className={BUTTON}
         style={ink}
         aria-label={t("whiteboard.next")}
-        disabled={step >= total}
+        disabled={atLast}
         onClick={() => onPress("next")}
       >
         <ControlGlyph name="next" />

@@ -322,6 +322,11 @@ test("everything that moves on its own without Framer asks it", () => {
   // `motion` at all, because the reel's own question used to be put only after
   // that download — so a reader who had asked for less motion got an empty
   // hero until a library they would never see move had arrived.
+  //
+  // The fifth, reviewed (w66): components/whiteboard/WhiteboardView.tsx is a
+  // real fourth thing moving. The tutor's whiteboard draws its strokes off a
+  // rAF clock of its own, and asks once on mount; under reduced motion each
+  // step is shown whole and nothing animates (tests/whiteboard-render.test.ts).
   const declaredIn = "lib/reduced-motion.ts";
   const asking = sources()
     .filter(([rel]) => rel !== declaredIn)
@@ -332,6 +337,7 @@ test("everything that moves on its own without Framer asks it", () => {
     "app/try/page.tsx",
     "components/Confetti.tsx",
     "components/still-motion.tsx",
+    "components/whiteboard/WhiteboardView.tsx",
     "lib/preview-reel.ts",
   ]);
 });
