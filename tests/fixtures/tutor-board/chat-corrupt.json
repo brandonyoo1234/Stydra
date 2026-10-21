@@ -1,0 +1,6 @@
+{
+  "reply": "Take 5 from both sides, then divide by 3: x = 5.",
+  "truncated": false,
+  "board": { "v": 1, "steps": "draw a triangle" },
+  "boardSteps": 3
+}

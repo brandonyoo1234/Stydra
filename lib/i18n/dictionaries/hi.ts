@@ -131,6 +131,9 @@ const hi: Dictionary = {
     next: "अगला चरण",
     stepOf: "{total} में से चरण {n}",
     notToScale: "पैमाने के अनुसार नहीं",
+    // w67 board-ui: the locked board's line and its link to /upgrade.
+    moreSteps: { one: "व्हाइटबोर्ड पर {count} और चरण", other: "व्हाइटबोर्ड पर {count} और चरण" },
+    unlockPro: "Pro के साथ पूरा व्हाइटबोर्ड अनलॉक करें",
   },
   landing: {
     nav: {

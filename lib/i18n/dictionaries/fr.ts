@@ -134,6 +134,9 @@ const fr: Dictionary = {
     next: "Étape suivante",
     stepOf: "Étape {n} sur {total}",
     notToScale: "Pas à l’échelle",
+    // w67 board-ui: the locked board's line and its link to /upgrade.
+    moreSteps: { one: "{count} étape de plus au tableau", other: "{count} étapes de plus au tableau" },
+    unlockPro: "Débloquez tout le tableau avec Pro",
   },
   landing: {
     nav: {

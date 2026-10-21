@@ -128,6 +128,9 @@ const zh: Dictionary = {
     next: "下一步",
     stepOf: "第 {n} 步，共 {total} 步",
     notToScale: "未按比例绘制",
+    // w67 board-ui: the locked board's line and its link to /upgrade.
+    moreSteps: { other: "白板上还有 {count} 个步骤" },
+    unlockPro: "升级 Pro，解锁完整白板",
   },
   landing: {
     nav: {

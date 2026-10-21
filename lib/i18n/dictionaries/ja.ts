@@ -128,6 +128,9 @@ const ja: Dictionary = {
     next: "次のステップ",
     stepOf: "ステップ {n}/{total}",
     notToScale: "縮尺は正確ではありません",
+    // w67 board-ui: the locked board's line and its link to /upgrade.
+    moreSteps: { other: "ホワイトボードにあと {count} ステップあります" },
+    unlockPro: "Pro でホワイトボードをすべて表示",
   },
   landing: {
     nav: {

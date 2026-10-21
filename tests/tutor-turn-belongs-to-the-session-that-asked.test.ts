@@ -59,6 +59,7 @@ import { mayAnswerGenerally } from "../lib/tutor-subject";
 import { userMessage, UserFacingError } from "../lib/user-error";
 import { spendOne } from "../lib/usage-month";
 import { PLAN_CHAT_QUOTA } from "../lib/plan";
+import { replyBoard } from "../lib/reply-board";
 import { AI_REQUEST_DEADLINE_MS } from "../lib/fetch-deadline";
 import { src, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -296,6 +297,7 @@ function bind(w: World, c: Case) {
     "fetchWithDeadline", "leaveSignal", "cardsFor", "TUTOR_CARDS_PER_PACK",
     "AI_REQUEST_DEADLINE_MS", "lectureModeRef", "localeRef", "readApi",
     "apiTextOr", "apiErrorMessage", "speak", "userMessage", "console",
+    "replyBoard", "speakSteps",
   ]);
   const end = compile(END_BODY, [
     "activeRef", "sessionRef", "recognitionRef", "retireRecognition", "stopSpeaking",
@@ -357,6 +359,10 @@ function bind(w: World, c: Case) {
       },
       userMessage,
       { error: () => {}, warn: () => {}, log: () => {} },
+      // w67: the reply's whiteboard. These replies carry none, so the real
+      // reader returns nothing and the stepped speech is never reached.
+      replyBoard,
+      () => { throw new Error("a reply without a board was read a step at a time"); },
     ),
     end: () => {
       w.ended = true;

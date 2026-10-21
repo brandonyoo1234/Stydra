@@ -1,0 +1,12 @@
+{
+  "reply": "Take 5 from both sides to get 3x = 15, then divide by 3: x = 5.",
+  "truncated": false,
+  "board": {
+    "v": 1,
+    "steps": [
+      { "say": "We want x on its own, so first take 5 from both sides.", "write": "3x + 5 = 20", "draw": [] }
+    ]
+  },
+  "boardLocked": true,
+  "boardSteps": 4
+}

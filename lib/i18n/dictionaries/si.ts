@@ -134,6 +134,9 @@ const si: Dictionary = {
     next: "ඊළඟ පියවර",
     stepOf: "{total} න් {n} වන පියවර",
     notToScale: "පරිමාණයට නොවේ",
+    // w67 board-ui: the locked board's line and its link to /upgrade.
+    moreSteps: { one: "සුදු පුවරුවේ තවත් පියවර {count}ක්", other: "සුදු පුවරුවේ තවත් පියවර {count}ක්" },
+    unlockPro: "Pro සමඟ සම්පූර්ණ සුදු පුවරුව අගුළු හරින්න",
   },
   landing: {
     nav: {

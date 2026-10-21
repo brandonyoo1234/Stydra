@@ -199,6 +199,9 @@ const en = {
     next: "Next step",
     stepOf: "Step {n} of {total}",
     notToScale: "Not to scale",
+    // w67 board-ui: the locked board's line and its link to /upgrade.
+    moreSteps: { one: "{count} more step on the whiteboard", other: "{count} more steps on the whiteboard" },
+    unlockPro: "Unlock the full whiteboard with Pro",
   },
   landing: {
     nav: {

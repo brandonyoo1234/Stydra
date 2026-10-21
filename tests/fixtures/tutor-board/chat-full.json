@@ -1,0 +1,14 @@
+{
+  "reply": "Take 5 from both sides to get 3x = 15, then divide by 3: x = 5.",
+  "truncated": false,
+  "board": {
+    "v": 1,
+    "steps": [
+      { "say": "We want x on its own, so first take 5 from both sides.", "write": "3x + 5 = 20", "draw": [] },
+      { "say": "Five minus five is gone, and twenty minus five is fifteen.", "write": "3x = 15", "draw": [{ "kind": "underline", "target": { "text": "15" } }] },
+      { "say": "Now divide both sides by three.", "write": "x = 15/3", "draw": [] },
+      { "say": "So x is five. Check it: three fives are fifteen, plus five is twenty.", "write": "x = 5", "draw": [], "degraded": "bad_ref" }
+    ]
+  },
+  "boardSteps": 4
+}

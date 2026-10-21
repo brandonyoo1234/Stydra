@@ -134,6 +134,9 @@ const de: Dictionary = {
     next: "Nächster Schritt",
     stepOf: "Schritt {n} von {total}",
     notToScale: "Nicht maßstabsgetreu",
+    // w67 board-ui: the locked board's line and its link to /upgrade.
+    moreSteps: { one: "{count} weiterer Schritt auf dem Whiteboard", other: "{count} weitere Schritte auf dem Whiteboard" },
+    unlockPro: "Das ganze Whiteboard mit Pro freischalten",
   },
   landing: {
     nav: {

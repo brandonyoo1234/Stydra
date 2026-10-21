@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, type Ref } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { packIdFrom } from "@/lib/pack-id";
 import { loadSupabase, loadAuthHeaders } from "@/lib/supabase-lazy";
@@ -38,7 +39,13 @@ import { PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { isPaid } from "@/lib/paid-return";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
+import { useBoardSpeech } from "@/lib/use-board-speech";
+import { replyBoard, type ReplyBoard } from "@/lib/reply-board";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
+
+// The whiteboard under a reply (w67). Only fetched once a reply carries one,
+// so the tutor's own chunk does not grow by the renderer.
+const TutorBoard = dynamic(() => import("@/components/TutorBoard"), { ssr: false });
 
 /**
  * The AI tutor's chrome — the desktop sidebar, the mobile bottom sheet, and
@@ -160,7 +167,15 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
     setListening(false);
   }, []);
 
+  const board = useBoardSpeech();
+  const { abort: abortBoard, hold: holdBoard, start: startBoard } = board;
+  /** Bumped by every reply spoken: a board still loading for an older one stays quiet. */
+  const turnRef = useRef(0);
+
   const speak = useCallback((text: string) => {
+    // A board still being read belongs to the reply before this one.
+    turnRef.current++;
+    abortBoard();
     speakText(text, {
       lang: langRef.current,
       // The reply is spoken after an await, so the tutor can be gone by the
@@ -180,14 +195,44 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
       // state now, and clearing it would blank an indicator it just set.
       if (outcome !== "ok" && outcome !== "superseded") setSpeaking(false);
     });
-  }, [leaveSignal]);
+  }, [leaveSignal, abortBoard]);
+
+  /**
+   * A reply with a whiteboard is said a step at a time, the board drawing each
+   * step while its sentence is spoken (lib/board-speech.ts). A board that does
+   * not check out, or a first sentence that cannot be said at all, and the
+   * reply is spoken the old way; the board then plays on its own clock.
+   */
+  const speakSteps = useCallback((owner: string, raw: unknown, reply: string) => {
+    const turn = ++turnRef.current;
+    abortBoard();
+    void import("@/components/TutorBoard").then(({ readBoard }) => readBoard(raw), () => null).then((laid) => {
+      if (turn !== turnRef.current) return;
+      if (!laid) { speak(reply); return; }
+      startBoard(owner, laid.steps, {
+        speak: (say, o) => speakText(say, {
+          lang: langRef.current,
+          signal: leaveSignal(),
+          onStart: () => { setSpeaking(true); o.onStart(); },
+          onProgress: o.onProgress,
+          onEnd: o.onEnd,
+          onError: o.onError,
+        }),
+        onDone: () => setSpeaking(false),
+        onFallback: () => speak(reply),
+        onControl: (c) => { if (c === "pause") setSpeaking(false); },
+      });
+    });
+  }, [leaveSignal, abortBoard, startBoard, speak]);
 
   const stopSpeaking = useCallback(() => {
+    // The board keeps the step it is on; its play button picks up from there.
+    holdBoard();
     stopSpeakingFn();
     setSpeaking(false);
-  }, []);
+  }, [holdBoard]);
 
-  return { canHear, listening, speaking, startListening, stopListening, speak, stopSpeaking };
+  return { canHear, listening, speaking, startListening, stopListening, speak, speakSteps, stopSpeaking, boardSpeechFor: board.speechFor };
 }
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
@@ -209,7 +254,7 @@ type SidebarMessage = TutorMessage & {
    * it never goes up the wire: `recentHistory` drops the whole exchange.
    */
   retryable?: true;
-};
+} & ReplyBoard;
 
 /**
  * A tutor reply, a line at a time.
@@ -492,7 +537,7 @@ function useAITutor() {
   const sendMessageText = useSingleFlight(runSendMessageText);
 
   const speech = useSpeechTutor(sendMessageText, speechLang(locale));
-  const { speak } = speech;
+  const { speak, speakSteps } = speech;
 
   useEffect(() => {
     // What the closed tutor already has to know: who is asking, and how many
@@ -686,6 +731,7 @@ function useAITutor() {
     // line that could say otherwise: a dropped connection and a deadline are
     // the failures a second press fixes most often.
     let retryable = true;
+    let board: ReplyBoard = {};
     try {
       // The library as the read left it. See `packsRef`: reading `packs` here
       // sends whatever had arrived by the time the student pressed send,
@@ -715,16 +761,19 @@ function useAITutor() {
         // cards per pack. Shipping the user's entire library on every single
         // turn was hundreds of KB of upload and input tokens per message, all
         // of which the server then threw away.
-        body: JSON.stringify({ message: text, packs: trimPacksForTutor(library, turnQuery(text, history)), history, language: locale, ...(onPackId !== null && { packId: onPackId }) }),
+        body: JSON.stringify({ message: text, packs: trimPacksForTutor(library, turnQuery(text, history)), history, language: locale, board: true, ...(onPackId !== null && { packId: onPackId }) }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       // The route counts a turn the moment it accepts it, so from here the
       // meter is one behind until something tells it. A refusal was never
       // counted — the quota is checked before the usage row is written.
       if (res.ok) setUsage(spendOne);
-      const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
+      const r = await readApi<{ reply?: string; truncated?: boolean; board?: unknown; boardLocked?: boolean; boardSteps?: number }>(res);
       const answer = r.ok ? apiTextOr(r.data.reply, "") : "";
       failed = !answer;
       retryable = r.ok || retryableFailure(r.code);
+      // On the message in memory only: `recentHistory` and lib/tutor-store.ts
+      // keep `role` and `content` and drop it.
+      if (r.ok && answer) board = replyBoard(r.data);
       if (!r.ok) setFailCode(r.code ?? null);
       reply = answer || (r.ok ? t("tutor.failed") : apiErrorMessage(r, t, "tutor.failed"));
       // Only when there is a reply to be short of: an error message in the
@@ -745,6 +794,7 @@ function useAITutor() {
       ...(truncated && { truncated: true as const }),
       ...(failed && { failed: true as const }),
       ...(failed && retryable && { retryable: true as const }),
+      ...board,
     }]);
     // The tutor's own words and nothing else. A failed turn's bubble is a
     // sentence this app wrote: a dropped connection, an outage, and for a free
@@ -755,6 +805,12 @@ function useAITutor() {
     // is the open sheet: a question sent and the sheet closed during the wait
     // is an answer that would start aloud with no "stop" anywhere to press.
     const shown = sheetOpenRef.current || window.matchMedia(RAIL_MEDIA).matches;
+    // A board is read a step at a time; a locked one is drawn at its first
+    // step and the reply is said whole, like a reply without one.
+    if (!failed && shown && board.boardId && !board.boardLocked) {
+      speakSteps(board.boardId, board.board, reply);
+      return;
+    }
     if (!failed && shown) speak(reply);
   }
 
@@ -994,7 +1050,7 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
 }) {
   const {
     messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, canRetry, retryLast, aiDown, restored, t,
-    canHear, listening, speaking, startListening, stopListening, stopSpeaking,
+    canHear, listening, speaking, startListening, stopListening, stopSpeaking, boardSpeechFor,
   } = tutor;
   // Collapsed, the list isn't rendered at all, so there is nothing to follow.
   //
@@ -1113,7 +1169,7 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
             {messages.map((msg, i) => (
               <div key={i} ref={i === messages.length - 1 && msg.role === "assistant" ? replyRef : undefined}
                 className={`flex scroll-mt-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                <div className="max-w-[90%] rounded-2xl px-3 py-2"
+                <div className={`${msg.boardId ? "w-full " : ""}max-w-[90%] rounded-2xl px-3 py-2`}
                   style={{
                     background: msg.role === "user" ? S.primary : S.bg,
                     color: msg.role === "user" ? S.primaryDark : S.text,
@@ -1121,6 +1177,10 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
                   }}>
                   {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-sm">{msg.content}</p>}
                   {msg.truncated && <PartialAnswer />}
+                  {msg.boardId && (
+                    <TutorBoard raw={msg.board} locked={msg.boardLocked} more={msg.boardMore}
+                      newest={i === messages.length - 1} speech={boardSpeechFor(msg.boardId)} />
+                  )}
                 </div>
               </div>
             ))}
@@ -1282,7 +1342,7 @@ function MobileAISheet({ tutor, open, onClose }: {
 }) {
   const {
     messages, input, setInput, loading, packsFailed, retryPacks, sendMessage, canRetry, retryLast, aiDown, t,
-    canHear, listening, speaking, startListening, stopListening, stopSpeaking, sheetOpenRef,
+    canHear, listening, speaking, startListening, stopListening, stopSpeaking, sheetOpenRef, boardSpeechFor,
   } = tutor;
   // Closed, the sheet is still mounted and merely translated off-screen, so it
   // would otherwise chase a conversation nobody is looking at.
@@ -1462,7 +1522,7 @@ function MobileAISheet({ tutor, open, onClose }: {
           {messages.map((msg, i) => (
             <div key={i} ref={i === messages.length - 1 && msg.role === "assistant" ? replyRef : undefined}
               className={`flex scroll-mt-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div className="max-w-[85%] rounded-2xl px-3 py-2"
+              <div className={`${msg.boardId ? "w-full " : ""}max-w-[85%] rounded-2xl px-3 py-2`}
                 style={{
                   background: msg.role === "user" ? S.primary : S.bg,
                   color: msg.role === "user" ? S.primaryDark : S.text,
@@ -1470,6 +1530,10 @@ function MobileAISheet({ tutor, open, onClose }: {
                 }}>
                 {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-sm">{msg.content}</p>}
                 {msg.truncated && <PartialAnswer />}
+                {msg.boardId && (
+                  <TutorBoard raw={msg.board} locked={msg.boardLocked} more={msg.boardMore}
+                    newest={i === messages.length - 1} speech={boardSpeechFor(msg.boardId)} />
+                )}
               </div>
             </div>
           ))}

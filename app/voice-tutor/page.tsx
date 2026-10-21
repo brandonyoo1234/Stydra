@@ -10,7 +10,8 @@ import { packIdFrom } from "@/lib/pack-id";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { authCheckResult } from "@/lib/auth-screen";
 import { NavLogo } from "@/components/NavLogo";
-import { speak as speakText, stopSpeaking } from "@/lib/speech";
+import { speak as speakText, stopSpeaking, type SpeakOptions, type SpeakOutcome } from "@/lib/speech";
+import type { StepSpeakOptions } from "@/lib/board-speech";
 import { classifyBargeIn } from "@/lib/barge-in";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
@@ -48,6 +49,13 @@ import { Icon } from "@/components/Icon";
 import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
 import { micAlreadyBlocked, micRefused, micRefusedThrow } from "@/lib/mic-refusal";
+import dynamic from "next/dynamic";
+import { useBoardSpeech } from "@/lib/use-board-speech";
+import { replyBoard, type ReplyBoard } from "@/lib/reply-board";
+
+// The latest reply's whiteboard (w67). Only fetched once a reply carries one,
+// so this screen's own chunk does not grow by the renderer.
+const TutorBoard = dynamic(() => import("@/components/TutorBoard"), { ssr: false });
 
 /**
  * A pack as the subject menu draws it: a name, and the id to read it by. The
@@ -68,7 +76,7 @@ type Phase = "idle" | "listening" | "thinking" | "speaking";
  * `speak` is handed the reply alone. `recentHistory` drops both on their way
  * out.
  */
-type VoiceMessage = TutorMessage & { hidden?: true; truncated?: true; code?: string };
+type VoiceMessage = TutorMessage & { hidden?: true; truncated?: true; code?: string } & ReplyBoard;
 /** The three things the status can say when the session is not running. */
 type IdleKey = "voiceTutor.tapToStart" | "voiceTutor.startingLecture" | "voiceTutor.lectureUnavailable";
 /**
@@ -360,6 +368,11 @@ function VoiceTutorInner() {
    * already can't talk to us. One failure per reply is enough to learn from.
    */
   const bargeInBrokenRef = useRef(false);
+  /** The reply's whiteboard read aloud a step at a time (lib/board-speech.ts). */
+  const board = useBoardSpeech();
+  const { abort: abortBoard, hold: holdBoard, start: startBoard, speechFor: boardSpeechFor } = board;
+  /** Bumped by every reply spoken: a board still loading for an older one stays quiet. */
+  const boardTurnRef = useRef(0);
   // `speak`/`sendToAI` are intentionally stable ([] deps) because the speech
   // callbacks capture them for the lifetime of an utterance — but that also
   // froze `t` at first render, so switching language mid-session left every
@@ -522,6 +535,8 @@ function VoiceTutorInner() {
    * /api/health/ai only while such a turn is the last one shown.
    */
   const lastShown = shownMessages[shownMessages.length - 1];
+  /** The tutor's latest reply, whose whiteboard (if it drew one) sits under the orb. */
+  const latestBoard = [...shownMessages].reverse().find((m) => m.role === "assistant");
   const aiDown = useAiDown(isAiOutageCode(lastShown?.code) && lastShown?.role === "assistant" && lastShown.failed === true);
 
   // What the subject menu may say, which is a different question from what is
@@ -655,6 +670,9 @@ function VoiceTutorInner() {
    * "echo" and were dropped without a word.
    */
   const stopReply = useCallback(() => {
+    // A board being read aloud keeps the step it is on; its play button picks
+    // up from there. Without this its watchdog would say the next step.
+    holdBoard();
     stopSpeaking();
     spokenTextRef.current = "";
     if (!activeRef.current) {
@@ -663,7 +681,7 @@ function VoiceTutorInner() {
       return;
     }
     resumeListening();
-  }, [resumeListening]);
+  }, [resumeListening, holdBoard]);
 
   // Also stop audio if the tab is hidden (e.g. user switches tabs)
   //
@@ -685,12 +703,23 @@ function VoiceTutorInner() {
 
   // Speak AI reply with the best available free neural voice, in the language
   // the reply is actually written in.
-  const speak = useCallback((text: string) => {
+  //
+  // `step` is one sentence of a whiteboard being read aloud (`speakSteps`
+  // below): the same voice, status and mic as a whole reply, but its end and
+  // its outcome belong to lib/board-speech.ts, which hands the mic back only
+  // when the last step ends.
+  const speak = useCallback((text: string, step?: StepSpeakOptions): Promise<SpeakOutcome> => {
+    if (!step) {
+      // A board still being read, or still loading, belongs to the reply before this one.
+      boardTurnRef.current++;
+      abortBoard();
+    }
     setPhase("speaking");
     // Read back by the barge-in check for as long as this reply is in the air:
     // a phrase that appears in here arrived through the speaker, not the room.
-    spokenTextRef.current = text;
-    speakText(text, {
+    // A board sets it once, to every sentence it is about to say.
+    if (!step) spokenTextRef.current = text;
+    const opts: SpeakOptions = {
       lang: speechLang(localeRef.current),
       // The reply is spoken from after an await, so this screen can be gone by
       // the time it is said — and on the failure path below it is *because*
@@ -726,10 +755,14 @@ function VoiceTutorInner() {
         // it replaced the line above one statement after it was set.
         bargeInBrokenRef.current = false;
         if (canHear && activeRef.current) startListeningRef.current();
+        step?.onStart();
       },
       onEnd: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },
       onError: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },
-    }).then((outcome) => {
+    };
+    if (step) return speakText(text, { ...opts, onProgress: step.onProgress, onEnd: step.onEnd, onError: step.onError });
+    const said = speakText(text, opts);
+    void said.then((outcome) => {
       // Below the early return, never above it. `speak` resolves as soon as the
       // utterances are queued, not when they finish — an "ok" here means the
       // reply is *about to be spoken*, so clearing the echo reference at this
@@ -746,10 +779,44 @@ function VoiceTutorInner() {
       if (activeRef.current) startListeningRef.current();
       else setPhase("idle");
     });
+    return said;
     // `resumeListening` is `useCallback([])`, so naming it here keeps `speak`
     // as stable as it was — which it has to be, since the speech callbacks hold
     // this closure for the length of an utterance.
-  }, [leaveSignal, resumeListening]);
+  }, [leaveSignal, resumeListening, abortBoard]);
+
+  /**
+   * A reply with a whiteboard is said a step at a time, the board drawing each
+   * step while its sentence is spoken (lib/board-speech.ts). The mic comes up
+   * with the first sentence, as it does with a whole reply, and is handed back
+   * on the last one's end. A board that does not check out, or a first sentence
+   * that cannot be said at all (no voice, an in-app browser), and the reply is
+   * spoken the old way; the board then plays on its own clock.
+   */
+  const speakSteps = useCallback((owner: string, raw: unknown, reply: string) => {
+    const turn = ++boardTurnRef.current;
+    abortBoard();
+    setPhase("speaking");
+    void import("@/components/TutorBoard").then(({ readBoard }) => readBoard(raw), () => null).then((laid) => {
+      if (turn !== boardTurnRef.current) return;
+      if (!laid) { void speak(reply); return; }
+      const all = laid.steps.map((s) => s.say).join(" ");
+      spokenTextRef.current = all;
+      startBoard(owner, laid.steps, {
+        speak: (say, o) => speak(say, o),
+        onDone: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },
+        onFallback: () => { void speak(reply); },
+        // Pause is the orb's stop: the voice ends and the mic is the student's.
+        // Any other press says a step, with the mic already open under it.
+        onControl: (c) => {
+          if (c !== "pause") { spokenTextRef.current = all; return; }
+          spokenTextRef.current = "";
+          if (activeRef.current) resumeListening();
+          else setPhase("idle");
+        },
+      });
+    });
+  }, [abortBoard, startBoard, speak, resumeListening]);
 
   // Send message to AI
   const sendToAI = useCallback(async (userText: string, { hidden }: { hidden?: true } = {}) => {
@@ -854,6 +921,7 @@ function VoiceTutorInner() {
             history,
             voiceMode: true,
             lectureMode: lectureModeRef.current,
+            board: true,
             language: localeRef.current,
           }),
         }, { ms: AI_REQUEST_DEADLINE_MS, message: tRef.current("common.timedOut") });
@@ -864,7 +932,7 @@ function VoiceTutorInner() {
         // A failure here is spoken, not swallowed: the student is looking at an
         // orb, not a console, and "the tutor went quiet" is indistinguishable
         // from a hit rate limit unless we say so out loud.
-        const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
+        const r = await readApi<{ reply?: string; truncated?: boolean; board?: unknown; boardLocked?: boolean; boardSteps?: number }>(res);
         // The answer came back to a session that is over. It is not appended and
         // it is not spoken: a tutor turn on the transcript is a turn the student
         // stayed for, and this one they did not.
@@ -885,6 +953,9 @@ function VoiceTutorInner() {
         // exactly what this is for — but read aloud, the note would arrive as the
         // tutor's own last words, which is the confusion it exists to remove.
         const cut = r.ok && r.data.truncated;
+        // The reply's whiteboard, on the turn in memory only: lib/tutor-history.ts
+        // sends `role` and `content` and drops it like `code`.
+        const drawn = replyBoard(r.ok && answer ? r.data : {});
         setMessages((prev) => [...prev, {
           role: "assistant",
           content: reply,
@@ -894,8 +965,11 @@ function VoiceTutorInner() {
           // it is not spoken, and lib/tutor-history.ts sends the next turn
           // `role` and `content` and nothing else.
           ...(!r.ok && r.code && { code: r.code }),
+          ...drawn,
         }]);
-        speak(reply);
+        // A locked board is drawn at its first step and the reply is said whole.
+        if (drawn.boardId && !drawn.boardLocked) speakSteps(drawn.boardId, drawn.board, reply);
+        else void speak(reply);
       }
       await runTurn();
     } catch (err) {
@@ -913,9 +987,9 @@ function VoiceTutorInner() {
       const failed = userMessage(err, tRef.current("voiceTutor.wentWrong"));
       setPhase("idle");
       setStatusText(failed);
-      speak(failed);
+      void speak(failed);
     }
-  }, [speak, packCards, leaveSignal]);
+  }, [speak, speakSteps, packCards, leaveSignal]);
 
   // Auto-start lecture when the pack arrives. Lives below `sendToAI` rather
   // than up with the other mount effects because it calls it — reading a
@@ -1163,6 +1237,10 @@ Cover these, in order: ${topics.join(", ")}`;
   }, [sendToAI, locale, stopReply]);
 
   useEffect(() => { startListeningRef.current = startListening; }, [startListening]);
+
+  // A board being read aloud ends with the session, so no step after the one
+  // End session cut off is said by its watchdog.
+  useEffect(() => { if (!active) abortBoard(); }, [active, abortBoard]);
 
   // Toggle session on/off
   const toggleSession = useCallback(() => {
@@ -1554,6 +1632,16 @@ Cover these, in order: ${topics.join(", ")}`;
           } : undefined}>
           {active ? t("voiceTutor.endSession") : t("voiceTutor.startTalking")}
         </button>
+
+        {/* The latest reply's whiteboard, between the orb and the transcript
+            (w67). Read aloud step by step while it is driven; otherwise it
+            plays on its own clock. */}
+        {latestBoard?.boardId && (
+          <div className="w-full max-w-md">
+            <TutorBoard raw={latestBoard.board} locked={latestBoard.boardLocked} more={latestBoard.boardMore}
+              newest speech={boardSpeechFor(latestBoard.boardId)} />
+          </div>
+        )}
 
         {/* Last exchange */}
         {shownMessages.length > 0 && (

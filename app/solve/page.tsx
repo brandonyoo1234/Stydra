@@ -34,7 +34,12 @@ import { Icon } from "@/components/Icon";
 import { SolveToPack } from "@/components/SolveToPack";
 import { isAiOutageCode, useAiDown } from "@/lib/use-ai-health";
 import { AiDownNote } from "@/components/AiDownNote";
+import dynamic from "next/dynamic";
+import { replyBoard, type ReplyBoard } from "@/lib/reply-board";
 
+// The solution's whiteboard (w67). Only fetched once a solution carries one,
+// so this screen's own chunk does not grow by the renderer.
+const TutorBoard = dynamic(() => import("@/components/TutorBoard"), { ssr: false });
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -183,6 +188,8 @@ export default function SolvePage() {
   const [hintTruncated, setHintTruncated] = useState(false);
   const [solutionTruncated, setSolutionTruncated] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
+  // The solution's whiteboard: drawn at the top of the revealed solution, kept in memory only.
+  const [board, setBoard] = useState<ReplyBoard>({});
   const [error, setErrorText] = useState<string | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -439,6 +446,7 @@ export default function SolvePage() {
       setHint(null);
       clearSolve(userId);
       setSolution(null);
+      setBoard({});
       setShowSolution(false);
       setSubject(null);
       setProblem(null);
@@ -489,6 +497,7 @@ export default function SolvePage() {
     setError(null);
     setHint(null);
     setSolution(null);
+    setBoard({});
     setHintTruncated(false);
     setSolutionTruncated(false);
     setShowSolution(false);
@@ -538,10 +547,10 @@ export default function SolvePage() {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ imageBase64: image, mimeType, language: locale }),
+        body: JSON.stringify({ imageBase64: image, mimeType, language: locale, board: true }),
       }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });
 
-      const r = await readApi<{ hint: string; solution: string | null; hintTruncated?: boolean; solutionTruncated?: boolean }>(res);
+      const r = await readApi<{ hint: string; solution: string | null; hintTruncated?: boolean; solutionTruncated?: boolean; board?: unknown; boardLocked?: boolean; boardSteps?: number }>(res);
       if (!r.ok) {
         if (r.code === "quota_solve_free" || r.code === "quota_solve_plan") {
           // Looked up here rather than on mount: the checkout link needs the id
@@ -612,6 +621,8 @@ export default function SolvePage() {
       setProblem(parsed.problem);
       setHint(parsed.hint);
       setSolution(data.solution);
+      // The solution's whiteboard, in memory only: lib/solve-store.ts never saves it.
+      setBoard(replyBoard(data));
       setSolvedAt(Date.now());
       if (data.hintTruncated) setHintTruncated(true);
       if (data.solutionTruncated) setSolutionTruncated(true);
@@ -646,6 +657,7 @@ export default function SolvePage() {
     setHint(null);
     clearSolve(userId);
     setSolution(null);
+    setBoard({});
     setShowSolution(false);
     setError(null);
     setSubject(null);
@@ -880,6 +892,13 @@ export default function SolvePage() {
                   <Icon name="check" size={16} weight={2.25} style={{ color: S.primary }} />
                   <h2 id="solve-solution-title" className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("solve.fullSolution")}</h2>
                 </div>
+                {/* The whiteboard at the top of the solution, playing on its
+                    own clock: /solve does not read the solution aloud. */}
+                {board.boardId && (
+                  <div className="mb-4">
+                    <TutorBoard raw={board.board} locked={board.boardLocked} more={board.boardMore} newest speech={null} />
+                  </div>
+                )}
                 {renderText(solution ?? "")}
                 {solutionTruncated && <PartialAnswer />}
               </section>

@@ -138,6 +138,9 @@ const ko: Dictionary = {
     next: "다음 단계",
     stepOf: "{total}단계 중 {n}단계",
     notToScale: "실제 비율이 아님",
+    // w67 board-ui: the locked board's line and its link to /upgrade.
+    moreSteps: { other: "화이트보드에 {count}단계가 더 있습니다" },
+    unlockPro: "Pro로 화이트보드 전체 보기",
   },
   landing: {
     nav: {

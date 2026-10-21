@@ -234,11 +234,16 @@ test("the corpus reaches every counted key in every locale", () => {
   // branch), so zero is unreachable in a mail or a push and read here
   // anyway; zh, ja and ko have only `other`, and neither sentence prints the
   // count.
+  // Then 2026-10-21 (w67): whiteboard.moreSteps, the locked board's "{count}
+  // more steps on the whiteboard" under its first step. It is drawn only
+  // with at least one step held back (components/TutorBoard.tsx), so zero is
+  // unreachable on screen and read here anyway; zh, ja and ko have only
+  // `other`.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 71,`en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 72,`en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

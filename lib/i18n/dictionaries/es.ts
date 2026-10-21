@@ -134,6 +134,9 @@ const es: Dictionary = {
     next: "Paso siguiente",
     stepOf: "Paso {n} de {total}",
     notToScale: "No está a escala",
+    // w67 board-ui: the locked board's line and its link to /upgrade.
+    moreSteps: { one: "{count} paso más en la pizarra", other: "{count} pasos más en la pizarra" },
+    unlockPro: "Desbloquea la pizarra completa con Pro",
   },
   landing: {
     nav: {
