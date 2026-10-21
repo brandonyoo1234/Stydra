@@ -52,10 +52,15 @@ import {
   saveOnboardingDraft,
 } from "@/lib/onboarding-draft";
 
-// The plans step's own chunk, fetched only once a name is saved: the name form
-// is the first screen of every new account and carries none of the checkout
-// code. See components/OnboardingPlans.tsx.
-const OnboardingPlans = dynamic(() => import("@/components/OnboardingPlans"), { ssr: false });
+// The plans step's own chunk, fetched only once a name is being saved: the name
+// form is the first screen of every new account and carries none of the
+// checkout code. See components/OnboardingPlans.tsx. The save warms it (see
+// runSaveUsername), and until it arrives the step draws the plans' own empty
+// frame, so the name form never gives way to a blank screen.
+const OnboardingPlans = dynamic(() => import("@/components/OnboardingPlans"), {
+  ssr: false,
+  loading: () => <div aria-hidden className="min-h-[100dvh]" style={{ background: S.bg }} />,
+});
 
 /**
  * Where onboarding stands. 1 is the name form, "plans" the one-time plans
@@ -244,6 +249,11 @@ function Onboarding() {
 
     setSaving(true);
     setError(null);
+    // Fetch the plans step's chunk now, during the save's own round trips,
+    // not once the step has flipped. Still a dynamic import(), so the name
+    // form carries no checkout code; a paid account wastes one cached fetch,
+    // and a failure is dropped because the dynamic() above fetches again.
+    import("@/components/OnboardingPlans").catch(() => {});
 
     try {
       // Not `userId`. That is filled by the effect above, one network round-trip
