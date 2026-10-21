@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "Let's draw y equals x squared minus four.", "write": "y = x^2 - 4", "draw": [{ "kind": "axes", "x": [-4, 4], "y": [-5, 12], "xLabel": "x", "yLabel": "y" }, { "kind": "plot", "fn": "x^2 - 4", "label": "f" }] },
+    { "say": "It crosses the x axis where y is zero, at minus two and two.", "write": "x^2 - 4 = 0 so x = ±2", "draw": [{ "kind": "highlight", "target": { "ref": "(-2, 0)" } }, { "kind": "highlight", "target": { "ref": "(2, 0)" } }] },
+    { "say": "And the lowest point, the vertex, is at zero, minus four.", "write": "vertex (0, -4)", "draw": [{ "kind": "label", "at": "(0, -4)", "text": "vertex" }] }
+  ]
+}

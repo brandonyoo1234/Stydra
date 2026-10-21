@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "Expand the brackets first.", "write": "(x + 3)(x - 2) = x^2 - 2x + 3x - 6" },
+    { "say": "Collect the x terms.", "write": "= x^2 + x - 6" },
+    { "say": "Now simplify the fraction over x minus two, for x not equal to two.", "write": "(x^2 + x - 6)/(x - 2) = ((x + 3)(x - 2))/(x - 2)" },
+    { "say": "The x minus two cancels top and bottom.", "write": "= x + 3, for x ≠ 2", "draw": [{ "kind": "box" }] },
+    { "say": "Powers of powers multiply.", "write": "(x^2)^3 = x^(2·3) = x^6" },
+    { "say": "And a root is a power of one half.", "write": "sqrt(x^6) = x^(6/2) = x^3" },
+    { "say": "Check the last two by putting in x equals two.", "write": "2^6 = 64, sqrt(64) = 8 = 2^3" },
+    { "say": "Every line still fits: older lines move up as new ones come.", "write": "done", "draw": [{ "kind": "underline", "target": { "step": 4 } }] }
+  ]
+}

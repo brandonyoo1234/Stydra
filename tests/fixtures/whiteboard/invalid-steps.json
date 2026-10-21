@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "Start with the equation.", "write": "x + 2 = 5" },
+    { "say": "An unknown piece: this step must come out as plain text.", "write": "x = 3", "draw": [{ "kind": "hexagon", "side": 3 }] },
+    { "say": "A number that is not a number: plain text.", "write": "range", "draw": [{ "kind": "numberline", "from": "zero", "to": 5 }] },
+    { "say": "An impossible triangle, sides one, two and ten: plain text.", "draw": [{ "kind": "triangle", "vertices": ["A", "B", "C"], "sides": [{ "side": "AB", "length": 1 }, { "side": "BC", "length": 2 }, { "side": "CA", "length": 10 }] }] },
+    { "say": "A function outside the grammar: plain text, and nothing is evaluated.", "write": "y = ?", "draw": [{ "kind": "plot", "fn": "constructor.constructor('alert(1)')()" }] },
+    { "say": "A missing field: an arrow with no end.", "draw": [{ "kind": "arrow", "from": "A" }] },
+    { "say": "This last step is fine, so it draws.", "write": "x = 3", "draw": [{ "kind": "box" }] }
+  ]
+}

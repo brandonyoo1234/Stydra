@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "Solve two x minus three is greater than minus seven.", "write": "2x - 3 > -7" },
+    { "say": "Add three to both sides.", "write": "2x > -4" },
+    { "say": "Divide by two. Two is positive, so the sign stays the same way round.", "write": "x > -2" },
+    { "say": "On a number line, minus two gets an open circle because it is not included, and we shade everything to the right.", "draw": [{ "kind": "numberline", "from": -5, "to": 5, "step": 1, "points": [{ "value": -2, "open": true }], "shade": { "from": -2, "fromOpen": true } }] }
+  ]
+}

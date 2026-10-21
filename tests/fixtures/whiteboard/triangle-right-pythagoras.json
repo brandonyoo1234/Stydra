@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "Here is a right triangle with legs three and four. We want the long side, x.", "draw": [{ "kind": "triangle", "vertices": ["A", "B", "C"], "sides": [{ "side": "AB", "length": 4 }, { "side": "BC", "length": 3 }, { "side": "CA", "label": "x" }], "angles": [{ "at": "B", "deg": 90 }] }, { "kind": "angle", "at": "B" }] },
+    { "say": "The longest side is opposite the right angle, so Pythagoras says this.", "write": "x^2 = 3^2 + 4^2", "draw": [{ "kind": "highlight", "target": { "ref": "CA" } }] },
+    { "say": "Nine plus sixteen is twenty five.", "write": "x^2 = 25" },
+    { "say": "So x is the square root of twenty five, which is five.", "write": "x = sqrt(25) = 5", "draw": [{ "kind": "box" }] }
+  ]
+}

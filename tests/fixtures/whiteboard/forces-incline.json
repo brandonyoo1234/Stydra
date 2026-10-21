@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "A block rests on a thirty degree slope.", "draw": [{ "kind": "forces", "body": "m", "surface": "incline", "incline": 30, "forces": [{ "name": "W", "dir": "down", "size": 2, "label": "mg" }, { "name": "N", "dir": "normal", "size": 1.73 }, { "name": "F", "dir": "upslope", "size": 1, "label": "friction" }] }] },
+    { "say": "Split the weight along the slope and into it.", "write": "along: mg sin(30°)   into: mg cos(30°)", "draw": [{ "kind": "highlight", "target": { "ref": "W" } }] },
+    { "say": "Friction balances the part along the slope.", "write": "F = mg sin(30°) = mg/2", "draw": [{ "kind": "box" }] }
+  ]
+}

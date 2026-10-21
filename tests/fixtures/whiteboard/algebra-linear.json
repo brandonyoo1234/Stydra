@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "steps": [
+    { "say": "We want x on its own, so first take 5 from both sides.", "write": "3x + 5 = 20" },
+    { "say": "Five minus five is gone, and twenty minus five is fifteen.", "write": "3x = 15", "draw": [{ "kind": "underline", "target": { "text": "15" } }] },
+    { "say": "Now divide both sides by three.", "write": "x = 15/3" },
+    { "say": "So x is five. Check it: three fives are fifteen, plus five is twenty.", "write": "x = 5", "draw": [{ "kind": "box" }] }
+  ]
+}
