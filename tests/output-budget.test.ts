@@ -122,7 +122,10 @@ test("the fourteen ceilings, and the English budget each one keeps", () => {
       .map(([file, value]) => `${file}: ${value}`)
       .sort(),
     [
-      "app/api/chat/route.ts: outputTokens(1000, language)",
+      // The tutor, and /solve's solution below: 700 more English tokens only
+      // when the screen asked for a whiteboard (w67, lib/whiteboard/reply.ts),
+      // still converted for the language like every other ceiling.
+      "app/api/chat/route.ts: outputTokens(board ? 1000 + BOARD_EXTRA_TOKENS : 1000, language)",
       "app/api/deepdive/route.ts: outputTokens(2000, language)",
       // The pack generator. The largest budget in the app, and the one whose
       // truncation the student pays a monthly generation for. `language` rather
@@ -135,7 +138,7 @@ test("the fourteen ceilings, and the English budget each one keeps", () => {
       "app/api/quiz/route.ts: outputTokens(3000, language)",
       // Two: the photo solver reads the image, then answers from what it read.
       "app/api/solve/route.ts: outputTokens(1000, language)",
-      "app/api/solve/route.ts: outputTokens(2000, language)",
+      "app/api/solve/route.ts: outputTokens(board ? 2000 + BOARD_EXTRA_TOKENS : 2000, language)",
       "app/api/study-plan/route.ts: outputTokens(1200, language)",
       // The one public ceiling, so the one clamped: unclamped, a body naming
       // 'si' bought 5,070 tokens of demo. A real Sinhala demo measured 1,456.

@@ -178,10 +178,16 @@ test("the scan sees every count of the usage table, and no write", () => {
   // limiter, because the server's isFirstFreePack and the pack screen's offer
   // both ask it. Anything else counting the whole table is a cap that has lost
   // its window, so this is a list of one rather than a rule relaxed.
+  //
+  // Since w67 there is a second, and it is not a cap either: boardAllowance
+  // asks whether a free account has ever been shown a whole whiteboard, its
+  // one, which is a fact about its whole history in the same way. Same two
+  // equalities (user_id, route = 'board'), so the same seek. Nothing is
+  // refused by it: the answer is a locked board under a reply that arrives.
   const allTime = found.filter((r) => !r.scans.includes("created_at"));
   assert.deepEqual(
     allTime.map((r) => r.file),
-    ["lib/usage-month.ts"],
+    ["lib/rate-limit.ts", "lib/usage-month.ts"],
     `${allTime.map((r) => r.file).join(", ")} counts with no window`,
   );
 });

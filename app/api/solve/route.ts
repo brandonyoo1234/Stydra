@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforceSolveQuota, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { boardAllowance, enforceRateLimit, enforceSolveQuota, logBoard, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
 import { mayHaveBilled } from "@/lib/ai-billed";
 import { contentLanguageName, languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { MAX_IMAGE_BYTES } from "@/lib/vision-extract";
@@ -16,6 +16,7 @@ import {
 import { readProse } from "@/lib/model-json";
 import { normalizeImageMime } from "@/lib/image-mime";
 import { megabytes, overImageBudget } from "@/lib/upload-limits";
+import { BOARD_EXTRA_TOKENS, BOARD_RULE, boardLog, gateBoard, takeBoard, type BoardFields } from "@/lib/whiteboard/reply";
 import { EVERYDAY_WORDS, MATH_FORMAT, plainTextRule } from "@/lib/voice-rules";
 
 /** Same cap, same reason as /api/extract-image: the number goes to the browser
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
 
   // Everything we can reject ourselves goes first. A free account gets five
   // solves a month, and refusing a photo for its format shouldn't cost one.
-  let parsed: { imageBase64?: unknown; mimeType?: unknown; language?: unknown } | null;
+  let parsed: { imageBase64?: unknown; mimeType?: unknown; language?: unknown; board?: unknown } | null;
   try {
     parsed = await req.json();
   } catch {
@@ -55,6 +56,9 @@ export async function POST(req: Request) {
   // still seen by tests/input-limits.test.ts. See app/api/chat/route.ts.
   parsed ??= {};
   const { imageBase64, mimeType, language } = parsed;
+  // The whiteboard (w67), on the solution only: the literal `true` adds one
+  // rule and some room for the board's line. See lib/whiteboard/reply.ts.
+  const board = parsed.board === true;
   const langNote = languageInstruction(language);
   // The name on its own, for the one sentence that has to say which half of the
   // labelled format stays English. That sentence used to end "in Sinhala", from
@@ -125,6 +129,9 @@ export async function POST(req: Request) {
   if (limited) return limited;
   let billed = false;
   try {
+    // Who may see the whole board, read while the model writes. Never
+    // rejects, and only awaited when a valid board came back.
+    const allowance = board ? boardAllowance(req, user.id) : null;
     const headers = {
       "Content-Type": "application/json",
       "x-api-key": apiKey,
@@ -190,7 +197,7 @@ HINT: [your hint: one or two sentences that guide their thinking]${langNote ? `\
         headers,
         body: JSON.stringify({
           model: AI_MODEL,
-          max_tokens: outputTokens(2000, language),
+          max_tokens: outputTokens(board ? 2000 + BOARD_EXTRA_TOKENS : 2000, language),
           messages: [
             {
               role: "user",
@@ -204,7 +211,7 @@ Show your full working. Explain each step so the student understands WHY, not ju
 Number the steps 1., 2., 3., one step to a line. Start at step 1 with no introduction.
 The last line is the final answer on its own, with nothing after it.
 ${PLAIN}
-${MATH_FORMAT}${langNote ? `\n\n${langNote}` : ""}`,
+${MATH_FORMAT}${board ? `\n\n${BOARD_RULE("solve")}` : ""}${langNote ? `\n\n${langNote}` : ""}`,
                 },
               ],
             },
@@ -252,7 +259,11 @@ ${MATH_FORMAT}${langNote ? `\n\n${langNote}` : ""}`,
       return aiUpstreamFailure("solve/solution", solutionResponse);
     }
 
-    const solution = readProse(await solutionResponse.json());
+    const solutionPayload: unknown = await solutionResponse.json();
+    const read = readProse(solutionPayload);
+    // The board's line comes off before anything reads the solution, so a
+    // student never sees its JSON. See `takeBoard` in lib/whiteboard/reply.ts.
+    const solution = board ? takeBoard(read.text, read.truncated) : { ...read, checked: null };
     const solutionText = solution.text;
     if (!solutionText) {
       await voidRateLimit(user.id, "solve");
@@ -268,11 +279,17 @@ ${MATH_FORMAT}${langNote ? `\n\n${langNote}` : ""}`,
     // The solution is where this actually bites: it is asked for full working
     // and a final answer, and a ceiling hit takes the final answer — the one
     // line the student came for.
+    let drawn: BoardFields | null = null;
+    if (solution.checked && allowance) {
+      drawn = await gateBoard(solution.checked, allowance, () => logBoard(req, user.id));
+      console.info("[board]", boardLog("solve", solutionPayload, solution.checked, drawn));
+    }
     return NextResponse.json({
       hint: hintText,
       solution: solutionText,
       hintTruncated: hint.truncated,
       solutionTruncated: solution.truncated,
+      ...drawn,
     });
   } catch (err) {
     console.error("[solve] unexpected error:", err);

@@ -1229,3 +1229,55 @@ export async function enforcePlanFeature(
     { status: 403 }
   );
 }
+
+/**
+ * The route name the whiteboard's rows are written under (w67, SPEC67 5).
+ *
+ * Deliberately not a `RouteName`: no meter, quota, fair-use cap or day budget
+ * reads it. It is how a free account's one full board is remembered, and how
+ * board use is counted, and nothing else. lib/ai-spend.ts prices an unknown
+ * route as nothing, which is right: the board rides a turn already counted.
+ */
+const BOARD_ROUTE = "board";
+
+/**
+ * Whether this reply's board goes out whole. "paid": Pro or Max, always whole,
+ * inside the chat and solve quotas the turn already spent. "full": a free
+ * account that has never been shown a whole board. "first": everyone else,
+ * including any account whose plan or count could not be read, because a
+ * locked board is the safe side of an outage and the reply still arrives.
+ *
+ * Started beside the model call, so it costs the turn no time.
+ */
+export async function boardAllowance(req: Request, userId: string): Promise<"paid" | "full" | "first"> {
+  try {
+    const token = bearer(req);
+    if (!token) return "first";
+    const plan = await planOf(token, userId);
+    if (plan === null) return "first";
+    if (planRank(plan) > planRank("free")) return "paid";
+    const { count, error } = await callerClient(token)
+      .from("api_usage")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("route", BOARD_ROUTE);
+    if (error || !countedRows(count)) return "first";
+    return count === 0 ? "full" : "first";
+  } catch {
+    return "first";
+  }
+}
+
+/** One board row for the caller. True when it landed; never throws. */
+export async function logBoard(req: Request, userId: string): Promise<boolean> {
+  try {
+    const token = bearer(req);
+    if (!token) return false;
+    const { error } = await callerClient(token)
+      .from("api_usage")
+      .insert({ user_id: userId, route: BOARD_ROUTE });
+    return !error;
+  } catch {
+    return false;
+  }
+}

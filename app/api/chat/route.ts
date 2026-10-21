@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforceChatQuota, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { boardAllowance, enforceRateLimit, enforceChatQuota, logBoard, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
 import { mayHaveBilled } from "@/lib/ai-billed";
 import { checkText, checkCards, MAX_MESSAGE_CHARS, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS } from "@/lib/input-limits";
 import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
@@ -19,6 +19,7 @@ import { coerceCards } from "@/lib/pack-shape";
 import { replayableHistory } from "@/lib/tutor-history";
 import { readSourceText, requestPackId } from "@/lib/pack-source";
 import { adminClient } from "@/lib/supabase-admin";
+import { BOARD_EXTRA_TOKENS, BOARD_RULE, boardLog, gateBoard, takeBoard, type BoardFields } from "@/lib/whiteboard/reply";
 import { EVERYDAY_WORDS, MATH_FORMAT, NO_CLOSING_ENCOURAGEMENT, NO_OPENERS, plainTextRule } from "@/lib/voice-rules";
 
 /**
@@ -94,6 +95,10 @@ export async function POST(req: Request) {
   // reaching a prompt, which is a far more expensive thing to lose than this.
   body ??= {};
   const { message, packs, history, language, voiceMode, lectureMode } = body;
+  // The whiteboard (w67): only the literal `true` asks for one, like the two
+  // modes above, and it never reaches the prompt as text; it adds one rule
+  // and some room for the board's line. See lib/whiteboard/reply.ts.
+  const board = body.board === true;
 
   const badMessage = checkText(message, MAX_MESSAGE_CHARS, "message");
   if (badMessage) return badMessage;
@@ -191,6 +196,9 @@ export async function POST(req: Request) {
   // tests/escaped-throw.test.ts.
   let billed = false;
   try {
+    // Who may see the whole board, read while the model writes. Never
+    // rejects, and only awaited when a valid board came back.
+    const allowance = board ? boardAllowance(req, user.id) : null;
     const response = await anthropicFetch("chat", {
       method: "POST",
       signal: req.signal,
@@ -201,7 +209,7 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify({
         model: AI_MODEL,
-        max_tokens: outputTokens(1000, language),
+        max_tokens: outputTokens(board ? 1000 + BOARD_EXTRA_TOKENS : 1000, language),
         // A direct question gets its answer, and then the check. The last rule
         // used to be "Never just give the answer — always make them work for it
         // a little", so a student who asked the night before an exam got a
@@ -257,6 +265,7 @@ ${packsContext}${[
           // client on the other end is the voice screen.
           voiceMode === true ? SPOKEN : "",
           lectureMode === true ? LECTURE : "",
+          board ? BOARD_RULE("chat") : "",
           languageInstruction(language),
         ].filter(Boolean).map((rule) => `\n\n${rule}`).join("")}`,
         messages,
@@ -279,7 +288,13 @@ ${packsContext}${[
     // `truncated` rather than an error: a tutor reply that ran out of room is
     // still most of an explanation, and the retry lands on the same ceiling. The
     // sheet says it stops early; see errors.partialAnswer.
-    const { text, truncated } = readProse(await response.json());
+    const payload: unknown = await response.json();
+    const read = readProse(payload);
+    // The board's line comes off before anything else reads the reply, so a
+    // student never sees its JSON. See `takeBoard` in lib/whiteboard/reply.ts.
+    const { text, truncated, checked } = board
+      ? takeBoard(read.text, read.truncated)
+      : { ...read, checked: null };
     if (!text) {
       await voidRateLimit(user.id, "chat");
       return aiEmptyResponse("chat");
@@ -293,7 +308,12 @@ ${packsContext}${[
     // markers. `|| text` so a reply that was nothing but markers is still a
     // reply rather than a blank the screen has to explain.
     const reply = voiceMode === true ? plainProse(text) || text : text;
-    return NextResponse.json({ reply, truncated });
+    let drawn: BoardFields | null = null;
+    if (checked && allowance) {
+      drawn = await gateBoard(checked, allowance, () => logBoard(req, user.id));
+      console.info("[board]", boardLog("chat", payload, checked, drawn));
+    }
+    return NextResponse.json(drawn ? { reply, truncated, ...drawn } : { reply, truncated });
   } catch (err) {
     console.error("[chat]", err);
     if (billed) await voidRateLimit(user.id, "chat");
