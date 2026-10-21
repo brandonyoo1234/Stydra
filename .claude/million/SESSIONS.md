@@ -16889,3 +16889,23 @@ at 1280 a locked board pushes it below the fold.
    the other branches. 2. w69 landing redesign in the new palette. 3. The later small
    live test of w68's prompt rules. Standing rule for every agent: be token-efficient,
    cheapest capable model, no re-reading, short replies.
+
+### Session 79, part 2 — the owner delegated the pick; Soft sage landed and deployed
+
+Owner: "choose the palette you think is best." Picked **Soft sage**: best weakest
+pair (4.74:1), the green tint stays visible, glare on text 17.8 → 13.1:1, and
+the talk button is calmer. Cherry-picked `ce9c27cb` as `0312904d`. Gate: tsc 0 ·
+build 87/87 · eslint silent · `STYDRA_GATE=1 npm test` 10328 pass / 0 fail.
+
+**Deploy gotcha.** Vercel built `0312904d` (stydra-ppv28jw9k) and then the older
+record commit `6c060a1e` (stydra-hy9pvmw3p) AFTER it, and the alias followed the
+later build, so production served the old palette for ~15 minutes. Fixed with
+`npx --yes vercel@latest promote stydra-ppv28jw9k-brandonyoo123.vercel.app --yes`.
+Lesson: after pushing two commits back to back, check the alias holds the newest
+commit (`vercel api "/v6/deployments?limit=4"` shows githubCommitSha), not just
+"Ready". Verified live: manifest theme_color #121A16; `/ /try /auth /upgrade
+/dashboard /voice-tutor` 200; `/api/health/ai` ok; /upgrade has 149.99;
+IndexNow 200 (23 URLs). Other three palette branches and `million/w70-palette-sage`
+deleted. No model call, no browser on production.
+
+Next: w69 landing redesign (`.claude/million/waves/w69.js`, committed, not launched).
