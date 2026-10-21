@@ -16496,3 +16496,135 @@ speech sync builds on it.
    spec/types.ts byte for byte to lib/whiteboard/types.ts, the only shared
    file; the renderer moves the HANDOFF-CONVERSION.md key count from
    1,701 to 1,709 (8 new whiteboard keys).
+
+## Session 77 — w67, the tutor's reply carries whiteboard steps, drawn in sync with its voice and gated for Free, integrated, repaired where the merged suite caught it, gated, walked against a fake in headless Chrome, deployed and checked by curl
+
+**Where it ran.** The owner's Mac (`/Users/brandon/memora`, Node 24). The
+w67 script (`9eb735a4`): lean wave, 3 built, 3 reviewed. board-reply and
+board-polish SHIP with no blocking finding; board-ui had two blocking
+findings (the voice tutor rebuilt its mic at every board step; nothing
+pinned that a locked board is spoken whole and never driven), both fixed
+with tests by its fix agent (`34902eae`) and landed with it. All four
+commits cherry-picked cleanly. The first full suite on the merged tree
+failed 2 tests, both board-ui, repaired in one commit (`f61759ec`): the
+voice tutor's two `speak` calls took a shared options object, so
+tests/speech-left.test.ts's scan no longer saw `signal:` (now named in
+each call), and the board's Unlock link was `tap` without `relative`
+(tests/tap-target.test.ts).
+
+Gate on the merged tree (main `f61759ec`, origin/main eb2391ea unmoved by
+fetch): tsc 0 · build **87/87** · eslint silent · `STYDRA_GATE=1 npm test`
+**10296 pass / 0 fail** (Session 76: 10246; +50). en.ts keys 1,709 →
+**1,712** (HANDOFF-CONVERSION.md matches; `moreSteps` is a plural node).
+First loads, no budget moved: / 239,325 · /try 255,078 · /auth 232,100 ·
+/upgrade 232,752 (budget 232,805). Board code loads only through
+`dynamic()`/`import()` on /solve, the tutor and /voice-tutor.
+
+- `board-reply` 6bf42c4c → d88051e8 · `board-ui` 7339054a → 98392e0d,
+  34902eae → 94a1741a · `board-polish` b8a59a63 → 24f768d9 · repair
+  f61759ec · briefs + SPEC67.md 31e64a24 (`.claude/million/waves/w67-briefs/`).
+
+**Deploy.** Pushed `eb2391ea..31e64a24` at 10:23 UTC on 2026-10-21;
+`stydra-levae1o0t` (dpl_89hLmJTXJg79SqEJQ4eaheyqkQKS) Ready (Production)
+by 10:25. Curl only: `/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`,
+`/si`, `/upload`, `/upgrade`, `/dashboard`, `/solve`, `/voice-tutor` all
+200; `/upgrade` has 149.99. `npm run indexnow` ran once: "IndexNow 200:
+submitted 23 URLs for stydra.xyz". No /api/generate or /api/try, no
+browser on production, no cron, mail or push, no model call.
+
+### (0) The whiteboard in the tutor, in plain words
+
+**What a student now sees.** When they ask the typed tutor, the voice
+tutor or /solve something that is clearer drawn, the answer can come with
+a whiteboard under it: a triangle, a graph, a few lines of algebra, drawn
+step by step while the tutor reads each step aloud, with pause, play,
+next, previous and replay. **Pro and Max** get the whole board every
+time. **Free** gets one whole board; after that, each board shows its
+first step, a line saying how many more steps there are, and "Unlock the
+full whiteboard with Pro", which goes to /upgrade (no price on the board).
+
+**How it is counted.** The board comes in the same model call as the
+answer — no extra call, no change to anyone's monthly replies or solves.
+A Free account's one full board is recorded as a 'board' row; if that row
+cannot be written or read, the board is shown locked (fail closed). Each
+board turn logs one `[board]` line with its output tokens, steps,
+degraded steps and whether it was locked.
+
+**What stays text.** Anything that is not clearer drawn, and any board
+the model gets wrong, cut off or malformed: the student gets the normal
+text answer and never sees a broken board or the board's raw data.
+
+**What the live test will tell.** On a local build with the real model:
+how often the model actually draws when it should, how many output tokens
+a board adds (designed for roughly 250-600), how many steps come out
+degraded, and whether the voice and the drawing stay in step.
+
+**What w68 does next.** Redesign the voice tutor with the board at the
+centre of the screen.
+
+Live test: see the Live test section appended by the last stage.
+
+### (a) What shipped
+
+**board-reply.** lib/whiteboard/reply.ts (BOARD_RULE, BOARD_EXTRA_TOKENS
+700, splitBoardReply, gateBoard, lockBoard, boardLog); /api/chat and
+/api/solve read `board === true` (solve rule on the solution call only);
+lib/rate-limit.ts `boardAllowance`/`logBoard`, 'board' not a RouteName.
+board-reply 22/22; reviewer reproduced 9/13 on main, 3 mutants killed.
+
+**board-ui.** components/TutorBoard.tsx, lib/{reply-board,board-speech,
+use-board-speech}.ts; app/ai-tutor-chrome.tsx, app/voice-tutor/page.tsx,
+app/solve/page.tsx ask for and draw the board, read a step at a time;
+3 keys × 10 locales. tutor-board 22/22 (incl. the fix: mic up once per
+board, locked board spoken whole and never driven on all three guards).
+
+**board-polish.** Highlighted triangle side ringed along that side,
+powers written where their base ends, a fraction right after its minus,
+the incline's m off the block; whiteboard-layout 17, fixtures 16.
+
+**Merged-tree walk** (headless Chrome 9897, own profile, host-resolver
+kill switch + Fetch interception, fake Supabase on 4098, app on 4097
+built with the fake URL, /api/chat and /api/solve answered by a fake;
+360x740, Instagram Android UA; 13 PNGs in
+`/Users/brandon/.stydra-waves/w67/integrate/shots/`): /solve Free — 1st
+full board (Step 1 of 4), 2nd locked (Step 1 of 1, "3 more steps",
+Unlock href `/upgrade`, 44px), corrupt board → solution text only, no
+board → text only; /solve Pro full ×2; the tutor sheet the same as Free
+and Pro. Every request carried `board: true`. /voice-tutor loads. 0
+hydration warnings, 0 console errors, no sideways scroll, 0 external
+requests.
+
+### (b) Unverified
+
+- Server gating end to end in a browser (the walk's fake answered full
+  then locked; the gate itself is covered by the stub-PostgREST tests).
+- The voice tutor's spoken step sync in a real browser with voices
+  (headless has none); barge-in over a step.
+- 320px and real IG/TikTok webviews; light theme.
+- The model's real board rate, size and token cost (the Live test).
+
+### (c) Still open
+
+Session 75's (c) unchanged: owner items 4, 5, 6, 8, 9, 10, 11, 13 open;
+Anthropic credit (`npm run ai-spend`); carried calls (free trial,
+re-run `db/funnel-events.sql`, plans step leading with the monthly price,
+voice-tutor's tokenless press, /upgrade's budget — 232,805); reminder
+email deliverability. Session 76's contract call on plain-long-lines was
+settled in board-polish (SPEC 8 documented: 370 tall, no shift).
+
+### (d) Next
+
+1. **w68:** voice-tutor redesign, board at centre.
+2. **w69:** landing redesign (remove the scroll animation).
+3. **Review notes, not acted on:** reply — `npm run ai-spend` counts
+   'board' rows as calls; the /solve prompt's last-line rule conflicts
+   with the BOARD line; `boardAllowance` returns "paid" | "full" |
+   "first" (SPEC67 says "full" | "first"; "paid" needed to tell a paid
+   board from Free's one full board). UI — a board whose steps all fail
+   validation still widens the bubble to an empty board; TutorBoard
+   remounts Whiteboard on every sentence; pausing resets the held step's
+   fraction to 0; ja/ko/zh have 1,711 leaves against "1,712 in each".
+   Polish — word-by-word writing adds strokes (≥140 ms each + 90 ms gap)
+   to lines before a pinned power. Integrator — the tutor renders each
+   board twice (hidden desktop sidebar + phone sheet).
+4. Nothing from w67 dropped. Kept out on purpose: w68 voice-tutor redesign and w69 landing (the board mounts on the existing layouts only); the live Anthropic test (it belongs to the script's final Live agent; SPEC67 2/5 define what it measures: [board] console.info with output tokens, steps, degraded, locked); the screen-reader spoken string for typeset maths and the w66 renderer's untested clock mutants (Session 76 (d) 4), not briefed. Design calls made: wire board = {v:1, steps: CheckedStep[]} re-validated on the client; 'board' rows are not a RouteName (no meter or day budget sees them); unreadable plan/count or failed insert = locked (fail closed); Unlock target is /upgrade because the w64 plans screen is only inside /onboarding; says capped at 140 chars in the prompt so a board turn adds an estimated 250-600 output tokens, not a second copy of the reply.
