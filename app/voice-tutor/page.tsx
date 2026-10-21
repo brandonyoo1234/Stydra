@@ -209,6 +209,9 @@ function VoiceTutorInner() {
   });
   const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
+  // The device had no voice for the last reply: the words are then the only
+  // way to it, so a board's prose is shown under the board (see the stage).
+  const [noVoice, setNoVoice] = useState(false);
   const [statusText, setStatusText] = useState(isLectureMode ? t("voiceTutor.startingLecture") : t("voiceTutor.tapToStart"));
   // What the status says while nothing is happening, held as a key so the
   // effect below can re-translate it — and so it can stop being "Starting
@@ -725,6 +728,7 @@ function VoiceTutorInner() {
       // point would blank it for the whole time it is needed and every syllable
       // coming back through the speaker would read as the student talking.
       // "superseded" is another call's turn now, and that call set this ref.
+      if (outcome !== "superseded") setNoVoice(outcome === "no-voice");
       if (outcome === "ok" || outcome === "superseded") return;
       spokenTextRef.current = "";
       // Nothing will be spoken and no callback will fire, so the orb would sit
@@ -1528,6 +1532,13 @@ Cover these, in order: ${topics.join(", ")}`;
             <div className="mx-auto w-full md:max-w-[340px]">
               <TutorBoard raw={latestBoard.board} locked={latestBoard.boardLocked} more={latestBoard.boardMore}
                 newest speech={boardSpeechFor(latestBoard.boardId)} />
+              {/* The reply in words, when the board is not going to carry it:
+                  no voice on this device (the status line says to read the
+                  reply above, so it has to be here), or a locked board that
+                  shows one step of it. */}
+              {(noVoice || latestBoard.boardLocked) && (
+                <p data-stage-prose className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>{latestBoard.content}</p>
+              )}
             </div>
           ) : (
             <p className="text-lg leading-relaxed" style={{ color: latestBoard ? S.prose : S.muted }}>

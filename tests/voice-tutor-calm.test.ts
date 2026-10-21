@@ -81,3 +81,15 @@ test("the indicator does not move for a reader who asked for no motion", () => {
   assert.match(el, /motion-safe:animate-pulse/);
   assert.doesNotMatch(SCREEN.replace(/motion-safe:animate-pulse/g, ""), /animate-|animation:/, "something else on the screen moves");
 });
+
+test("a board the voice will not carry keeps its reply in words on the stage", () => {
+  // noVoice tells the student to read the reply above; with a board on the
+  // stage and the conversation folded, that reply has to be under the board.
+  const stage = SCREEN.indexOf("<section data-stage");
+  const body = SCREEN.slice(stage, SCREEN.indexOf("</section>", stage));
+  const board = body.indexOf("<TutorBoard");
+  const prose = /\{\(noVoice \|\| latestBoard\.boardLocked\) && \(\s*<p data-stage-prose[^>]*>\{latestBoard\.content\}<\/p>/.exec(body);
+  assert.ok(board > -1 && prose && prose.index > board, "no prose under a board that is silent or locked");
+  assert.match(PAGE, /if \(outcome !== "superseded"\) setNoVoice\(outcome === "no-voice"\);/);
+  assert.match(PAGE, /if \(outcome === "no-voice"\) setStatusText\(tRef\.current\("voiceTutor\.noVoice"\)\);/);
+});
