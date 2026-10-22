@@ -316,7 +316,7 @@ for (const name of themeNames) {
  * looked at but about which fades it could see at all: it read a number where a
  * number was written, and a fade that names its value instead of spelling it
  * read as no fade. Two more sites lived in it, both on the landing page's
- * scroll-scrubbed story, both spelled through `motion`:
+ * scroll-scrubbed story (since removed), both spelled through `motion`:
  *
  *   components/ScrollStory  the step rail, 0.3 in a keyframe table → 1.5:1
  *   components/ScrollStory  the settled deck's back cards, 0.25    → 2.2:1
@@ -378,7 +378,7 @@ function topLevelArgs(inner: string): string[] {
  * not a fact about this tree, so it is safe to write down.
  *
  * `track(at, to)` is the same two ranges written down ahead of the call —
- * components/ScrollStory.tsx keeps its keyframes in a table of them so it can
+ * the since-removed ScrollStory kept its keyframes in a table of them so it can
  * draw its first frame before `motion` has loaded — and its opacities are its
  * second argument for the same reason.
  */
