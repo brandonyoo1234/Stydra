@@ -54,10 +54,12 @@ const realFetch = globalThis.fetch;
 /** The text a Messages request hands the model: `system` when there is one, else the user turn's text. */
 function promptOf(body: unknown): string {
   const parsed = JSON.parse(String(body)) as {
-    system?: string;
+    system?: string | { type: string; text: string }[];
     messages: { content: string | { type: string; text?: string }[] }[];
   };
   if (typeof parsed.system === "string") return parsed.system;
+  // The tutor sends its system prompt as blocks, the fixed rules cached (w71).
+  if (Array.isArray(parsed.system)) return parsed.system.map((b) => b.text).join("\n\n");
   const content = parsed.messages[0].content;
   const text = typeof content === "string" ? content : content.find((b) => b.type === "text")?.text;
   assert.ok(typeof text === "string", "a call went out with no text in it: this test reads the wrong field");

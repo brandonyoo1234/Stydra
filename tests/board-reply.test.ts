@@ -312,6 +312,10 @@ async function solve(extra: Record<string, unknown> = { board: true }): Promise<
   });
 }
 
+/** The chat route sends its system prompt as blocks (w71); this is all their text. */
+const systemText = (body: { system?: unknown }) =>
+  Array.isArray(body.system) ? body.system.map((b: { text: string }) => b.text).join("\n\n") : String(body.system);
+
 const steps = (body: Record<string, unknown>) => (body.board as { steps: unknown[] }).steps;
 
 // ── the request ─────────────────────────────────────────────────────────────
@@ -326,11 +330,28 @@ test("a screen that does not ask for a board sends the model what it always did"
   assert.equal(off, none);
   assert.equal(yes, none, "only the literal true asks for a board");
   assert.equal(modelBodies[0].max_tokens, outputTokens(1000, "en"));
-  assert.ok(!String(modelBodies[0].system).includes("WHITEBOARD"));
-  assert.ok(!String(modelBodies[0].system).includes("board"), "the flag reached the prompt");
+  assert.ok(!systemText(modelBodies[0]).includes("WHITEBOARD"));
+  assert.ok(!systemText(modelBodies[0]).includes("board"), "the flag reached the prompt");
   assert.notEqual(on, none);
   assert.equal(modelBodies[3].max_tokens, outputTokens(1000 + BOARD_EXTRA_TOKENS, "en"));
-  assert.ok(String(modelBodies[3].system).includes(BOARD_RULE("chat")));
+  assert.ok(systemText(modelBodies[3]).includes(BOARD_RULE("chat")));
+});
+
+test("the tutor's fixed rules are the one cached block, and nothing per-turn is in it", async () => {
+  modelText = PROSE;
+  await chat({});
+  await chat({ board: true, voiceMode: true, lectureMode: true, language: "ko" });
+  const [plain, every] = modelBodies.map((b) => b.system as { type: string; text: string; cache_control?: unknown }[]);
+  for (const system of [plain, every]) {
+    assert.equal(system.length, 2);
+    assert.deepEqual(system[0].cache_control, { type: "ephemeral" });
+    assert.equal(system[1].cache_control, undefined, "only the stable prefix carries the breakpoint");
+    assert.match(system[0].text, /FEYNMAN TECHNIQUE/);
+    assert.ok(system[1].text.startsWith("The student's study packs:"));
+  }
+  assert.equal(every[0].text, plain[0].text, "a mode, the board or a language changed the cached prefix");
+  assert.ok(!every[0].text.includes("WHITEBOARD") && !every[0].text.includes("SPOKEN ANSWER") && !every[0].text.includes("LECTURE MODE"));
+  assert.ok(every[1].text.includes(BOARD_RULE("chat")));
 });
 
 test("/solve puts the rule on the solution only, and leaves the hint alone", async () => {

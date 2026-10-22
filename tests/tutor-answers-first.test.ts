@@ -44,10 +44,10 @@ function literals(code: string): string[] {
   return out;
 }
 
-/** The literal handed to the model as `system:`. */
+/** The tutor's rules, the literal sent as the first (cached) system block. */
 const SYSTEM = (() => {
-  const at = ROUTE.search(/\bsystem:\s*`/);
-  assert.ok(at >= 0, "the tutor's system prompt is no longer a literal at `system:`");
+  const at = ROUTE.search(/\bTUTOR_PROMPT\s*=\s*`/);
+  assert.ok(at >= 0, "the tutor's system prompt is no longer the literal TUTOR_PROMPT");
   const open = ROUTE.indexOf("`", at);
   return ROUTE.slice(open + 1, skipString(ROUTE, open));
 })();

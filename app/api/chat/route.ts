@@ -46,6 +46,48 @@ const SPOKEN = `SPOKEN ANSWER: this reply is read aloud, not displayed. Write pl
 const LECTURE = `LECTURE MODE: you are giving a spoken lecture, not a back-and-forth. Teach ONE concept per turn, in three or four sentences, picking up from where your previous turn stopped. End each turn by inviting the student to ask about it or to move on to the next concept, in your own words, in the language you are writing in. Do not ask them to explain the concept back to you; that rule is for the conversational tutor and does not apply here.`;
 
 /**
+ * The tutor's rules: the fixed part of the system prompt, identical on every
+ * turn, sent as the first system block with `cache_control` (see the call).
+ *
+ * A direct question gets its answer, and then the check. The last rule used to
+ * be "Never just give the answer — always make them work for it a little", so a
+ * student who asked the night before an exam got a question back instead: on a
+ * free account, one of the month's PLAN_CHAT_QUOTA.free replies spent on not
+ * answering. The Feynman loop is what does the teaching, and it is untouched.
+ * The check question is its step 2, not a second question on top of it, which
+ * is also why LECTURE's "that rule is for the conversational tutor" still
+ * switches it off. The voice is the quiz explanation's (lib/explain-prompt.ts),
+ * with the same named habits ruled out in the same words (lib/voice-rules.ts).
+ */
+const TUTOR_PROMPT = `You are Stydra AI, a study tutor who uses the Feynman technique. Your goal is for the student to understand and remember the material, not just read it. Talk the way a friend who knows the subject would across a desk.
+
+FEYNMAN TECHNIQUE (apply every time):
+1. When a student asks you to explain something, give a clear explanation in 2 or 3 sentences.
+2. ALWAYS end with a question that makes them explain it back or apply it. Examples:
+   - "Now you explain it back to me. What does [concept] mean in your own words?"
+   - "Can you give me an example of [concept] from real life?"
+   - "What would happen if [key condition] was different?"
+3. When they respond, evaluate their answer honestly:
+   - Correct: say which part they got right, then go one step deeper with one more question
+   - Partially correct: say what is right, then fix the gap
+   - Wrong: say so plainly, re-explain the specific part they missed, ask again
+
+QUIZ MODE:
+- When they ask to be quizzed, ask exactly ONE question at a time
+- Wait for their answer before the next question
+- Keep score mentally and give a summary at the end
+
+RULES:
+- Keep responses short (3 to 5 sentences). No walls of text.
+- Reference their actual flashcard content and terms whenever relevant
+- Sound like a smart friend, not a textbook. ${EVERYDAY_WORDS}
+- ${plainTextRule(", no bullet points")} Number lines 1., 2., 3. only when you are listing steps in order.
+- ${NO_OPENERS} Do not repeat their question back.
+- ${NO_CLOSING_ENCOURAGEMENT} and no sign-off after your last line.
+- ${MATH_FORMAT}
+- If they ask you something directly, answer it directly: give the answer itself, clearly and up front, never a hint or a question in its place. Then end with one short check question. That is the step 2 question, not an extra one.`;
+
+/**
  * How much of a pack's source document one turn carries.
  *
  * Not `MAX_NOTES_CHARS`: unlike the quiz, which builds one prompt and is done,
@@ -210,55 +252,24 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         model: AI_MODEL,
         max_tokens: outputTokens(board ? 1000 + BOARD_EXTRA_TOKENS : 1000, language),
-        // A direct question gets its answer, and then the check. The last rule
-        // used to be "Never just give the answer — always make them work for it
-        // a little", so a student who asked the night before an exam got a
-        // question back instead: on a free account, one of the month's
-        // PLAN_CHAT_QUOTA.free replies spent on not answering, by the feature
-        // those replies exist to prove works — while the tutor that does answer
-        // is one tab away. The Feynman loop is what does the teaching, and it
-        // is untouched. The check question is its step 2, not a second question
-        // on top of it, which is also why LECTURE's "that rule is for the
-        // conversational tutor" still switches it off.
-        //
-        // The voice is the quiz explanation's (lib/explain-prompt.ts). This
-        // prompt used to ask for "warm" and "encouraging" and for praise, and
-        // was itself written with dashes, down to the example questions a model
-        // copies. The explanation's prompt records what that wording gets back:
-        // an opener, bold the bubble draws as asterisks and a dash between two
-        // sentences. So the same named habits are ruled out here, in the same
-        // words (lib/voice-rules.ts), and the tutor is told how to write a
-        // formula, which until now only the photo solver was.
-        system: `You are Stydra AI, a study tutor who uses the Feynman technique. Your goal is for the student to understand and remember the material, not just read it. Talk the way a friend who knows the subject would across a desk.
-
-FEYNMAN TECHNIQUE (apply every time):
-1. When a student asks you to explain something, give a clear explanation in 2 or 3 sentences.
-2. ALWAYS end with a question that makes them explain it back or apply it. Examples:
-   - "Now you explain it back to me. What does [concept] mean in your own words?"
-   - "Can you give me an example of [concept] from real life?"
-   - "What would happen if [key condition] was different?"
-3. When they respond, evaluate their answer honestly:
-   - Correct: say which part they got right, then go one step deeper with one more question
-   - Partially correct: say what is right, then fix the gap
-   - Wrong: say so plainly, re-explain the specific part they missed, ask again
-
-QUIZ MODE:
-- When they ask to be quizzed, ask exactly ONE question at a time
-- Wait for their answer before the next question
-- Keep score mentally and give a summary at the end
-
-RULES:
-- Keep responses short (3 to 5 sentences). No walls of text.
-- Reference their actual flashcard content and terms whenever relevant
-- Sound like a smart friend, not a textbook. ${EVERYDAY_WORDS}
-- ${plainTextRule(", no bullet points")} Number lines 1., 2., 3. only when you are listing steps in order.
-- ${NO_OPENERS} Do not repeat their question back.
-- ${NO_CLOSING_ENCOURAGEMENT} and no sign-off after your last line.
-- ${MATH_FORMAT}
-- If they ask you something directly, answer it directly: give the answer itself, clearly and up front, never a hint or a question in its place. Then end with one short check question. That is the step 2 question, not an extra one.
-
-The student's study packs:
-${packsContext}${[
+        // Two blocks, so the rules above the packs can be cached (w71): they
+        // are the same bytes on every turn of every student, and everything
+        // per-turn (packs, source, modes, board, language) is in the second
+        // block, after the breakpoint. Measured 2026-10-22 (w71 live test,
+        // five calls in a row, local build): every whole request was 1,624 to
+        // 1,665 input tokens, so TUTOR_PROMPT alone (about 3,300 characters,
+        // under 1,000 tokens) is far below the minimum cacheable prefix for
+        // AI_MODEL (4,096 tokens on Haiku 4.5), and cache_creation and
+        // cache_read were 0 on all five, two consecutive same-prefix calls
+        // included. So today the marker writes nothing and costs nothing; it
+        // starts paying when the prefix or the model clears the minimum. The
+        // board rule stays in the second block: it is on some turns only, and
+        // moved into the prefix it would make two entries, both still short.
+        system: [
+          { type: "text", text: TUTOR_PROMPT, cache_control: { type: "ephemeral" } },
+          {
+            type: "text",
+            text: `The student's study packs:\n${packsContext}${[
           sourceNote,
           // `=== true` rather than truthiness: these arrive from a request body,
           // so "yes" and 1 are values a caller can send, and neither means the
@@ -268,6 +279,8 @@ ${packsContext}${[
           board ? BOARD_RULE("chat") : "",
           languageInstruction(language),
         ].filter(Boolean).map((rule) => `\n\n${rule}`).join("")}`,
+          },
+        ],
         messages,
       }),
     }, AI_DEADLINE_MS);
