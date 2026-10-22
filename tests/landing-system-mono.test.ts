@@ -22,7 +22,7 @@ import { withoutComments } from "./strip-comments";
 
 const FILE = "app/landing-page.tsx";
 /** The files that render `/`'s signed-out page and write mono text. */
-const RENDERED_UNDER_ROOT = [FILE, "components/ScrollStory.tsx"];
+const RENDERED_UNDER_ROOT = [FILE];
 
 function systemMono(sf: ts.SourceFile): string | null {
   let value: string | null = null;

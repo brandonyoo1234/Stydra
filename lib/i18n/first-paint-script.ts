@@ -657,21 +657,15 @@ export const LANDING_FIRST_PAINT_KEYS = [
   "landing.nav.login",
   "landing.nav.getStarted",
   "landing.nav.tryShort",
-  "landing.hero.eyebrow",
   "landing.hero.titleLine1",
   "landing.hero.titleStart",
   "landing.hero.titleHighlight",
   "landing.hero.subtitle",
   "landing.hero.ctaSecondary",
-  "landing.hero.ctaPrimary",
   "landing.hero.reassurance",
+  "growth.proof.attributionSub",
   "example.heroLink",
-  "landing.preview.newPack",
-  "landing.preview.ready",
-  "landing.preview.yourNotes",
-  "landing.preview.notesSample",
-  "landing.badges.generate",
-  "landing.badges.streak",
+  "landing.demo.caption",
 ] as const;
 
 /** What the landing shows for `key` in `locale`, given the dictionary's `value`. */

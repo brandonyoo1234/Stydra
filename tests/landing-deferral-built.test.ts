@@ -106,7 +106,9 @@ export function readHtml(html: string): Reading {
 /** What the served page must hold. Returns the problems, so the hand-written cases below can check the rule itself. */
 export function problems(r: Reading): string[] {
   const found: string[] = [];
-  if (!r.deferred.length) found.push("nothing on / is deferred: the ∫ line lost content-visibility: auto");
+  // Since w69 / has no latin-ext line and no mono text, so neither is required;
+  // the rules below still hold for the next one that comes back.
+  if (!r.deferred.length && latinExt(r.eager).length) found.push("nothing on / is deferred: the latin-ext line lost content-visibility: auto");
   for (const d of r.deferred) {
     const where = `<${d.tag}> "${d.text.trim().slice(0, 30)}"`;
     if (!/^auto \d/.test(d.style["contain-intrinsic-block-size"] ?? ""))
@@ -119,7 +121,6 @@ export function problems(r: Reading): string[] {
   }
   const eager = latinExt(r.eager);
   if (eager.length) found.push(`drawn with the first render, outside any deferred element: ${eager.join("")}`);
-  if (!r.mono.length) found.push("no mono text on / — retire the system-mono checks with it");
   for (const m of r.mono) {
     const where = `<${m.tag} class=mono> "${m.text.trim().slice(0, 30)}"`;
     if (m.fontMono === null) found.push(`${where}: outside the page root, so it is drawn in Geist Mono and fetches it`);
@@ -188,8 +189,5 @@ test("the built / defers what it should, as served, and draws its mono text in t
   if (statSync(BUILT).mtimeMs < newestSource()) return t.skip("the build is older than the source; run `npm run build` first");
   const r = readHtml(readFileSync(BUILT, "utf8"));
   assert.deepEqual(problems(r), []);
-  assert.ok(
-    r.deferred.some((d) => d.text.includes("eˣ²")),
-    "the solver demo's ∫ line is not among the deferred elements — scripts/landing-ink.ts looks for it",
-  );
+  assert.ok(r.eager.includes("Stydra"), "the reader found none of the page's text, so the check above is vacuous");
 });

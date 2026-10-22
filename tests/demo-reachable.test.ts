@@ -148,8 +148,9 @@ test("the homepage offers the demo more than once", () => {
 test("the homepage's glowing buttons open the demo, and signup is the quieter one", () => {
   // activation#0: the demo leads. Emphasis read as markup, which is what a file
   // of text can say about it: every link written as a `btn-glow` goes to /try —
-  // the nav, the hero and the closing call to action — and the hero's and the
-  // closing section's signups are written as `btn-ghost`. The pricing cards
+  // the nav, the hero and the closing call to action — and since w69 the hero
+  // and the closing section hold that one button and no second signup button
+  // beside it (signup is at the demo's end, and in the nav). The pricing cards
   // pick their class from `p.highlight`, so the regex does not reach them: the
   // highlighted plan's button glows by design, and sells a plan, not the demo.
   const code = withoutComments(src("app/landing-page.tsx"));
@@ -159,7 +160,7 @@ test("the homepage's glowing buttons open the demo, and signup is the quieter on
     assert.equal(m[1], '"/try"', `a glowing button leads somewhere other than the demo: ${m[1]}`);
   }
   const ghosts = code.match(/<Link\s+href=\{signupPath\(\)\}\s+className="btn-ghost/g) ?? [];
-  assert.ok(ghosts.length >= 2, "the hero or the closing CTA lost its secondary signup button");
+  assert.equal(ghosts.length, 0, "a second signup button is back beside the hero's or the closing section's one button");
 });
 
 test("the paid plans' buttons remember the plan through signup", () => {

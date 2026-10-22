@@ -38,7 +38,6 @@ import { withoutComments } from "./strip-comments";
 import en from "../lib/i18n/dictionaries/en";
 import { USERNAME_ERRORS } from "../lib/username";
 import { LEVELS, levelKey } from "../lib/gamification";
-import { CAPABILITIES, capabilityKey } from "../lib/comparison";
 import { LANDING_FAQ } from "../lib/faq";
 import { ACHIEVEMENTS } from "../lib/achievements";
 import { bandKey, type Band } from "../lib/quiz-progress";
@@ -116,14 +115,10 @@ const COMPUTED: Record<string, readonly string[] | "*"> = {
   "achievements.${}.title": ACHIEVEMENTS.map((a) => a.id),
   "dashboard.${}": ["loadIncomplete", "loadFailed"], // the union at app/dashboard/page.tsx
   "email.${}": "*", // a whole namespace behind a prefix — lib/reminders.ts's copyFor
-  "landing.comparison.${}": CAPABILITIES.map(capabilityKey),
   // Both surfaces of the landing FAQ build their keys off this one list —
   // tests/faq.test.ts is what says the list is the dictionary's whole run.
   "landing.faq.a${}": LANDING_FAQ.map((f) => String(f.n)),
   "landing.faq.q${}": LANDING_FAQ.map((f) => String(f.n)),
-  "landing.scrollStory.step${}Desc": ["1", "2", "3"],
-  "landing.scrollStory.step${}Title": ["1", "2", "3"],
-  "landing.subjects.s${}": "*", // tests/landing-i18n.test.ts pins the count both ways
   "onboarding.${}": USERNAME_ERRORS,
   "profile.${}": [...LEVELS.map(levelKey), ...USERNAME_ERRORS],
   "quiz.${}": (["excellent", "good", "keep"] satisfies Band[]).map(bandKey),
@@ -171,9 +166,16 @@ const pattern = (shape: string) =>
   );
 
 test("every string in the dictionary is one the app asks for", () => {
+  // components/LocalizedLanding.tsx, the nine translated landings, reads the
+  // dictionary as an object (`const L = dict.landing`, then `L.hero.eyebrow`)
+  // rather than through `t()`, so a key it reads is asked for as `L.<rest>`.
+  const localized = withoutComments(src("components/LocalizedLanding.tsx"));
+  const readByLocalized = (key: string) =>
+    key.startsWith("landing.") && new RegExp(`\\bL\\.${key.slice(8).replace(/\./g, "\\.")}\\b`).test(localized);
   const asked = (key: string) =>
     CODE.includes(`"${key}"`) ||
     CODE.includes(`'${key}'`) ||
+    readByLocalized(key) ||
     Object.keys(COMPUTED).some((shape) => pattern(shape).test(key));
 
   const orphans = leaves(en).filter((key) => !asked(key));
@@ -182,15 +184,4 @@ test("every string in the dictionary is one the app asks for", () => {
     [],
     "nothing renders these — delete them from all ten, or find the screen that lost them",
   );
-});
-
-test("the step rail's three arrays are still three long", () => {
-  // `landing.scrollStory.step${}Title` above says the rail has three steps, and
-  // so does STEP_RANGES: StepItem reads `STEP_RANGES[index].at`, so a fourth
-  // step is a TypeError that takes the whole landing page down with it.
-  const code = withoutComments(src("components/ScrollStory.tsx"));
-  const steps = code.match(/\{ n: "\d\d",/g);
-  const ranges = code.match(/\{ at: \[/g);
-  assert.equal(steps?.length, 3, "STEPS");
-  assert.equal(ranges?.length, 3, "STEP_RANGES");
 });

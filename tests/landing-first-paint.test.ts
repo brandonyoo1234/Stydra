@@ -10,8 +10,8 @@
  * of its own. This pins what a type check cannot see, the way
  * tests/try-first-paint.test.ts does for /try:
  *
- *  - Every translated word the prerendered page shows above the subjects
- *    marquee (the bar, the hero, the demo window's first beat) is marked, and
+ *  - Every translated word the prerendered page shows above `#how` (the
+ *    bar, the hero and the board's caption) is marked, and
  *    the table has exactly the marked keys. One render has no provider, so
  *    `t()` answers with its key and an unmarked word shows up as a key left in
  *    the markup; the other is the English HTML production serves.
@@ -73,10 +73,10 @@ const keysHtml = prerenderHome(false);
 const html = keysHtml.then(() => prerenderHome(true));
 const table = html.then(() => landingFirstPaintTable());
 
-/** The page above the subjects marquee: a phone's first screen and then some. */
+/** The page above "How it works": a phone's first screen and then some. */
 const firstScreen = (markup: string) => {
-  const end = markup.indexOf("marquee-mask");
-  assert.ok(end > 0, "the page has no marquee to stop at");
+  const end = markup.indexOf('id="how"');
+  assert.ok(end > 0, "the page has no #how section to stop at");
   return markup.slice(0, markup.lastIndexOf("<", end));
 };
 
@@ -193,18 +193,20 @@ const heading = (els: El[]) => {
 test("every mark names the word its element shows", async () => {
   const els = elements(await html);
   const text = marked(els, FP_TEXT_ATTR);
-  assert.ok(text.length >= 20, "the page marks almost nothing");
+  // The bar and a one-button hero: about fifteen words, where the old hero
+  // with its demo window had twenty-odd.
+  assert.ok(text.length >= 14, "the page marks almost nothing");
   for (const e of text) {
     assert.equal(e.textContent.trim(), word(DEFAULT_LOCALE, e.getAttribute(FP_TEXT_ATTR)!).trim(), `<${e.tagName.toLowerCase()}> shows another word than its mark`);
     assert.equal(e.children.filter((c) => c.tagName !== "#TEXT").length, 0, `${e.getAttribute(FP_TEXT_ATTR)}'s element has children the script would erase`);
   }
   const labels = marked(els, FP_LABEL_ATTR);
-  assert.deepEqual(labels.map((e) => e.getAttribute(FP_LABEL_ATTR)).sort(), ["landing.hero.eyebrow", "nav.language"]);
+  assert.deepEqual(labels.map((e) => e.getAttribute(FP_LABEL_ATTR)).sort(), ["landing.hero.titleLine1", "nav.language"]);
   for (const e of labels) assert.equal(e.getAttribute("aria-label"), word(DEFAULT_LOCALE, e.getAttribute(FP_LABEL_ATTR)!));
   assert.equal(marked(els, FP_SPLIT_ATTR).length + marked(els, FP_PLACEHOLDER_ATTR).length, 0);
 });
 
-test("every translated word above the marquee is marked, and the table has exactly those keys", async () => {
+test("every translated word above #how is marked, and the table has exactly those keys", async () => {
   const region = elements(firstScreen(await keysHtml));
   assert.ok(region.some((e) => e.tagName === "H1"), "the first screen has no heading");
   const keys = new Set<string>();
@@ -230,12 +232,12 @@ test("every translated word above the marquee is marked, and the table has exact
   assert.deepEqual([...keys].sort(), [...LANDING_FIRST_PAINT_KEYS].sort());
 });
 
-test("nothing below the marquee is marked, so the table carries no word nobody sees first", async () => {
+test("nothing below #how is marked, so the table carries no word nobody sees first", async () => {
   const all = elements(await html);
   const above = new Set(elements(firstScreen(await html)).map(markOf).filter(Boolean));
   for (const e of all) {
     const k = markOf(e);
-    if (k) assert.ok(above.has(k), `${k} is marked below the marquee`);
+    if (k) assert.ok(above.has(k), `${k} is marked below #how`);
   }
 });
 
@@ -299,14 +301,14 @@ test("the script is ES5 and cannot end its own script element", async () => {
 
 test("a translation that is missing, not a string, or names a hole nobody fills stays English", () => {
   const at = (row: Array<string | null>, key: string) => row[(LANDING_FIRST_PAINT_KEYS as readonly string[]).indexOf(key)];
-  const english = { nav: { language: "Language" }, landing: { hero: { titleLine1: "Stop re-reading.", eyebrow: "Notes", subtitle: "Paste" } } };
+  const english = { nav: { language: "Language" }, landing: { hero: { titleLine1: "Stop re-reading.", ctaSecondary: "Try it", subtitle: "Paste" } } };
   const row = landingFirstPaintRow(
-    { nav: { language: "Idioma" }, landing: { hero: { titleLine1: "Deja {count}", eyebrow: { one: "x" }, subtitle: "Pega", reassurance: "Gratis" } } },
+    { nav: { language: "Idioma" }, landing: { hero: { titleLine1: "Deja {count}", ctaSecondary: { one: "x" }, subtitle: "Pega", reassurance: "Gratis" } } },
     english,
     "es",
   );
   assert.equal(at(row, "landing.hero.titleLine1"), null, "a raw {count} would be printed");
-  assert.equal(at(row, "landing.hero.eyebrow"), null);
+  assert.equal(at(row, "landing.hero.ctaSecondary"), null);
   assert.equal(at(row, "landing.hero.titleStart"), null, "a missing key stays English");
   assert.equal(at(row, "landing.hero.reassurance"), null, "a key English lacks is not written");
   assert.equal(at(row, "landing.hero.subtitle"), "Pega");
@@ -331,8 +333,6 @@ test("the landing settles the script's words once the provider is ready, and mar
   assert.doesNotMatch(LANDING, /data-fp/, "the page writes a mark by hand, without suppressHydrationWarning");
   assert.match(LANDING, /<LanguageSelector firstPaint \/>/);
   assert.match(LANDING, /lang=\{ready \? locale : undefined\}\s*\{\.\.\.fpLang\(\)\}/);
-  // The status line changes with the reel; only the first beat is in the HTML.
-  assert.match(LANDING, /\.\.\.\(phase <= 0 \? fpText\("landing\.preview\.ready"\) : \{\}\)/);
   // The signed-in home is not the landing's to mark.
   assert.doesNotMatch(readFileSync(join(ROOT, "app/signed-in-home.tsx"), "utf8"), /fpText|fpLabel|fpLang/);
 });

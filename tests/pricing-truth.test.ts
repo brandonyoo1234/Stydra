@@ -275,7 +275,6 @@ test("the paste-to-pack promise contains nothing only Max can do", () => {
   const flow = [
     en.landing.hero.subtitle,
     en.landing.how.step2Desc,
-    en.landing.scrollStory.step2Desc,
     en.landing.finalCta.subtitle,
   ];
   for (const sentence of flow) {

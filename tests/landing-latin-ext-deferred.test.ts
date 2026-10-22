@@ -88,10 +88,11 @@ function deferredBy(node: ts.Node): Record<string, string> | null {
   return null;
 }
 
-test("the page does write a latin-ext character, so the next test is not vacuous", () => {
-  const found = jsxTexts(src(FILE)).filter((t) => latinExt(t.text).length);
-  assert.ok(found.length >= 1, "no latin-ext text left on / — retire this file with the ∫ line");
-  assert.ok(found.some((t) => t.text.includes("eˣ²")), "the solver demo's integral moved or changed");
+test("the scan reads the page's text and knows a latin-ext character, so the next test is not vacuous", () => {
+  // The solver demo's `∫ 2x · eˣ² dx`, the one latin-ext line / had, went with
+  // w69's calmer page; the rule stays for the next one that comes back.
+  assert.ok(jsxTexts(src(FILE)).length >= 10, "the scan finds almost no text on /");
+  assert.deepEqual(latinExt("∫ 2x · eˣ² dx"), ["ˣ"], "the range check no longer recognises ˣ");
 });
 
 test("every latin-ext text on / waits for its screen, and keeps its box while it waits", () => {

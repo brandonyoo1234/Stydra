@@ -164,54 +164,8 @@ const ko: Dictionary = {
       ctaSecondary: "가입 없이 체험하기",
       reassurance: "무료 요금제 · 카드 등록 불필요",
     },
-    badges: { generate: "생성까지 약 20초", streak: "12일 연속 학습 유지" },
-    /**
-     * The subject marquee. Eighteen keys rather than one delimited string
-     * because the parity test then names the missing one.
-     *
-     * Localised, not translated: `s5` is the foreign language a reader of this
-     * locale is likely studying (English almost everywhere, Spanish in the
-     * English list), and `s17` is exam prep — the MCAT means nothing outside
-     * the US, which is most of the eight locales this page is written for.
-     */
-    subjects: {
-      s1: "생물",
-      s2: "미적분",
-      s3: "유기화학",
-      s4: "세계사",
-      s5: "영어",
-      s6: "물리",
-      s7: "심리학",
-      s8: "경제학",
-      s9: "해부학",
-      s10: "통계학",
-      s11: "법학",
-      s12: "컴퓨터공학",
-      s13: "문학",
-      s14: "신경과학",
-      s15: "철학",
-      s16: "회계",
-      s17: "수능 대비",
-      s18: "미생물학",
-    },
-    preview: {
-      newPack: "stydra — 새 팩",
-      ready: "완료",
-      readingNotes: "필기를 읽는 중…",
-      packGenerated: "팩 생성 완료",
-      yourNotes: "내 필기",
-      notesSample: "프랑스 혁명은 1789년, 프랑스에서 급격한 정치·사회 변화가 시작된 시기로 막을 올렸다…",
-      notesProcessed: "필기 분석 완료 — 팩을 만드는 중",
-      studyGuide: "학습 가이드",
-      flashcards: "플래시카드",
-      packSaved: "팩 저장 완료 — 퀴즈와 복습 일정이 준비됐습니다",
-      step1: "프랑스 혁명의 원인",
-      step2: "주요 사건: 1789–1799",
-      step3: "현대 민주주의에 남긴 영향",
-      c1q: "혁명을 촉발한 것은 무엇인가?", c1a: "재정 위기와 불평등",
-      c2q: "바스티유 습격은 언제였나?", c2a: "1789년 7월 14일",
-      c3q: "루이 16세는 누구인가?", c3a: "프랑스의 마지막 국왕",
-      c4q: "테니스코트의 서약이란?", c4a: "제3신분이 한 맹세",
+    demo: {
+      caption: "튜터의 화이트보드가 한 문제를 단계별로 풀어 갑니다.",
     },
     how: {
       eyebrow: "이용 방법",
@@ -225,25 +179,12 @@ const ko: Dictionary = {
       step3Desc: "간격 반복이 잊어버리기 직전에 각 카드를 다시 꺼내 줍니다. 매일의 복습이 오늘 할 것을 정확히 알려 줍니다.",
     },
     toolkit: {
-      demoWrong: "B) 미토콘드리아가 DNA를 저장한다",
-      demoWhyLabel: "이유:",
-      demoWhy: "카드에는 DNA를 저장하는 것이 핵이라고 되어 있습니다 — 미토콘드리아는 ATP를 만듭니다.",
-      demoHint: "💡 힌트: x²의 도함수는 무엇일까요?",
       eyebrow: "기능",
       title: "여섯 가지 도구, 하나의 시스템. 머리에 남게 만드는 설계.",
       reviewTitle: "스스로 짜이는 매일의 복습",
       reviewDesc: "평가한 카드는 모두 간격 반복으로 다시 일정이 잡힙니다. 앱을 열면 오늘 복습할 카드가 무엇인지 — 모든 과목에 걸쳐 한 번에 — 알려 줍니다.",
-      dueToday: "오늘 복습",
-      duePack1: "유기화학 4장",
-      duePack2: "미시경제",
-      duePack3: "영어 단어",
-      reviewCards: "카드 16장 복습",
       tutorTitle: "내 학습 팩을 아는 튜터",
       tutorDesc: "일반적인 챗봇이 아닙니다 — 내 팩을 읽고, 답만 건네는 대신 거꾸로 질문을 던집니다.",
-      // Sample exchange shown inside the tutor card.
-      demoQ1: "SN2 반응은 왜 1차 탄소를 선호하나요?",
-      demoA1: "뒤쪽에서의 공격을 막는 게 무엇일지 생각해 보세요… 4장 필기에서 입체 장애에 대해 뭐라고 했나요?",
-      demoQ2: "덩치 큰 작용기가 길을 막으니까 — 1차가 열려 있는 거군요!",
       quizTitle: "설명해 주는 퀴즈",
       quizDesc: "문제를 틀리면 그 이유를 바로 설명합니다 — 일반적인 정답 풀이가 아니라 내 카드에서 끌어옵니다.",
       solverTitle: "힌트를 먼저 주는 사진 풀이",
@@ -266,49 +207,6 @@ const ko: Dictionary = {
       row3Title: "시험 준비 계획을 세워 줍니다",
       row3Body: "시험 날짜를 입력하면 실제 진도와 약점에 맞춘 하루 단위 일정을 받습니다.",
       row3Them: "대부분의 앱은 콘텐츠만 만들고 계획은 사용자에게 맡깁니다.",
-    },
-    scrollStory: {
-      title: "필기가 시스템이 되는 과정을 보세요.",
-      step1Title: "무엇이든 붙여 넣기", step1Desc: "필기, PDF, 유튜브 강의 — 다듬지 않은 그대로 넣으세요.",
-      step2Title: "시스템이 됩니다", step2Desc: "플래시카드와 학습 가이드, 퀴즈가 몇 초 만에 스스로 만들어집니다.",
-      step3Title: "남을 때까지 복습", step3Desc: "간격 반복이 잊어버리기 직전에 각 카드를 다시 꺼내 줍니다.",
-      notesFile: "내 필기 — bio_lecture_07.txt",
-      chipYt: "강의 녹음",
-      reading: "필기를 읽는 중…", building: "팩을 만드는 중…", scheduled: "복습 일정 완료",
-      studyGuide: "학습 가이드", dueToday: "오늘 복습", reviewCards: "카드 16장 복습",
-      streak12: "12일 연속", examReady: "시험 준비 완료 — 놓치는 것 없이",
-      rev1: "세포 호흡", rev2: "광합성", rev3: "효소",
-      c1q: "세포의 발전소는 무엇인가?", c1a: "미토콘드리아",
-      c2q: "해당과정은 어디에서 일어나는가?", c2a: "세포질",
-      c3q: "명반응의 산물은?", c3a: "ATP + NADPH",
-      c4q: "화학삼투란 무엇인가?", c4a: "H+ 기울기가 ATP 합성효소를 돌린다",
-      keepScrolling: "계속 스크롤하세요",
-    },
-    comparison: {
-      eyebrow: "나란히 비교", title: "Stydra가 실제로 다른 지점.",
-      note: "2026년 8~9월 기준으로 공개된 기능을 비교했습니다. 각 서비스는 계속 바뀌므로 최신 정보는 해당 사이트에서 확인하세요.",
-      capability: "기능",
-      // What each cell's tick or dash says, for a reader who gets no pixels.
-      // The mark is the entire content of the cell, so without these the whole
-      // table is ten rows of a feature name and four cells that say nothing.
-      // Read after the row and column headers — "Anki, Spaced repetition, Yes".
-      has: "있음", lacks: "없음",
-      // Row labels only. Who has what is in lib/comparison.ts, with the date
-      // and URL each claim was read from — these used to be booleans sitting
-      // next to the text, and they said Anki has no spaced repetition.
-      // Rows 1-4 are honest parity: pretending competitors lack the basics
-      // reads as a lie and costs more trust than it wins. Rows 5-10 are the
-      // genuine differentiators, all of which are built in this repo.
-      r1: "내 자료로 만드는 노트·플래시카드·퀴즈",
-      r2: "간격 반복 일정 관리",
-      r3: "공부하는 내용에 대한 AI 대화",
-      r4: "공부하는 내용의 오디오 요약",
-      r5: "백지 인출 채점 — 기억해서 쓰면 AI가 채점",
-      r6: "틀린 답이 왜 틀렸는지 설명",
-      r7: "틀린 카드로 만드는 약점 집중 세션",
-      r8: "풀기 전에 힌트를 주는 사진 문제 풀이",
-      r9: "실시간 음성 튜터 대화",
-      r10: "시험 날짜로 짜는 학습 계획",
     },
     pricing: {
       eyebrow: "요금제",
@@ -1896,19 +1794,8 @@ const ko: Dictionary = {
       cta: "내 라이브러리에 저장",
     },
     proof: {
-      eyebrow: "왜 효과가 있나",
-      title: "필기를 다시 읽는 것은 공부가 아닙니다.",
-      statement: "본 적 있다는 느낌은 안다는 느낌과 비슷하지만 같지 않습니다. 성적을 확실히 끌어올리는 것은 답을 내 머리에서 꺼내 보고, 어디서 어긋났는지 정확히 듣고, 며칠 뒤 그 빈틈을 다시 마주하는 일입니다. 이 순환이 제품의 전부이고, 나머지 기능은 모두 이것을 위해 있습니다.",
-      attribution: "마케팅 문구가 아니라 방법입니다",
       attributionSub: "인출 연습과 간격 반복이 기본으로 들어 있습니다",
-      c1Title: "기억해서 말해 보기",
-      c1Body: "인출 모드는 답을 보기 전에 내 말로 적게 합니다. AI가 실제로 맞힌 부분을 표시해 주니, 너무 빨리 뒤집은 카드에 고개만 끄덕이는 일이 없어집니다.",
-      c2Title: "왜 틀렸는지 알기",
-      c2Body: "퀴즈를 틀리면 Stydra가 일반적인 정의가 아니라 내 팩의 카드를 써서 무엇을 잘못 이해했는지 짚어 줍니다.",
-      c3Title: "약점과 다시 마주하기",
-      c3Body: "모든 평가가 간격 반복에 반영되어 헤맸던 카드는 때가 되면 다시 돌아오고, 약점 세션은 그것만 골라 훈련시킵니다.",
       honest: "Stydra는 이제 막 시작한 서비스라, 이 페이지에 지어낸 별 다섯 개 후기는 없습니다. 내 필기로 직접 써 보고 판단해 주세요.",
-      honestCta: "무료로 체험 — 계정 없이",
     },
   },
   /**

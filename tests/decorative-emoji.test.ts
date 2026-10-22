@@ -399,10 +399,8 @@ test("the glyphs that carried meaning have words beside them", () => {
   // 🔒 was the only difference between a locked achievement and an earned one.
   has("app/dashboard/page.tsx", "common.locked");
   has("app/profile/page.tsx", "common.locked");
-  // ✕ and a red tint were the whole of "this quiz answer is the wrong one" in
-  // the landing page's demo card. It borrows the quiz's own word rather than
-  // spending a tenth translation of "Incorrect".
-  has("app/landing-page.tsx", "quiz.answerWrong");
+  // (The landing's demo quiz card, whose ✕ borrowed quiz.answerWrong, went
+  // with w69's calmer page.)
 });
 
 test("no picture reaches a screen reader unnamed", () => {

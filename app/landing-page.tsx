@@ -4,18 +4,15 @@ import { loadSupabase } from "@/lib/supabase-lazy";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import {
   addressCarriesSignIn,
   authAttrFor,
   authHint,
-  readerBeforeAsking,
-  readerNow,
   subscribeAuthHint,
 } from "@/lib/auth-hint";
-import { heroHeld } from "@/lib/hero-hold";
 import {
   STANDALONE_SIGNED_OUT_HOLD_CSS,
   isStandalone,
@@ -32,14 +29,10 @@ import { fpLabel, fpLang, fpText, settleFirstPaint } from "@/lib/i18n/first-pain
 import { NavLogo } from "@/components/NavLogo";
 import { LegalLinks, SupportContact } from "@/components/PublicFooter";
 import { LocaleLinks } from "@/components/LocaleLinks";
-import { ScrollStory } from "@/components/ScrollStory";
-import { startDrawing, useMotionKit } from "@/components/still-motion";
 import { useScrolled } from "@/lib/use-scrolled";
 import { useFunnelOnce } from "@/lib/use-funnel";
-import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
 import { LANDING_FAQ } from "@/lib/faq";
-import { playReel, REEL_BEATS, REEL_END, type ReelFrame } from "@/lib/preview-reel";
-import { reelGate } from "@/lib/reel-gate";
+import { LANDING_BOARD } from "@/lib/landing-board";
 import { Icon, type IconName } from "@/components/Icon";
 import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
@@ -112,7 +105,6 @@ if (typeof window !== "undefined" && authHint() === "in") {
   void import("@/lib/home-reads").catch(() => {});
 }
 
-const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 const LINE = `1px solid ${S.border}`;
 /**
@@ -153,327 +145,58 @@ const LINE = `1px solid ${S.border}`;
  * tests/landing-system-mono.test.ts.
  */
 const SYSTEM_MONO = 'Menlo, ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace';
-const EASE = [0.16, 1, 0.3, 1] as const;
 
 type TFn = (key: string, vars?: Record<string, string | number>) => string;
 
-/**
- * The page is one column of sections, each a 4/8 split: the heading and one
- * lede on the left, the material on the right. No kicker above the heading,
- * no numeral, no icon in a box. The heading is the label.
- */
-function SectionHead({ title, lede, children }: { title: string; lede?: string; children?: ReactNode }) {
+/** A section heading: one line, no kicker, no icon in a box. */
+function SectionHead({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="lg:col-span-4">
-      <h2 className="font-display text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
+    <div>
+      <h2 className="font-display text-[1.75rem] font-bold leading-[1.1] sm:text-[2.25rem]" style={{ color: S.text }}>
         {title}
       </h2>
-      {lede && (
-        <p className="mt-4 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
-          {lede}
-        </p>
-      )}
       {children}
     </div>
   );
 }
 
 /**
- * A picture of the product doing the one thing the page promises: notes go in
- * on the left, a pack comes out on the right. It plays on a loop driven by
- * lib/preview-reel.ts and is hidden from assistive tech as a whole, because
- * it is an illustration and not a control.
+ * The tutor's real whiteboard, playing a fixed sample (lib/landing-board.ts):
+ * the same component /voice-tutor draws a reply on, so what the page shows is
+ * what a student gets, and no model is asked for anything.
+ *
+ * Loaded when the box nears the screen, not with the page: the board's chunk
+ * is not in the first load of `/` (tests/first-load-budget.test.ts), and on a
+ * phone the box is below the first screen, so it starts drawing when the
+ * reader gets there rather than finishing unseen. The box keeps the board's
+ * size reserved before and after (the board is about 4:3 tall plus its
+ * controls row), so nothing below it moves when it arrives.
  */
-function AppPreview({ settled }: { settled: boolean | null }) {
-  const { t } = useI18n();
-  // Whether storage holds a token: the guess the stylesheet hides this page on.
-  // Through the store, so the server and the first client render agree.
-  const reader = useSyncExternalStore(subscribeAuthHint, readerNow, readerBeforeAsking);
-  const [{ phase, stepCount, cardCount }, setFrame] = useState<ReelFrame>(REEL_BEATS[0].frame);
-  // The reel hands over a frame thirteen times every nine seconds for as long
-  // as the page is open, and this window is on the first screen of a page some
-  // 13,000 px long: read down to the pricing or the footer and it was still
-  // re-rendering, with Framer animating it, far above the screen. The frames go
-  // through lib/reel-gate.ts now, which lets them reach the state only while
-  // any of the window is in view and hands over the one it held back the moment
-  // it returns. `show` is what the reel is given, below; an effect event because
-  // that is the one function the effect may use without listing, and `[K]` there
-  // has to stay the only thing that restarts the reel.
-  const [gate] = useState(() => reelGate(setFrame));
-  const show = useEffectEvent((frame: ReelFrame) => gate.show(frame));
-  // A ref callback and not an effect on a ref: the still kit's window and the
-  // live kit's are two elements, because `K.Config` changes type when `motion`
-  // arrives and everything under it is mounted again. An observer set up once
-  // would be left watching the one that was taken out of the page, which is
-  // never in view, and the reel would not play at all.
-  const panel = useCallback(
-    (el: HTMLDivElement | null) => {
-      // No observer, no report: the gate stays open and the reel plays as it did.
-      if (!el || typeof IntersectionObserver === "undefined") return;
-      const io = new IntersectionObserver((entries) => gate.seen(entries[entries.length - 1].isIntersecting));
-      io.observe(el);
-      return () => io.disconnect();
-    },
-    [gate],
-  );
-  // The window is drawn with the still kit until `motion` has arrived, which is
-  // after the page's links work rather than before them — see
-  // components/still-motion.tsx. The still kit draws the reel's first beat,
-  // so when `motion` arrives nobody sees the swap. When it settles instead
-  // (reduced motion, or a chunk that failed or stalled) the swap is seen: the
-  // window jumps from that first beat straight to the reel's last frame, below.
-  //
-  // Held, with nothing fetched, for as long as this window is on a page hidden
-  // from a returning student — see lib/hero-hold.ts. Let go of, it loads or
-  // settles as it would have on mount, with the wait counted from then.
-  const K = useMotionKit(heroHeld(settled, reader));
-  // The panel used to keep its own timers, which is how it came to be the one
-  // piece of motion on this page that never asked. `K.Config` below covers
-  // what Framer animates; a loop rewriting state every nine seconds isn't that,
-  // so a visitor with reduced motion turned on had no way to stop the hero
-  // restarting itself for as long as they stayed. The schedule and the question
-  // both live in lib/preview-reel.ts now, which is why there is nothing to pass
-  // here — see its header. It starts once the live kit is in, so the first
-  // change of beat is one that animates rather than a jump cut on the still one.
-  // When the kit settles instead — reduced motion, or a `motion` download that
-  // failed or stalled — the window goes straight to the finished pack, which is
-  // the reel's own last frame: waiting on the chunk used to leave it blank.
-  useEffect(() => startDrawing(K, () => playReel({ show }), () => show(REEL_END)), [K]);
+const TutorBoard = dynamic(() => import("@/components/TutorBoard"), { ssr: false });
 
-  const steps = [t("landing.preview.step1"), t("landing.preview.step2"), t("landing.preview.step3")];
-  const cards = [
-    { q: t("landing.preview.c1q"), a: t("landing.preview.c1a") },
-    { q: t("landing.preview.c2q"), a: t("landing.preview.c2a") },
-    { q: t("landing.preview.c3q"), a: t("landing.preview.c3a") },
-    { q: t("landing.preview.c4q"), a: t("landing.preview.c4a") },
-  ];
-  const statusLabel =
-    phase <= 0
-      ? t("landing.preview.ready")
-      : phase === 1
-        ? t("landing.preview.readingNotes")
-        : t("landing.preview.packGenerated");
-  const dot = phase >= 2 ? S.primary : phase === 1 ? S.accent : S.muted;
-  const enter = { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } };
-
+function LandingBoard() {
+  const [near, setNear] = useState(false);
+  const box = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNear(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <K.Config reducedMotion="user" transition={{ duration: 0.24, ease: EASE }}>
-      <div ref={panel} aria-hidden className="overflow-hidden" style={{ background: S.surface, border: LINE, borderRadius: "var(--r-panel)" }}>
-        <div
-          className="mono flex items-center justify-between px-4 py-2.5 text-[11px]"
-          style={{ borderBottom: LINE, color: S.muted }}
-        >
-          <span {...fpText("landing.preview.newPack")}>{t("landing.preview.newPack")}</span>
-          <span className="inline-flex items-center gap-1.5" style={{ color: phase >= 2 ? S.primary : S.muted }}>
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: dot }} />
-            {/* Its own span for the first-paint script, which marks only the
-                first beat: that is the one in the HTML. */}
-            <span {...(phase <= 0 ? fpText("landing.preview.ready") : {})}>{statusLabel}</span>
-          </span>
-        </div>
-        <div className="grid sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" style={{ minHeight: "22rem" }}>
-          <div className="border-b p-4 sm:border-b-0 sm:border-r sm:p-5" style={{ borderColor: S.border }}>
-            <p className="label" {...fpText("landing.preview.yourNotes")}>{t("landing.preview.yourNotes")}</p>
-            <p className="mt-2 text-[13px] leading-relaxed" style={{ color: phase === 1 ? S.muted : S.text }} {...fpText("landing.preview.notesSample")}>
-              {t("landing.preview.notesSample")}
-            </p>
-            <div className="mt-3 space-y-1.5">
-              {[92, 78, 85, 60].map((w) => (
-                <div key={w} className="h-2 rounded-full" style={{ width: `${w}%`, background: S.border }} />
-              ))}
-            </div>
-            <K.Presence>
-              {phase === 1 && (
-                <K.P
-                  key="processed"
-                  {...enter}
-                  className="mt-4 inline-flex items-center gap-1.5 text-[11px]"
-                  style={{ color: S.primary }}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: S.primary }} />
-                  {t("landing.preview.notesProcessed")}
-                </K.P>
-              )}
-            </K.Presence>
-          </div>
-          <div className="p-4 sm:p-5">
-            <K.Presence mode="wait">
-              {phase < 2 ? (
-                <K.Div key="waiting" {...enter} className="space-y-2.5">
-                  <div className="h-3 w-24 rounded-full" style={{ background: S.border }} />
-                  {[100, 88, 94, 70, 82].map((w) => (
-                    <div key={w} className="h-2 rounded-full" style={{ width: `${w}%`, background: S.border }} />
-                  ))}
-                </K.Div>
-              ) : phase === 2 ? (
-                <K.Div key="guide" {...enter}>
-                  <p className="label">{t("landing.preview.studyGuide")}</p>
-                  <ol className="rows mt-2" style={{ borderTop: LINE, borderBottom: LINE }}>
-                    {steps.slice(0, stepCount).map((step, i) => (
-                      <K.Li
-                        key={step}
-                        {...enter}
-                        className="flex items-baseline gap-3 py-2.5 text-[13px]"
-                        style={{ color: S.text }}
-                      >
-                        <span className="mono tnum text-[11px]" style={{ color: S.primary }}>
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
-                        {step}
-                      </K.Li>
-                    ))}
-                  </ol>
-                </K.Div>
-              ) : (
-                <K.Div key="cards" {...enter}>
-                  <p className="label">{t("landing.preview.flashcards")}</p>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    {cards.slice(0, cardCount).map((card) => (
-                      <K.Div
-                        key={card.q}
-                        {...enter}
-                        className="rounded-lg p-3"
-                        style={{ background: S.bg, border: LINE }}
-                      >
-                        <p className="text-[12px] font-medium leading-snug" style={{ color: S.text }}>
-                          {card.q}
-                        </p>
-                        <p className="mt-1.5 text-[11px] leading-snug" style={{ color: S.muted }}>
-                          {card.a}
-                        </p>
-                      </K.Div>
-                    ))}
-                  </div>
-                  {cardCount >= 4 && (
-                    <K.P
-                      key="saved"
-                      {...enter}
-                      className="mt-3 inline-flex items-center gap-1.5 text-[11px]"
-                      style={{ color: S.primary }}
-                    >
-                      <Icon name="check" aria-hidden size={12} weight={2.25} />
-                      {t("landing.preview.packSaved")}
-                    </K.P>
-                  )}
-                </K.Div>
-              )}
-            </K.Presence>
-          </div>
-        </div>
-      </div>
-    </K.Config>
-  );
-}
-
-function ComparisonTable() {
-  const { t } = useI18n();
-  const Cell = ({ on, hero }: { on: boolean; hero?: boolean }) => (
-    <td className="px-4 py-3.5 text-center" style={hero ? { background: TINT } : undefined}>
-      {on ? (
-        <Icon
-          name="check"
-          weight={2.25}
-          aria-hidden
-          size={16}
-          color={hero ? "var(--primary)" : "var(--accent)"}
-          style={{ display: "inline" }}
-        />
-      ) : (
-        // No fade. This mark is the whole content of the cell — it is what
-        // says the competitor does not have the row — and at 0.5 it sat at
-        // 2.25:1 where WCAG 1.4.11 asks 3:1 of a graphic that carries meaning.
-        <Icon name="minus" aria-hidden size={14} color="var(--muted)" style={{ display: "inline" }} />
-      )}
-      {/* The mark being the whole content of the cell cuts both ways: it is
-          also the whole content for a reader who gets no pixels, and an <svg>
-          with no name is nothing at all. Every one of these cells read as
-          empty, so the table that exists to say how Stydra differs said, to a
-          screen reader, only that ten features exist. */}
-      <span className="sr-only">{t(on ? "landing.comparison.has" : "landing.comparison.lacks")}</span>
-    </td>
-  );
-  return (
-    <div className="relative rounded-xl overflow-x-auto" tabIndex={0} style={{ border: LINE }}>
-      <table className="w-full min-w-[560px] text-sm">
-        <caption className="sr-only">{t("landing.comparison.title")}</caption>
-        <thead>
-          <tr style={{ borderBottom: LINE }}>
-            <th scope="col" className="label px-4 py-3 text-left">
-              {t("landing.comparison.capability")}
-            </th>
-            <th scope="col" className="px-4 py-3 text-center text-sm font-semibold" style={{ background: TINT, color: S.primary }}>
-              Stydra
-            </th>
-            {RIVALS.map((rival) => (
-              <th key={rival.name} scope="col" className="label px-4 py-3 text-center">
-                {rival.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="rows">
-          {CAPABILITIES.map((capability) => (
-            <tr key={capability}>
-              <th scope="row" className="px-4 py-3.5 text-left font-medium" style={{ color: S.text }}>
-                {t(`landing.comparison.${capabilityKey(capability)}`)}
-              </th>
-              <Cell on hero />
-              {RIVALS.map((rival) => (
-                <Cell key={rival.name} on={rivalHas(rival, capability)} />
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Tool({ icon, title, desc, children }: { icon: IconName; title: string; desc: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-6 py-9 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-12">
-      <div className="max-w-[var(--measure)]">
-        <h3 className="flex items-center gap-2.5 text-lg font-semibold" style={{ color: S.text }}>
-          <Icon name={icon} aria-hidden size={18} color="var(--primary)" />
-          {title}
-        </h3>
-        <p className="mt-2 text-[15px] leading-relaxed" style={{ color: S.prose }}>
-          {desc}
-        </p>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function DiffRow({ title, body, them }: { title: string; body: string; them: string }) {
-  return (
-    <div className="grid gap-3 py-7 sm:grid-cols-[minmax(0,1fr)_16rem] sm:gap-10">
-      <div>
-        <h3 className="text-lg font-semibold" style={{ color: S.text }}>
-          {title}
-        </h3>
-        <p className="mt-2 max-w-[var(--measure)] text-[15px] leading-relaxed" style={{ color: S.prose }}>
-          {body}
-        </p>
-      </div>
-      <p className="flex items-start gap-2 text-sm leading-relaxed sm:pt-1" style={{ color: S.muted }}>
-        <Icon name="minus" aria-hidden size={14} className="mt-1 shrink-0" />
-        {them}
-      </p>
-    </div>
-  );
-}
-
-function ProofColumn({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="pt-5" style={{ borderTop: LINE }}>
-      <h3 className="text-base font-semibold" style={{ color: S.text }}>
-        {title}
-      </h3>
-      <p className="mt-2 text-sm leading-relaxed" style={{ color: S.prose }}>
-        {body}
-      </p>
+    <div ref={box} data-landing-board="" className="mx-auto w-full max-w-[340px]" style={{ aspectRatio: "9 / 14" }}>
+      {near && <TutorBoard raw={LANDING_BOARD} newest speech={null} />}
     </div>
   );
 }
@@ -576,8 +299,6 @@ const buildPlans = (t: TFn) => [
 
 const buildFaqs = (t: TFn) => LANDING_FAQ.map((f) => ({ q: t(f.qKey), a: t(f.aKey) }));
 
-const buildSubjects = (t: TFn) => Array.from({ length: 18 }, (_, i) => t(`landing.subjects.s${i + 1}`));
-
 export default function Home() {
   const { t, locale, ready } = useI18n();
   // The words app/page.tsx's first-paint script wrote go back to English if
@@ -588,11 +309,18 @@ export default function Home() {
   }, [ready, locale]);
   const plans = buildPlans(t);
   const faqs = buildFaqs(t);
-  const subjects = buildSubjects(t);
-  const howSteps: { icon: IconName; title: string; desc: string }[] = [
-    { icon: "doc", title: t("landing.how.step1Title"), desc: t("landing.how.step1Desc") },
-    { icon: "bolt", title: t("landing.how.step2Title"), desc: t("landing.how.step2Desc") },
-    { icon: "calendar", title: t("landing.how.step3Title"), desc: t("landing.how.step3Desc") },
+  const howSteps = [
+    { title: t("landing.how.step1Title"), desc: t("landing.how.step1Desc") },
+    { title: t("landing.how.step2Title"), desc: t("landing.how.step2Desc") },
+    { title: t("landing.how.step3Title"), desc: t("landing.how.step3Desc") },
+  ];
+  const tools: { icon: IconName; title: string; desc: string }[] = [
+    { icon: "chat", title: t("landing.toolkit.tutorTitle"), desc: t("landing.toolkit.tutorDesc") },
+    { icon: "calendar", title: t("landing.toolkit.reviewTitle"), desc: t("landing.toolkit.reviewDesc") },
+    { icon: "quiz", title: t("landing.toolkit.quizTitle"), desc: t("landing.toolkit.quizDesc") },
+    { icon: "camera", title: t("landing.toolkit.solverTitle"), desc: t("landing.toolkit.solverDesc") },
+    { icon: "headphones", title: t("landing.toolkit.audioTitle"), desc: t("landing.toolkit.audioDesc") },
+    { icon: "target", title: t("landing.toolkit.weakspotsTitle"), desc: t("landing.toolkit.weakspotsDesc") },
   ];
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [user, setUser] = useState<{ id: string; email: string | null; createdAt: string | null } | null>(null);
@@ -1020,14 +748,15 @@ export default function Home() {
       </nav>
 
       <main id="main" tabIndex={-1}>
-        <section aria-label={t("landing.hero.eyebrow")} {...fpLabel("landing.hero.eyebrow")} className="mx-auto max-w-6xl px-6 pb-16 pt-12 sm:pb-24 sm:pt-20">
+        {/* One headline, one button. The button is the demo: a stranger from a
+            video sees the product work on their own notes before anyone asks
+            for an email (tests/demo-reachable.test.ts). Signup is one tap
+            further on, at the end of the demo, and in the header's Log in. */}
+        <section aria-label={t("landing.hero.titleLine1")} {...fpLabel("landing.hero.titleLine1")} className="mx-auto max-w-6xl px-6 pb-14 pt-8 sm:pb-20 sm:pt-16">
           <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-            <div className="lg:col-span-6">
-              <p className="mb-4 text-sm font-semibold" style={{ color: S.primary }} {...fpText("landing.hero.eyebrow")}>
-                {t("landing.hero.eyebrow")}
-              </p>
+            <div className="lg:col-span-7">
               <h1
-                className="font-display text-[2.5rem] font-bold leading-[1.04] sm:text-5xl lg:text-[3.5rem]"
+                className="font-display text-[2.25rem] font-bold leading-[1.06] sm:text-5xl lg:text-[3.25rem]"
                 style={{ color: S.text }}
               >
                 {/* Each part in its own span, so the first-paint script can
@@ -1035,375 +764,103 @@ export default function Home() {
                 <span {...fpText("landing.hero.titleLine1")}>{t("landing.hero.titleLine1")}</span>
                 <br />
                 <span {...fpText("landing.hero.titleStart")}>{t("landing.hero.titleStart")}</span>
-                <span style={{ color: S.primary }} {...fpText("landing.hero.titleHighlight")}>{t("landing.hero.titleHighlight")}</span>
+                <span {...fpText("landing.hero.titleHighlight")}>{t("landing.hero.titleHighlight")}</span>
               </h1>
-              <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }} {...fpText("landing.hero.subtitle")}>
+              <p className="mt-5 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }} {...fpText("landing.hero.subtitle")}>
                 {t("landing.hero.subtitle")}
               </p>
-              {/* The demo leads and signup follows: a stranger sees the
-                  product work on their own notes before being asked for an
-                  email. tests/demo-reachable.test.ts holds both buttons here. */}
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-7">
                 <Link
                   href="/try"
-                  className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base"
+                  className="btn-glow inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 text-base sm:w-auto"
                 >
                   <span {...fpText("landing.hero.ctaSecondary")}>{t("landing.hero.ctaSecondary")}</span>
                   <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
                 </Link>
-                <Link
-                  href={signupPath()}
-                  className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base"
-                  {...fpText("landing.hero.ctaPrimary")}
-                >
-                  {t("landing.hero.ctaPrimary")}
-                </Link>
               </div>
-              <p className="mt-4 text-sm" style={{ color: S.muted }} {...fpText("landing.hero.reassurance")}>
+              <p className="mt-3 text-sm" style={{ color: S.muted }} {...fpText("landing.hero.reassurance")}>
                 {t("landing.hero.reassurance")}
               </p>
-              {/* The third road out of the hero, and deliberately the quiet
-                  one: a text link, not a third button. It is for the visitor
-                  who won't paste anything until they've seen what comes back —
-                  the only one of the three who is asked for nothing at all, not
-                  even notes. See app/example/page.tsx. */}
-              <p className="mt-2 text-sm">
-                <Link href="/example" className="underline underline-offset-4" style={{ color: S.muted }} {...fpText("example.heroLink")}>
+              {/* The proof, said plainly: the method, not a review. Stydra is
+                  new and quotes nobody it cannot name. */}
+              <p className="mt-6 flex items-center gap-2 text-sm" style={{ color: S.prose }}>
+                <Icon name="check" aria-hidden size={15} weight={2.25} color="var(--primary)" className="shrink-0" />
+                <span {...fpText("growth.proof.attributionSub")}>{t("growth.proof.attributionSub")}</span>
+              </p>
+              {/* The quiet road, for the visitor who won't paste anything until
+                  they've seen what comes back. A text link, not a second
+                  button. See app/example/page.tsx. */}
+              <p className="mt-1 text-sm">
+                <Link href="/example" className="inline-flex min-h-11 items-center underline underline-offset-4" style={{ color: S.muted }} {...fpText("example.heroLink")}>
                   {t("example.heroLink")}
                 </Link>
               </p>
             </div>
-            <div className="lg:col-span-6">
-              <AppPreview settled={loggedIn} />
-              <p className="tnum mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs" style={{ color: S.muted }}>
-                <span className="inline-flex items-center gap-1.5">
-                  <Icon name="clock" aria-hidden size={13} />
-                  <span {...fpText("landing.badges.generate")}>{t("landing.badges.generate")}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Icon name="flame" aria-hidden size={13} />
-                  <span {...fpText("landing.badges.streak")}>{t("landing.badges.streak")}</span>
-                </span>
-              </p>
-            </div>
+            <figure className="lg:col-span-5">
+              <LandingBoard />
+              <figcaption className="mx-auto mt-3 max-w-[340px] text-center text-sm" style={{ color: S.muted }} {...fpText("landing.demo.caption")}>
+                {t("landing.demo.caption")}
+              </figcaption>
+            </figure>
           </div>
         </section>
 
-        <div aria-hidden className="marquee-mask overflow-hidden" style={{ borderTop: LINE, borderBottom: LINE }}>
-          <div className="flex w-max gap-10 whitespace-nowrap py-3" style={{ animation: "marqueeX 60s linear infinite" }}>
-            {[...subjects, ...subjects].map((subject, i) => (
-              <span key={i} className="text-sm" style={{ color: S.muted }}>
-                {subject}
-              </span>
+        {/* `id="how"` for the header's and the footer's links. Three steps,
+            in plain words. */}
+        <section id="how" aria-label={t("landing.how.eyebrow")} className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14 sm:py-20" style={{ borderTop: LINE }}>
+          <SectionHead title={t("landing.how.eyebrow")} />
+          <ol className="mt-8 grid gap-8 sm:grid-cols-3">
+            {howSteps.map((step, i) => (
+              <li key={step.title}>
+                <span className="font-display text-sm font-bold tnum" style={{ color: S.primary }}>
+                  {i + 1}
+                </span>
+                <h3 className="mt-1 text-lg font-semibold" style={{ color: S.text }}>
+                  {step.title}
+                </h3>
+                <p className="mt-2 max-w-[var(--measure)] text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                  {step.desc}
+                </p>
+              </li>
             ))}
-          </div>
-        </div>
-
-        {/* `id="how"` is on this wrapper because it is the only thing here
-            that is in the layout at every width. Both of the things inside it
-            are conditional: the scrubbed story is `display:none` below 1024px
-            and under reduced motion, and the rows are `display:none` from
-            1024px up unless reduced motion is on. The footer's "How it works"
-            link is shown at every width, so an anchor on either one is dead for the
-            half of the visitors reading at the other breakpoint — they tap it,
-            the URL gains `#how`, and the page does not move. Smooth scrolling
-            means there isn't even a jump to explain it. An element with no box
-            is not somewhere a browser can scroll to; a section always has one.
-
-            The eyebrow string is the section's accessible name now rather than
-            a line of tracked capitals above the heading. It still names the
-            section for a screen reader, and every other section on this page
-            gives its own eyebrow the same job. */}
-        <section id="how" aria-label={t("landing.how.eyebrow")} className="scroll-mt-20">
-          {/* Reduced motion is answered in CSS rather than in a hook. The hook
-              reads the setting only in the browser, so the server always sent
-              the scroll story and hydration tore it out again for exactly the
-              visitors who had asked for less happening on screen; a media
-              query is right in the first frame. It also means the story never
-              has a box for them, which is what keeps it from fetching `motion`
-              at all — see components/ScrollStory.tsx. */}
-          <div id="how-desktop" className="relative z-10 hidden lg:block lg:motion-reduce:hidden">
-            <ScrollStory />
-          </div>
-          <div className="rise mx-auto max-w-6xl px-6 py-20 sm:py-24 lg:hidden lg:motion-reduce:block">
-            <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-              <SectionHead title={t("landing.how.title")} lede={t("landing.how.desc")} />
-              <ol className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
-                {howSteps.map((step, i) => (
-                  <li key={step.icon} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-4 py-6">
-                    <span className="mono tnum pt-1.5 text-xs" style={{ color: S.primary }}>
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <div>
-                      <h3 className="flex items-center gap-2 text-lg font-semibold" style={{ color: S.text }}>
-                        <Icon name={step.icon} aria-hidden size={18} color="var(--primary)" />
-                        {step.title}
-                      </h3>
-                      <p className="mt-2 max-w-[var(--measure)] text-[15px] leading-relaxed" style={{ color: S.prose }}>
-                        {step.desc}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
+          </ol>
         </section>
 
         <section
           id="toolkit"
           aria-label={t("landing.toolkit.eyebrow")}
-          className="rise mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24"
+          className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14 sm:py-20"
+          style={{ borderTop: LINE }}
         >
-          <h2 className="font-display max-w-[16em] text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
-            {t("landing.toolkit.title")}
-          </h2>
-          <div className="rows mt-10" style={{ borderTop: LINE, borderBottom: LINE }}>
-            <Tool icon="calendar" title={t("landing.toolkit.reviewTitle")} desc={t("landing.toolkit.reviewDesc")}>
-              <div aria-hidden className="rounded-xl p-4 w-full sm:w-56 shrink-0" style={{ background: S.surface, border: LINE }}>
-                <p className="label">{t("landing.toolkit.dueToday")}</p>
-                <ul className="rows mt-2 text-[12px]" style={{ color: S.text }}>
-                  <li className="flex items-center justify-between py-1.5">
-                    <span>{t("landing.toolkit.duePack1")}</span>
-                    <span className="mono tnum" style={{ color: S.muted }}>
-                      8
-                    </span>
-                  </li>
-                  <li className="flex items-center justify-between py-1.5">
-                    <span>{t("landing.toolkit.duePack2")}</span>
-                    <span className="mono tnum" style={{ color: S.muted }}>
-                      5
-                    </span>
-                  </li>
-                  <li className="flex items-center justify-between py-1.5">
-                    <span>{t("landing.toolkit.duePack3")}</span>
-                    <span className="mono tnum" style={{ color: S.muted }}>
-                      3
-                    </span>
-                  </li>
-                </ul>
-                <div
-                  className="mt-3 flex items-center justify-between rounded-lg px-3 py-2 text-[12px] font-semibold"
-                  style={{ background: S.primary, color: S.primaryDark }}
-                >
-                  {t("landing.toolkit.reviewCards")}
-                  <Icon name="arrowRight" aria-hidden size={12} weight={2.25} />
-                </div>
-              </div>
-            </Tool>
-            <Tool icon="chat" title={t("landing.toolkit.tutorTitle")} desc={t("landing.toolkit.tutorDesc")}>
-              <div aria-hidden className="w-full shrink-0 space-y-2 text-[12px] sm:w-64">
-                <p className="ml-8 rounded-lg px-3 py-2" style={{ background: TINT, color: S.text }}>
-                  {t("landing.toolkit.demoQ1")}
+          <SectionHead title={t("landing.toolkit.eyebrow")} />
+          <ul className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            {tools.map((tool) => (
+              <li key={tool.icon}>
+                <h3 className="flex items-center gap-2 text-base font-semibold" style={{ color: S.text }}>
+                  <Icon name={tool.icon} aria-hidden size={17} color="var(--primary)" />
+                  {tool.title}
+                </h3>
+                <p className="mt-2 text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                  {tool.desc}
                 </p>
-                <p className="mr-8 rounded-lg px-3 py-2" style={{ background: S.surface, border: LINE, color: S.prose }}>
-                  {t("landing.toolkit.demoA1")}
-                </p>
-                <p className="ml-8 rounded-lg px-3 py-2" style={{ background: TINT, color: S.text }}>
-                  {t("landing.toolkit.demoQ2")}
-                </p>
-              </div>
-            </Tool>
-            <Tool icon="quiz" title={t("landing.toolkit.quizTitle")} desc={t("landing.toolkit.quizDesc")}>
-              <div aria-hidden className="w-full shrink-0 text-[12px] sm:w-64">
-                <div
-                  className="flex items-center gap-2 rounded-lg px-3 py-2"
-                  style={{
-                    background: "color-mix(in srgb, #EF4444 10%, transparent)",
-                    border: "1px solid color-mix(in srgb, #EF4444 35%, transparent)",
-                    color: S.text,
-                  }}
-                >
-                  <Icon name="x" aria-hidden size={14} weight={2.25} color="#EF4444" />
-                  <span className="sr-only">{t("quiz.answerWrong")}</span>
-                  {t("landing.toolkit.demoWrong")}
-                </div>
-                <p className="mt-2 leading-relaxed" style={{ color: S.prose }}>
-                  <span className="font-semibold" style={{ color: S.text }}>
-                    {t("landing.toolkit.demoWhyLabel")}
-                  </span>{" "}
-                  {t("landing.toolkit.demoWhy")}
-                </p>
-              </div>
-            </Tool>
-            <Tool icon="camera" title={t("landing.toolkit.solverTitle")} desc={t("landing.toolkit.solverDesc")}>
-              <div aria-hidden className="w-full shrink-0 rounded-xl p-4 text-[12px] sm:w-64" style={{ background: S.surface, border: LINE }}>
-                {/* Laid out when it nears the screen, not with the first one.
-                    The ˣ is the only character on / in Geist Mono's latin-ext
-                    range, and laying it out is what fetches that file: 15 KB
-                    at the highest priority, in the same pipe as the scripts
-                    the Start button waits for, for a line four screens down.
-                    Deferred, the last of those scripts lands ~330 ms sooner
-                    on Slow 4G and Start answers a tap ~230 ms sooner (w31,
-                    median of 10 pairs). Since w33 the line is drawn in the
-                    device's own mono (SYSTEM_MONO above), which fetches
-                    nothing, so the deferral now guards the day a web font
-                    comes back to it. Skipped, the line keeps its box (one
-                    1.25rem line), so nothing around it moves and a jump to
-                    /#pricing lands where it did.
-                    The padding and the equal negative margin are ink room,
-                    not spacing: content-visibility: auto paints only inside
-                    the element's padding box, and the ∫ rises above its
-                    20 px line, so without them its top curl was cut off (a
-                    bare hook, on every locale). They add nothing to the
-                    line's footprint: the margin takes back what the padding
-                    adds, on every side.
-                    tests/landing-latin-ext-deferred.test.ts. */}
-                <p
-                  className="mono text-sm"
-                  style={{
-                    color: S.text,
-                    contentVisibility: "auto",
-                    containIntrinsicBlockSize: "auto 1.25rem",
-                    padding: "0.5rem",
-                    margin: "-0.5rem",
-                  }}
-                >
-                  ∫ 2x · eˣ² dx = ?
-                </p>
-                <p className="mt-2 leading-relaxed" style={{ color: S.prose }}>
-                  {t("landing.toolkit.demoHint")}
-                </p>
-              </div>
-            </Tool>
-            <Tool icon="headphones" title={t("landing.toolkit.audioTitle")} desc={t("landing.toolkit.audioDesc")}>
-              <div
-                aria-hidden
-                className="flex w-full shrink-0 items-center gap-3 rounded-xl px-4 py-3 sm:w-64"
-                style={{ background: S.surface, border: LINE }}
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ background: S.primary }}>
-                  <span
-                    className="ml-0.5 h-0 w-0 border-y-[5px] border-l-[8px] border-y-transparent"
-                    style={{ borderLeftColor: S.primaryDark }}
-                  />
-                </span>
-                <span className="flex h-6 flex-1 items-end gap-[3px]">
-                  {[40, 70, 55, 90, 65, 35, 80, 60, 45, 85, 50, 75, 30, 65, 55].map((h, i) => (
-                    <span
-                      key={i}
-                      className="w-[3px] rounded-full"
-                      style={{ height: `${h}%`, background: i < 6 ? S.primary : S.border }}
-                    />
-                  ))}
-                </span>
-                <span className="mono tnum text-[11px]" style={{ color: S.muted }}>
-                  2:04
-                </span>
-              </div>
-            </Tool>
-            <Tool icon="target" title={t("landing.toolkit.weakspotsTitle")} desc={t("landing.toolkit.weakspotsDesc")}>
-              <div aria-hidden className="w-full shrink-0 rounded-xl p-4 sm:w-64" style={{ background: S.surface, border: LINE }}>
-                <div className="grid grid-cols-5 gap-2">
-                  {[3, 1, 2, 1, 0].map((missed, i) => (
-                    <div key={i} className="space-y-1">
-                      {[0, 1, 2].map((row) => (
-                        <span
-                          key={row}
-                          className="block h-2 w-full rounded-[2px]"
-                          style={{ background: row < missed ? "color-mix(in srgb, #EF4444 55%, transparent)" : S.border }}
-                        />
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Tool>
-          </div>
-        </section>
-
-        <section aria-label={t("landing.difference.eyebrow")} className="rise mx-auto max-w-6xl px-6 py-20 sm:py-24">
-          <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-            <SectionHead title={t("landing.difference.title")} lede={t("landing.difference.desc")} />
-            <div className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
-              <DiffRow
-                title={t("landing.difference.row1Title")}
-                body={t("landing.difference.row1Body")}
-                them={t("landing.difference.row1Them")}
-              />
-              <DiffRow
-                title={t("landing.difference.row2Title")}
-                body={t("landing.difference.row2Body")}
-                them={t("landing.difference.row2Them")}
-              />
-              <DiffRow
-                title={t("landing.difference.row3Title")}
-                body={t("landing.difference.row3Body")}
-                them={t("landing.difference.row3Them")}
-              />
-            </div>
-          </div>
-        </section>
-
-        <section aria-label={t("landing.comparison.eyebrow")} className="rise mx-auto max-w-6xl px-6 py-20 sm:py-24">
-          <h2 className="font-display max-w-[16em] text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
-            {t("landing.comparison.title")}
-          </h2>
-          <div className="mt-10">
-            <ComparisonTable />
-          </div>
-          <p className="mt-4 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
-            {t("landing.comparison.note")}
-          </p>
-          {/* Internal link into the /vs page — it targets English search intent,
-              so the label stays English rather than going through the dicts. */}
-          {locale === "en" && (
-            <Link
-              href="/vs/turbolearn"
-              className="relative tap mt-3 inline-block text-sm font-medium underline underline-offset-4"
-              style={{ color: S.text }}
-            >
-              Read the longer Stydra vs TurboLearn AI comparison
-            </Link>
-          )}
-        </section>
-
-        {/* The method, in place of a testimonial wall. Stydra has no real
-            users to quote yet, and invented quotes are both a legal risk and
-            the first thing a sceptical student spots. */}
-        <section aria-label={t("growth.proof.eyebrow")} className="rise mx-auto max-w-6xl px-6 py-20 sm:py-24">
-          <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-            <SectionHead title={t("growth.proof.title")}>
-              <p className="mt-5 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
-                {t("growth.proof.attribution")}
-              </p>
-              <p className="mt-2 max-w-[28em] text-sm leading-relaxed" style={{ color: S.muted }}>
-                {t("growth.proof.attributionSub")}
-              </p>
-            </SectionHead>
-            <div className="lg:col-span-8">
-              <p className="font-display max-w-[var(--measure)] text-xl leading-snug sm:text-2xl" style={{ color: S.text }}>
-                {t("growth.proof.statement")}
-              </p>
-              <div className="mt-10 grid gap-8 sm:grid-cols-3">
-                <ProofColumn title={t("growth.proof.c1Title")} body={t("growth.proof.c1Body")} />
-                <ProofColumn title={t("growth.proof.c2Title")} body={t("growth.proof.c2Body")} />
-                <ProofColumn title={t("growth.proof.c3Title")} body={t("growth.proof.c3Body")} />
-              </div>
-              <p className="mt-10 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.muted }}>
-                {t("growth.proof.honest")}{" "}
-                <Link href="/try" className="font-medium underline underline-offset-4" style={{ color: S.text }}>
-                  {t("growth.proof.honestCta")}
-                </Link>
-              </p>
-            </div>
-          </div>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section
           id="pricing"
           aria-label={t("landing.pricing.eyebrow")}
-          className="rise mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24"
+          className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14 sm:py-20"
+          style={{ borderTop: LINE }}
         >
-          <h2 className="font-display max-w-[16em] text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
-            {t("landing.pricing.title")}
-          </h2>
-          <div className="mt-10 grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
+          <SectionHead title={t("landing.pricing.title")} />
+          <div className="mt-8 grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
             {plans.map((p) => (
               <div
                 key={p.name}
-                className={p.highlight ? "panel p-6 sm:p-7" : "p-6 sm:p-7"}
-                style={p.highlight ? { borderColor: TINT_BORDER } : { borderTop: LINE }}
+                className="rounded-[var(--r-panel)] p-6 sm:p-7"
+                style={{ border: `1px solid ${p.highlight ? TINT_BORDER : S.border}`, background: p.highlight ? S.surface : "transparent" }}
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <h3 className="text-lg font-semibold" style={{ color: S.text }}>
@@ -1426,11 +883,9 @@ export default function Home() {
                 {/* A link, not a second button: the card's one button is the
                     month it quotes, and this line is the door to the year —
                     the button names `billing=monthly`, so without this the
-                    year would be offered here and opened nowhere. Only Pro has
-                    the line (`yearly` is null elsewhere, and with no yearly
-                    checkout). In the body colour so the launch note under it
-                    keeps the accent to itself; `tap tap-tall` makes it 44px
-                    for a thumb without moving anything on the card. */}
+                    year would be offered here and opened nowhere. `tap
+                    tap-tall` makes it 44px for a thumb without moving anything
+                    on the card. */}
                 {p.yearly && (
                   <Link href={signupPath("/upgrade?plan=pro&billing=yearly")} className="tnum relative tap tap-tall mt-1.5 block w-fit text-sm underline underline-offset-4" style={{ color: S.prose }}>
                     {t("common.orYearly", { price: p.yearly.price, percent: p.yearly.percent })}
@@ -1444,11 +899,7 @@ export default function Home() {
                 <p className="mt-3 text-sm leading-relaxed sm:min-h-[4.5rem]" style={{ color: S.prose }}>
                   {p.desc}
                 </p>
-                {/* `min-h-11` is the 44px floor, and these three were the
-                    only controls on this page below it — measured at 375px
-                    they came out 39px tall, while every link in the footer
-                    below already carries `min-h-11 min-w-11`. The page knew
-                    the rule and the buy buttons were the exception to it. */}
+                {/* `min-h-11` is the 44px floor every control on this page keeps. */}
                 <Link
                   href={p.href}
                   className={`${p.highlight ? "btn-glow" : "btn-ghost"} mt-6 flex min-h-11 items-center justify-center px-4 py-2.5 text-sm`}
@@ -1480,19 +931,16 @@ export default function Home() {
               {t("upgrade.fairUseNote")}
             </Link>
           </p>
-          <p className="mt-10 flex max-w-[var(--measure)] items-start gap-2.5 text-sm leading-relaxed" style={{ color: S.muted }}>
+          <p className="mt-6 flex max-w-[var(--measure)] items-start gap-2.5 text-sm leading-relaxed" style={{ color: S.muted }}>
             <Icon name="shield" aria-hidden size={16} className="mt-0.5 shrink-0" color="var(--primary)" />
             <span>
               <span className="font-semibold" style={{ color: S.text }}>
                 {t("landing.pricing.riskTitle")}
               </span>{" "}
               {t("landing.pricing.riskBody")}{" "}
-              {/* "Email us within 7 days" named a channel this page did not
-                  supply: no address, no `mailto:`, nothing. /upgrade prints it
-                  right here and a signed-out reader cannot reach /upgrade
-                  without first making an account, so the one line a buyer acts
-                  on before paying was unactionable at the moment of the
-                  decision. */}
+              {/* The channel the refund line names, at the moment of the
+                  decision: a signed-out reader cannot reach /upgrade's copy of
+                  it without first making an account. */}
               <SupportContact t={t} />
             </span>
           </p>
@@ -1501,18 +949,21 @@ export default function Home() {
         <section
           id="faq"
           aria-label={t("landing.faq.eyebrow")}
-          className="rise mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24"
+          className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14 sm:py-20"
+          style={{ borderTop: LINE }}
         >
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-            <SectionHead title={t("landing.faq.title")}>
-              <p className="mt-4 max-w-[24em] text-sm leading-relaxed" style={{ color: S.muted }}>
-                {t("landing.faq.askPrefix")}{" "}
-                <Link href="/feedback" prefetch={false} className="font-medium underline underline-offset-4" style={{ color: S.text }}>
-                  {t("landing.faq.askLink")}
-                </Link>{" "}
-                {t("landing.faq.askSuffix")}
-              </p>
-            </SectionHead>
+            <div className="lg:col-span-4">
+              <SectionHead title={t("landing.faq.title")}>
+                <p className="mt-4 max-w-[24em] text-sm leading-relaxed" style={{ color: S.muted }}>
+                  {t("landing.faq.askPrefix")}{" "}
+                  <Link href="/feedback" prefetch={false} className="font-medium underline underline-offset-4" style={{ color: S.text }}>
+                    {t("landing.faq.askLink")}
+                  </Link>{" "}
+                  {t("landing.faq.askSuffix")}
+                </p>
+              </SectionHead>
+            </div>
             <dl className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
               {faqs.map((f) => (
                 <div key={f.q} className="grid gap-2 py-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8">
@@ -1528,37 +979,26 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="rise mx-auto max-w-6xl px-6 py-24 sm:py-32" style={{ borderTop: LINE }}>
-          <div className="max-w-3xl">
-            <h2
-              className="font-display text-4xl font-bold leading-[1.04] sm:text-5xl lg:text-[3.5rem]"
-              style={{ color: S.text }}
-            >
-              {t("landing.finalCta.titleLine1")}
-              <br />
-              <span style={{ color: S.primary }}>{t("landing.finalCta.titleHighlight")}</span>
+        {/* The last button is the first one again. */}
+        <section className="mx-auto max-w-6xl px-6 py-16 sm:py-24" style={{ borderTop: LINE }}>
+          <div className="max-w-2xl">
+            <h2 className="font-display text-[2rem] font-bold leading-[1.08] sm:text-[2.75rem]" style={{ color: S.text }}>
+              {t("landing.finalCta.titleLine1")} {t("landing.finalCta.titleHighlight")}
             </h2>
-            <p className="mt-5 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
+            <p className="mt-4 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
               {t("landing.finalCta.subtitle")}
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/try"
-                className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base"
-              >
-                {t("landing.hero.ctaSecondary")}
-                <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
-              </Link>
-              <Link
-                href={signupPath()}
-                className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base"
-              >
-                {t("landing.finalCta.button")}
-              </Link>
-            </div>
+            <Link
+              href="/try"
+              className="btn-glow mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 text-base sm:w-auto"
+            >
+              {t("landing.hero.ctaSecondary")}
+              <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
+            </Link>
           </div>
         </section>
       </main>
+
 
       <footer className="mx-auto max-w-6xl px-6 pb-10 pt-14" style={{ borderTop: LINE }}>
         <div className="grid gap-10 md:grid-cols-12">

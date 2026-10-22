@@ -281,7 +281,7 @@ test("every table scrolls inside its own box, and says what it is", () => {
       assert.ok(
         /overflow-x-auto|table-scroll/.test(before),
         `The table at ${rel}:${code.slice(0, i).split("\n").length} is not inside a ` +
-          "horizontal scroller. Wrap it the way app/landing-page.tsx does, so a table wider " +
+          "horizontal scroller. Wrap it the way app/privacy/page.tsx does, so a table wider " +
           "than the phone scrolls in its own box instead of widening the document.",
       );
 
@@ -313,7 +313,8 @@ test("every table scrolls inside its own box, and says what it is", () => {
     }
   }
 
-  assert.ok(found >= 2, `Expected to find the app's tables; found ${found}.`);
+  // One since w69 took the comparison table off the landing: /privacy's.
+  assert.ok(found >= 1, `Expected to find the app's tables; found ${found}.`);
 });
 
 test("the pasted privacy policy's table is wrapped and styled to scroll", () => {

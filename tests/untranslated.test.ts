@@ -84,7 +84,6 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "common.heatmapDay": "*", // "{date}"
   "dashboard.greetingName": "de es fr hi pt si", // "{greeting}, {name} 👋"
   "dashboard.greetingPlain": "*", // "{greeting} 👋"
-  "landing.scrollStory.c3a": "*", // "ATP + NADPH"
 
   // ── A price, written the way that language writes one. ──
   // The amount is lib/plan.ts's PRICE_USD and never a translator's to change;
@@ -107,7 +106,6 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "landing.faq.eyebrow": "de fr", // "FAQ"
   "landing.footer.feedback": "de pt", // "Feedback"
   "landing.nav.faq": "de fr", // "FAQ"
-  "landing.preview.flashcards": "pt", // "Flashcards" — the heading; the counts say "cartões"
   "leaderboard.levelPacks.one": "es fr", // "{level} · {count} pack"
   "leaderboard.levelPacks.other": "es fr", // "{level} · {count} packs"
   "nav.quiz": "de fr pt", // "Quiz"
@@ -133,10 +131,8 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "deepdive.conceptsCount.one": "fr", // "{count} concept"
   "deepdive.conceptsCount.other": "fr", // "{count} concepts"
   "feedback.typeIdea": "es", // "💡 Idea"
-  "landing.comparison.lacks": "es", // "No" — Spanish spells it the same way.
   "knowledge.conceptsCount.one": "fr", // "{count} concept"
   "knowledge.conceptsCount.other": "fr", // "{count} concepts"
-  "landing.scrollStory.rev3": "fr", // "Enzymes"
   "nav.sections": "fr", // "Sections"
   "pack.correct": "fr", // "Correct"
   "pack.question": "fr", // "Question"
@@ -318,7 +314,6 @@ const LATIN_OK: Record<string, string> = {
   PowerPoint: "*", Pro: "*", Quizlet: "*", Safari: "*", Stydra: "*", Word: "*",
   XP: "*", YouTube: "*",
   Lemon: "*", Squeezy: "*", // Lemon Squeezy, the payment processor /upgrade's trust line names
-  stydra: "*", // the pack filename in the landing preview
 
   // ── File types and units. Latin in every language. ──
   doc: "*", docx: "*", GIF: "*", JPG: "*", MB: "*", PDF: "*", PNG: "*",
@@ -327,10 +322,6 @@ const LATIN_OK: Record<string, string> = {
   CSV: "*", // landing.faq.a2 — the export downloads as a .csv (app/pack/[id])
   hwp: "*", HEIC: "*", // uploads.unsupportedHwp / unsupportedHeic — the refused file, named as its icon names it (w54)
   URL: "hi ja si", // zh writes 网址
-
-  // ── The demo pack's own content: notation, and the notes file it opens. ──
-  ATP: "*", bio: "*", DNA: "*", lecture: "*", NADPH: "*", SN: "*",
-  chemiosmosis: "si", XVI: "hi",
 
   // ── Keys printed on the keyboard the reader is looking at. ──
   Ctrl: "*", Enter: "*", Space: "hi si",

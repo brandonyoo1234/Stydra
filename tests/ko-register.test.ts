@@ -37,7 +37,6 @@ import ko from "../lib/i18n/dictionaries/ko";
  * landing page's sample conversation spoken by the student in it.
  */
 const STUDENT_VOICE: Record<string, string> = {
-  "landing.toolkit.demoQ2": "the student's line in the landing page's sample tutor chat",
   "dashboard.milestoneShareText": "the message the student sends a friend about their streak",
   "friends.inviteText": "the invitation the student sends a friend",
   "quiz.shareText": "the message the student sends with their quiz score",

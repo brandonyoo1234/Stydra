@@ -29,7 +29,6 @@ import {
   CAPABILITIES,
   RIVALS,
   TURBO_PARITY,
-  capabilityKey,
   rivalHas,
   rivalNamed,
   type Capability,
@@ -67,9 +66,6 @@ const rival = (name: string) => {
   return found;
 };
 
-const comparison = (en as unknown as {
-  landing: { comparison: Record<string, string> };
-}).landing.comparison;
 
 // ── the claims themselves ─────────────────────────────────────────────
 
@@ -133,9 +129,8 @@ test("the parity list a rival is described by is the one on its own page", () =>
 });
 
 test("every capability the table compares is one Stydra has", () => {
-  // The Stydra column is hardcoded true, so a row Stydra doesn't have would be
-  // a claim about ourselves that nothing checks.
-  assert.match(LANDING, /<Cell on hero \/>/);
+  // The /vs pages' Stydra column is true for every row, so a row Stydra
+  // doesn't have would be a claim about ourselves that nothing checks.
   assert.equal(CAPABILITIES.length, 10);
   assert.equal(new Set(CAPABILITIES).size, CAPABILITIES.length);
 });
@@ -160,49 +155,16 @@ test("nobody is credited with a capability that isn't on the table", () => {
 
 // ── the date under the table ──────────────────────────────────────────
 
-test("the table says when it was checked, and means it", () => {
-  // "Compared on publicly listed features, July 2026" ages into a lie the
-  // moment the matrix above it is revised without touching this line.
-  const newest = RIVALS.map((r) => r.checked).sort().at(-1)!;
-  const when = new Date(`${newest}T00:00:00Z`);
-  const month = when.toLocaleString("en-US", { month: "long", timeZone: "UTC" });
-  assert.match(comparison.note, new RegExp(`${month}\\s+${when.getUTCFullYear()}`));
-});
-
-test("every language's version of the note names the same year", () => {
-  // The month is a different word in every language; the year is four digits
-  // in all of them, and a stale year is the part a reader would notice.
-  //
-  // LOCALES, not a list written out here: a list is right on the day it is
-  // written and silently short from the next locale onwards — it was nine
-  // names, and Korean would have been the tenth nobody checked.
-  const year = String(new Date(`${RIVALS[0].checked}T00:00:00Z`).getUTCFullYear());
-  const dir = join(ROOT, "lib/i18n/dictionaries");
-  for (const locale of LOCALES) {
-    const src = readFileSync(join(dir, `${locale}.ts`), "utf8");
-    // `[^{}]` rather than `[\s\S]`, so a locale that has lost its note can't
-    // be matched by the next block's one and pass.
-    const note = /comparison: \{[^{}]{0,900}?note: "([^"]+)"/.exec(src)?.[1];
-    assert.ok(note, `${locale} has no comparison note`);
-    assert.ok(note.includes(year), `${locale}'s note doesn't say ${year}`);
-  }
-});
-
 // ── one copy of the matrix, not three ─────────────────────────────────
 
-test("the landing table is rendered from the shared matrix", () => {
-  // It used to be a literal of forty booleans in the component, which is how
-  // it was possible for it to disagree with the page that had been checked.
-  assert.match(LANDING, /rivalHas\(rival, capability\)/);
-  assert.match(LANDING, /RIVALS\.map\(\(rival\)/);
-  assert.equal(/\[t\("landing\.comparison\.r\d+"\), true, /.test(LANDING), false);
-});
-
-test("the column headings are the products, not a second list of names", () => {
+test("the landing keeps no copy of the matrix of its own", () => {
+  // The landing's table (w69 took it off the page; the /vs pages carry the
+  // comparison) was once a literal of forty booleans, which is how it could
+  // disagree with the page that had been checked. Nothing like it comes back.
+  assert.equal(/\[t\("landing\.comparison\.r\d+"\), (true|false), /.test(LANDING), false);
   for (const r of RIVALS) {
-    assert.equal(LANDING.includes(`>${r.name}<`), false, `${r.name} is hardcoded again`);
+    assert.equal(LANDING.includes(`>${r.name}<`), false, `${r.name} is hardcoded on the landing`);
   }
-  assert.match(LANDING, /\{rival\.name\}/);
 });
 
 test("the parity list on every comparison page comes from the same file", () => {
@@ -356,16 +318,6 @@ test("every comparison page on disk is one the checks above read", () => {
   assert.deepEqual(Object.values(VS_PAGES).sort(), onDisk);
 });
 
-test("every row of the table has a label in the dictionary", () => {
-  for (const capability of CAPABILITIES) {
-    const label = comparison[capabilityKey(capability)];
-    assert.ok(label && label.length > 3, `no label for ${capability}`);
-  }
-  // ...and no orphan labels left behind by a row that was removed.
-  const labels = Object.keys(comparison).filter((k) => /^r\d+$/.test(k));
-  assert.equal(labels.length, CAPABILITIES.length);
-});
-
 // ── the pricing cards sell something no rival sells ─────────────────────────
 
 /**
@@ -414,8 +366,8 @@ test("the pricing cards name every capability no rival has", () => {
     assert.ok(probe, `${capability} is ours alone and no pricing card is checked for it`);
     assert.ok(
       cards.some((line) => probe.test(line)),
-      `no pricing card names ${capability} — "${comparison[capabilityKey(capability)]}" ` +
-        `is a thing none of ${RIVALS.map((r) => r.name).join(", ")} does, and the cards sell around it`,
+      `no pricing card names ${capability} — a thing none of ` +
+        `${RIVALS.map((r) => r.name).join(", ")} does, and the cards sell around it`,
     );
   }
 

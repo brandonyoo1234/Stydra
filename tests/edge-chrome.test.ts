@@ -135,14 +135,7 @@ function pinnedTags(): [string, string][] {
  * visual is — and its contents are centred by its own alignment rather than
  * placed against the pin.
  */
-const EDGE_TO_EDGE: { file: string; marker: string; edges: Edge[]; why: string }[] = [
-  {
-    file: "components/ScrollStory.tsx",
-    marker: "h-screen",
-    edges: EDGES,
-    why: "a full-bleed scroll panel whose contents are centred by its own alignment",
-  },
-];
+const EDGE_TO_EDGE: { file: string; marker: string; edges: Edge[]; why: string }[] = [];
 const exempt = (rel: string, t: string, e: Edge) =>
   EDGE_TO_EDGE.some((x) => x.file === rel && t.includes(x.marker) && x.edges.includes(e));
 

@@ -191,10 +191,3 @@ test("a locale landing's header keeps the wordmark's room at 320 and 360 px, and
   need(login, ["min-w-11", "text-center", "py-3"], "a locale landing's login link");
 });
 
-// ── the comparison table ─────────────────────────────────────────────────────
-
-test("the comparison table's scroll box contains the screen-reader labels inside it", () => {
-  const at = HOME.indexOf('<table className="w-full min-w-[560px] text-sm">');
-  const box = classesBefore(HOME, "div", at, "the comparison table's scroll box");
-  need(box, ["overflow-x-auto", "relative"], "the comparison table's scroll box");
-});

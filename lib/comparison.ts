@@ -43,8 +43,6 @@ export const CAPABILITIES = [
 
 export type Capability = (typeof CAPABILITIES)[number];
 
-/** `landing.comparison.<this>` for the row label. */
-export const capabilityKey = (c: Capability) => `r${CAPABILITIES.indexOf(c) + 1}`;
 
 /**
  * One line in a `/vs/*` page's "what both tools do" list.

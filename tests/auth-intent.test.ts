@@ -202,13 +202,14 @@ test("every link to /auth says which of its two jobs it is for", () => {
 
 test("the landing page's calls to action are marked, every one of them", () => {
   const code = withoutComments(src("app/landing-page.tsx"));
-  // Seven: the nav's Get started, the hero, the final call to action, the
-  // footer, and one on each of the three pricing cards. A floor rather than an
-  // equality, because another one is the good direction; what this catches is
-  // one of them going back to a bare link, which is the shape the whole funnel
-  // was in.
+  // Six: the nav's Get started, the footer, one on each of the three pricing
+  // cards, and Pro's yearly line. (The hero and the final call to action open
+  // the demo, and signup is at the demo's end: tests/demo-reachable.test.ts.)
+  // A floor rather than an equality, because another one is the good
+  // direction; what this catches is one of them going back to a bare link,
+  // which is the shape the whole funnel was in.
   assert.ok(
-    (code.match(/signupPath\(/g) ?? []).length >= 7,
+    (code.match(/signupPath\(/g) ?? []).length >= 6,
     "a call to action on the landing page stopped saying it is a signup",
   );
   // And the two links that mean log in are still the two labelled log in.

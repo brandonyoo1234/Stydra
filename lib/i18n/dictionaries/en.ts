@@ -225,54 +225,8 @@ const en = {
       ctaSecondary: "Try it free — no account",
       reassurance: "Free plan · No card required",
     },
-    badges: { generate: "~20s to generate", streak: "12-day streak kept" },
-    /**
-     * The subject marquee. Eighteen keys rather than one delimited string
-     * because the parity test then names the missing one.
-     *
-     * Localised, not translated: `s5` is the foreign language a reader of this
-     * locale is likely studying (English almost everywhere, Spanish in the
-     * English list), and `s17` is exam prep — the MCAT means nothing outside
-     * the US, which is most of the eight locales this page is written for.
-     */
-    subjects: {
-      s1: "Biology",
-      s2: "Calculus",
-      s3: "Organic Chemistry",
-      s4: "World History",
-      s5: "Spanish",
-      s6: "Physics",
-      s7: "Psychology",
-      s8: "Economics",
-      s9: "Anatomy",
-      s10: "Statistics",
-      s11: "Law",
-      s12: "Computer Science",
-      s13: "Literature",
-      s14: "Neuroscience",
-      s15: "Philosophy",
-      s16: "Accounting",
-      s17: "MCAT prep",
-      s18: "Microbiology",
-    },
-    preview: {
-      newPack: "stydra — new pack",
-      ready: "ready",
-      readingNotes: "reading notes…",
-      packGenerated: "pack generated",
-      yourNotes: "Your notes",
-      notesSample: "The French Revolution began in 1789 as a period of radical political and societal change in France…",
-      notesProcessed: "Notes processed — building your pack",
-      studyGuide: "Study guide",
-      flashcards: "Flashcards",
-      packSaved: "Pack saved — quiz & review schedule ready",
-      step1: "The causes of the French Revolution",
-      step2: "Key events: 1789–1799",
-      step3: "Impact on modern democracy",
-      c1q: "What triggered the Revolution?", c1a: "Financial crisis + inequality",
-      c2q: "When was the Bastille stormed?", c2a: "July 14, 1789",
-      c3q: "Who was Louis XVI?", c3a: "The last French king",
-      c4q: "What is the Tennis Court Oath?", c4a: "A pledge by the Third Estate",
+    demo: {
+      caption: "The tutor's whiteboard, working one problem step by step.",
     },
     how: {
       eyebrow: "How it works",
@@ -286,25 +240,12 @@ const en = {
       step3Desc: "Spaced repetition resurfaces each card right before you’d forget it. Daily review tells you exactly what’s due.",
     },
     toolkit: {
-      demoWrong: "B) Mitochondria stores DNA",
-      demoWhyLabel: "Why:",
-      demoWhy: "your cards say the nucleus stores DNA — mitochondria make ATP.",
-      demoHint: "💡 Hint: what’s the derivative of x²?",
       eyebrow: "The toolkit",
       title: "Six tools. One system. Built to make things stick.",
       reviewTitle: "Daily review that plans itself",
       reviewDesc: "Every card you rate is rescheduled with spaced repetition. Open the app and it tells you exactly which cards are due today — across every subject at once.",
-      dueToday: "Due today",
-      duePack1: "Orgo Ch. 4",
-      duePack2: "Microecon",
-      duePack3: "Spanish vocab",
-      reviewCards: "Review 16 cards",
       tutorTitle: "A tutor that knows your packs",
       tutorDesc: "Not a generic chatbot — it reads your packs and quizzes you back instead of just handing over answers.",
-      // Sample exchange shown inside the tutor card.
-      demoQ1: "Why does SN2 prefer primary carbons?",
-      demoA1: "Think about what blocks the backside attack… what did your Ch. 4 notes say about steric hindrance?",
-      demoQ2: "Bulky groups get in the way — so primary is open!",
       quizTitle: "Quizzes that explain",
       quizDesc: "Miss a question and the why is explained instantly — drawn from your own cards, not a generic answer.",
       solverTitle: "Hint-first photo solver",
@@ -327,56 +268,6 @@ const en = {
       row3Title: "Plans your exam prep",
       row3Body: "Set your exam date and get a day-by-day schedule built around your actual progress and weak spots.",
       row3Them: "Most apps generate content and leave the planning to you.",
-    },
-    scrollStory: {
-      title: "Watch your notes become a system.",
-      step1Title: "Paste anything", step1Desc: "Notes, PDFs, a YouTube lecture — drop it in raw.",
-      step2Title: "It becomes a system", step2Desc: "Flashcards, a study guide and a quiz build themselves in seconds.",
-      step3Title: "Review until it sticks", step3Desc: "Spaced repetition resurfaces each card right before you’d forget it.",
-      notesFile: "Your notes — bio_lecture_07.txt",
-      chipYt: "lecture recording",
-      reading: "reading your notes…", building: "building your pack…", scheduled: "review scheduled",
-      studyGuide: "Study guide", dueToday: "Due today", reviewCards: "Review 16 cards",
-      streak12: "12-day streak", examReady: "Exam-ready — nothing slips",
-      rev1: "Cell respiration", rev2: "Photosynthesis", rev3: "Enzymes",
-      c1q: "What is the powerhouse of the cell?", c1a: "The mitochondrion",
-      c2q: "Where does glycolysis happen?", c2a: "The cytoplasm",
-      c3q: "Products of light reactions?", c3a: "ATP + NADPH",
-      c4q: "What is chemiosmosis?", c4a: "H+ gradient drives ATP synthase",
-      keepScrolling: "Keep scrolling",
-    },
-    comparison: {
-      eyebrow: "Side by side", title: "Where Stydra is actually different.",
-      note: "Compared on publicly listed features, August and September 2026. These tools ship changes constantly — check their own sites for the latest.",
-      capability: "Capability",
-      // What each cell's tick or dash says, for a reader who gets no pixels.
-      // The mark is the entire content of the cell, so without these the whole
-      // table is ten rows of a feature name and four cells that say nothing.
-      // Read after the row and column headers — "Anki, Spaced repetition, Yes".
-      has: "Yes", lacks: "No",
-      // Row labels only. Who has what is in lib/comparison.ts, with the date
-      // and URL each claim was read from — these used to be booleans sitting
-      // next to the text, and they said Anki has no spaced repetition.
-      // None of them may read as "only Stydra": which rows are parity and
-      // which are ours alone is worked out per rival from `has` there, and it
-      // moves at every re-check — the Solvely one took two rows, the Quizlet
-      // one took recall. Pretending competitors lack the basics reads as a lie
-      // and costs more trust than it wins. A label is also a claim about
-      // Stydra, so it says only what the code does: r3 is a chat about what
-      // you study, because the tutor answers from your packs' cards and not
-      // from the notes they were made from (see lib/pack-source.ts), and r4
-      // is a recap of what you study for the same reason: /podcast writes it
-      // from the pack's guide, concepts and cards.
-      r1: "Notes, flashcards & quizzes from your material",
-      r2: "Spaced repetition scheduling",
-      r3: "AI chat about what you’re studying",
-      r4: "Audio recap of what you’re studying",
-      r5: "Free-recall grading — type it from memory, AI marks it",
-      r6: "Explains why your wrong answer was wrong",
-      r7: "Weak-spots session built from cards you missed",
-      r8: "Photo problem solver that hints before it solves",
-      r9: "Live voice tutor conversation",
-      r10: "Study plan built from your exam dates",
     },
     pricing: {
       eyebrow: "Pricing",
@@ -2427,19 +2318,8 @@ const en = {
       cta: "Save it to my library",
     },
     proof: {
-      eyebrow: "Why it works",
-      title: "Reading your notes again isn’t studying.",
-      statement: "Recognition feels like knowing. It isn’t. The thing that reliably moves a grade is pulling the answer out of your own head, being told exactly where you went wrong, and meeting that same gap again a few days later. That loop is the whole product — everything else here exists to serve it.",
-      attribution: "The method — not a marketing claim",
       attributionSub: "Retrieval practice and spaced repetition, built in",
-      c1Title: "Say it from memory",
-      c1Body: "Recall Mode makes you type the answer in your own words before you see it. The AI marks what you actually got right — no more nodding along to a card you flipped too fast.",
-      c2Title: "Find out why you were wrong",
-      c2Body: "Miss a quiz question and Stydra explains the specific misconception using the cards in your own pack, not a generic definition.",
-      c3Title: "Meet your weak spots again",
-      c3Body: "Every rating feeds spaced repetition, so the cards you fumbled come back on schedule — and weak-spots sessions drill only those.",
       honest: "Stydra is new, so you won’t find invented five-star reviews on this page. Try it on your own notes and judge it yourself.",
-      honestCta: "Try it free — no account",
     },
   },
   /**
