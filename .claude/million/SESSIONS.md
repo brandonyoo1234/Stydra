@@ -16949,3 +16949,5 @@ on every call: no cost change. Revisit only if the fixed block grows past the mi
 
 Known and left: /voice-tutor locked-board overlap (pinned talk row), its CLS, and the
 "$149.99/year" tap target are still unmeasured -> w72.
+
+Next: w72 (`.claude/million/waves/w72.js`, committed, not launched): /voice-tutor locked-board overlap fix, CLS before/after, $149.99/year tap target. No model calls.
