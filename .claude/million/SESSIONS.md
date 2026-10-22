@@ -16909,3 +16909,27 @@ IndexNow 200 (23 URLs). Other three palette branches and `million/w70-palette-sa
 deleted. No model call, no browser on production.
 
 Next: w69 landing redesign (`.claude/million/waves/w69.js`, committed, not launched).
+
+## Session 80 — w69, the calm landing and the /voice-tutor talk button, landed and deployed
+
+Owner approved after seeing the shots (`~/.stydra-waves/w69/{before,after}/`). Built
+by one Opus agent on `million/w69-landing` (`b8624eca` landing, `427db759` talk
+button), reviewed SHIP; one extra commit fixed a stale ScrollStory comment in
+tests/theme-contrast.test.ts. Fast-forwarded to main, pushed `19444b83`.
+
+Gate on main: tsc 0 · build 87/87 · eslint silent · `STYDRA_GATE=1 npm test`
+10267 pass / 0 fail. `/` first load 239,361 → 229,896 B (limit 241,500).
+ScrollStoryMotion and its 7 files removed; 28 dead keys per locale out, one
+caption in. `tests/landing-deferral-built.test.ts` relaxed (∫/mono text only
+required when present) — the one weakened gate.
+
+Deploy: `19444b83` READY (newest, alias follows it; new CTA text seen live by curl).
+`/ /try /auth /upgrade /dashboard /voice-tutor` 200; /upgrade has 149.99; IndexNow run.
+No model call, no browser on production.
+
+Known and left: on /voice-tutor at 360 the pinned talk row covers a locked board's
+step controls and Unlock link until scroll; CLS there 0.525/0.268 had no before
+figure; "or $149.99/year" tap target unmeasured (<44px flagged).
+
+Next: w71 (`.claude/million/waves/w71.js`, committed, not launched): second small
+live test of the board prompt rules + prompt-caching the chat route's fixed block.
