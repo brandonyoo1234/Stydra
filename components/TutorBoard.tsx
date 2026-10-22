@@ -58,6 +58,17 @@ export type TutorBoardProps = {
   speech: BoardSpeech | null;
 };
 
+/**
+ * A locked board is followed by its step controls and the Unlock link, and on a
+ * phone the talk row is pinned over the bottom 168px of the window (the 4.5rem
+ * nav and the row's own 96px). A tall board pushed both under it until the page
+ * was scrolled, so while locked the picture is held to what is left above the
+ * row: 26rem is the page's own header, status, the two lines under the board
+ * and that 168px. A wide screen pins the row at the window's bottom and has
+ * always fit, so it keeps the board's own size.
+ */
+export const LOCKED_FIT = "[&_svg]:max-h-[calc(100dvh-26rem-var(--safe-bottom))] md:[&_svg]:max-h-none";
+
 export default function TutorBoard({ raw, locked, more, newest, speech }: TutorBoardProps) {
   const { t } = useI18n();
   const board = useMemo(() => readBoard(raw), [raw]);
@@ -65,7 +76,7 @@ export default function TutorBoard({ raw, locked, more, newest, speech }: TutorB
   const driven = speech && !locked ? speech : null;
   const hidden = Math.max(0, Math.floor(more ?? 0));
   return (
-    <div className="mx-auto mt-3 w-full" style={{ maxWidth: 520 }} data-tutor-board="">
+    <div className={`mx-auto mt-3 w-full ${locked ? LOCKED_FIT : ""}`} style={{ maxWidth: 520 }} data-tutor-board="">
       {driven ? (
         <Whiteboard
           key={`run${driven.run}`}
