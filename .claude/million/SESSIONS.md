@@ -16958,4 +16958,4 @@ Branch `million/w72-voice-overlap`, fast-forwarded to main. Reviewer found the c
 
 360x740: controls bottom 605 → 494, Unlock 673 → 562, talk row top 572. CLS /voice-tutor 0.525 → 0.373 (still >0.1, not chased). "$149.99/year" link renders 20x184px with a 44px hit area via `tap-tall-under`; no change needed. Shots in ~/.stydra-waves/w72/.
 
-Next: w73 from ~/.stydra-waves/w65/owner-next-waves.md (see Session 82 handoff prompt).
+Next: w73 (`.claude/million/waves/w73.js`, committed, not launched): /voice-tutor CLS 0.373 -> <=0.1 at 360. Whiteboard, voice redesign and landing from owner-next-waves.md are all shipped (w66-w69).
