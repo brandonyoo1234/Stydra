@@ -1579,8 +1579,16 @@ Cover these, in order: ${topics.join(", ")}`;
         {/* The controls. The big circle is the one button that does the next
             thing — start, open the microphone again, stop the reply — and its
             name says which (see `orbAction`). `rounded-full` is what the focus
-            ring follows. End sits beside it only while there is a session. */}
-        <div className="flex items-center justify-center gap-6">
+            ring follows. End sits beside it only while there is a session.
+            Sticky, so a tall board never takes it away: on a phone it rides
+            just above the bottom nav (`.has-bottom-nav`'s 4.5rem), on a wide
+            screen at the bottom of the window, on the page's own background
+            so the board scrolls under it. Where it fits it stays in place. */}
+        <div
+          data-talk-row=""
+          className="sticky bottom-[calc(4.5rem+var(--safe-bottom))] z-10 flex items-center justify-center gap-6 py-3 md:bottom-0 md:pb-[calc(0.75rem+var(--safe-bottom))]"
+          style={{ background: S.bg }}
+        >
           {active && (
             <button onClick={toggleSession}
               className="flex h-12 min-w-12 items-center justify-center rounded-full px-5 text-sm font-medium"
