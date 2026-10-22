@@ -9,7 +9,7 @@ const board = readFileSync("components/TutorBoard.tsx", "utf8");
 const page = readFileSync("app/voice-tutor/page.tsx", "utf8");
 
 test("a locked board's picture is capped to the room above the talk row", () => {
-  assert.match(board, /LOCKED_FIT = "\[&_svg\]:max-h-\[calc\(100dvh-26rem-var\(--safe-bottom\)\)\] md:\[&_svg\]:max-h-none"/);
+  assert.match(board, /LOCKED_FIT = "\[&_svg\]:max-h-\[max\(12rem,calc\(100dvh-26rem-var\(--safe-bottom\)\)\)\] md:\[&_svg\]:max-h-none"/);
   assert.match(board, /\$\{locked \? LOCKED_FIT : ""\}/);
 });
 
