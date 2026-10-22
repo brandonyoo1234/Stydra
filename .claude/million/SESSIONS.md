@@ -16951,3 +16951,11 @@ Known and left: /voice-tutor locked-board overlap (pinned talk row), its CLS, an
 "$149.99/year" tap target are still unmeasured -> w72.
 
 Next: w72 (`.claude/million/waves/w72.js`, committed, not launched): /voice-tutor locked-board overlap fix, CLS before/after, $149.99/year tap target. No model calls.
+
+## Session 82 — w72, /voice-tutor locked-board overlap fixed, landed
+
+Branch `million/w72-voice-overlap`, fast-forwarded to main. Reviewer found the cap had no floor (windows <416px collapsed the picture); fixed with `max(12rem, …)`, then gate: tsc 0 · eslint silent · build 87/87 · `STYDRA_GATE=1 npm test` 10270 pass / 0 fail.
+
+360x740: controls bottom 605 → 494, Unlock 673 → 562, talk row top 572. CLS /voice-tutor 0.525 → 0.373 (still >0.1, not chased). "$149.99/year" link renders 20x184px with a 44px hit area via `tap-tall-under`; no change needed. Shots in ~/.stydra-waves/w72/.
+
+Next: w73 from ~/.stydra-waves/w65/owner-next-waves.md (see Session 82 handoff prompt).
