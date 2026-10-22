@@ -16933,3 +16933,19 @@ figure; "or $149.99/year" tap target unmeasured (<44px flagged).
 
 Next: w71 (`.claude/million/waves/w71.js`, committed, not launched): second small
 live test of the board prompt rules + prompt-caching the chat route's fixed block.
+
+## Session 81 — w71, prompt-cache marker on the chat route (no-op today), landed
+
+Build `c6c8c40c` on `million/w71-board-cache`, reviewed SHIP, fast-forwarded to main.
+Gate: tsc 0 · eslint silent · build 87/87 · `STYDRA_GATE=1 npm test` 10268 pass / 0 fail.
+
+Live (6 of 12 calls, local build, haiku-4.5): incline 622 tok / 6 steps / 1 degraded
+(bad_ref), diagram only W and N (no friction, no components); floor 293/3/0 ok;
+chem 550/5/0 ok; two non-board questions drew no board. Results in ~/.stydra-waves/w71/.
+
+Cache: `cache_control` now on the fixed TUTOR_PROMPT block only (test pins it). Fixed
+block <1,000 tokens vs the 4,096 minimum for haiku-4.5, so cache_creation/read were 0
+on every call: no cost change. Revisit only if the fixed block grows past the minimum.
+
+Known and left: /voice-tutor locked-board overlap (pinned talk row), its CLS, and the
+"$149.99/year" tap target are still unmeasured -> w72.
