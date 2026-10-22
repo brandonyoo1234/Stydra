@@ -16959,3 +16959,11 @@ Branch `million/w72-voice-overlap`, fast-forwarded to main. Reviewer found the c
 360x740: controls bottom 605 → 494, Unlock 673 → 562, talk row top 572. CLS /voice-tutor 0.525 → 0.373 (still >0.1, not chased). "$149.99/year" link renders 20x184px with a 44px hit area via `tap-tall-under`; no change needed. Shots in ~/.stydra-waves/w72/.
 
 Next: w73 (`.claude/million/waves/w73.js`, committed, not launched): /voice-tutor CLS 0.373 -> <=0.1 at 360. Whiteboard, voice redesign and landing from owner-next-waves.md are all shipped (w66-w69).
+
+## Session 83 — w73, /voice-tutor CLS 0.373 → 0.080 at 360, landed
+
+Branch `million/w73-voice-cls` (f5e5e71d), reviewed SHIP, fast-forwarded to main. One shifter: the lazy whiteboard chunk's fallback had no height, so the board grew 90→548px and pushed status/controls/talk row ~308px. Fix: `min-h-[22rem] md:hidden` loading slot in `app/voice-tutor/page.tsx`; new `tests/voice-board-pending.test.ts`. Remaining 0.080 = two small status/prose shifts (0.049, 0.031). Gate: tsc 0 · eslint silent · build 87/87 · `STYDRA_GATE=1 npm test` 10271 pass / 0 fail. Shots in ~/.stydra-waves/w73/.
+
+Known and left: CLS on `/`, `/try`, `/pricing`, `/auth` at 360 never measured.
+
+Next: w74 (`.claude/million/waves/w74.js`, committed, not launched): CLS sweep at 360, fix the worst shifter. No model calls.
