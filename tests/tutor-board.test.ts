@@ -241,7 +241,7 @@ for (const rel of SCREENS) {
   test(`${rel} asks for a board, loads the renderer lazily and keeps the board off the wire`, () => {
     const code = withoutComments(src(rel));
     assert.match(code, /\bboard:\s*true\b/, "the request does not ask for a board");
-    assert.match(code, /const TutorBoard = dynamic\(\(\) => import\("@\/components\/TutorBoard"\), \{ ssr: false \}\)/);
+    assert.match(code, /const TutorBoard = dynamic\(\(\) => import\("@\/components\/TutorBoard"\), \{\s*ssr: false\b/);
     assert.ok(!/import\s+TutorBoard\b|import\s*\{[^}]*\}\s*from\s*["']@\/components\/TutorBoard["']/.test(code),
       "a static import puts the renderer in the screen's first chunk");
     assert.ok(!/\bhistory\b[^;\n]*\bboard\b(?!:\s*true)/.test(code), "the board rides along with the history");

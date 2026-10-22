@@ -55,7 +55,14 @@ import { replyBoard, type ReplyBoard } from "@/lib/reply-board";
 
 // The latest reply's whiteboard (w67). Only fetched once a reply carries one,
 // so this screen's own chunk does not grow by the renderer.
-const TutorBoard = dynamic(() => import("@/components/TutorBoard"), { ssr: false });
+// The chunk lands after the reply (and a locked board's words) are already on
+// screen, so until it does the slot holds roughly the board's height on a
+// phone. Without it the board arrived and pushed the status, controls and
+// talk row down ~300px (CLS 0.37 at 360). A wide screen keeps its old flow.
+const TutorBoard = dynamic(() => import("@/components/TutorBoard"), {
+  ssr: false,
+  loading: () => <div aria-hidden data-board-pending className="mt-3 min-h-[22rem] md:hidden" />,
+});
 
 /**
  * A pack as the subject menu draws it: a name, and the id to read it by. The
