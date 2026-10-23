@@ -16997,3 +16997,10 @@ Measured at 360x740: unlocked controlsClear false to true (controls y 561-605 to
 Gate: tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271.
 
 Known and left: shifter 1 (stage grows when the reply arrives, ~0.04-0.05) needs a ~200px taller idle stage (redesign); short/landscape phones (<540px tall) unmeasured.
+
+## Session 88 — w78, short phones, landed (landscape left)
+
+Build `41d46766`: picture-cap floor 12rem to 9.5rem (`components/TutorBoard.tsx`); locked loading slot `max(16.5rem,min(28rem,100dvh-18.25rem))`. Reviewer's only finding was the 667x375 landscape gap (pre-existing, not a regression), recorded below instead of fixed. Gate (builder, same commit): tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271.
+CLS before to after: 360x740 locked 0.065 / unlocked 0.039 (unchanged); 360x640 locked 0.098 to 0.058, unlocked 0.021; 320x568 locked 0.124 to 0.041 (Unlock link now clear), unlocked 0.018 to 0.
+
+Known and left: 667x375 landscape: nav + pinned talk row take 161px of 375, step controls/Unlock sit under the row until scroll (layout redesign: unpin or shrink the row under `(orientation:landscape) and (max-height:480px)`); shifter 1 (stage grows on reply) redesign.
