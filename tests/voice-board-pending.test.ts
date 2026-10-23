@@ -15,6 +15,6 @@ test("the lazy board holds its slot on a phone and not on a wide screen", () => 
   assert.ok(at > 0, "TutorBoard is no longer a dynamic import with options");
   const opts = page.slice(at, page.indexOf("});", at));
   assert.match(opts, /loading:/, "no loading slot: the board's arrival shifts the page again");
-  assert.match(opts, /min-h-\[2\d(\.\d+)?rem\]/, "the slot lost its reserved height");
+  assert.match(opts, /min-h-\[(2\d(\.\d+)?rem|max\(16\.5rem,min\(28rem)/, "the slot lost its reserved height");
   assert.match(opts, /md:hidden/, "the slot must not change the wide layout");
 });

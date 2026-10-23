@@ -67,7 +67,7 @@ export type TutorBoardProps = {
  * A wide screen pins the row at the window's bottom and has always fit, so it
  * keeps the board's own size.
  */
-export const BOARD_FIT = "[&_svg]:max-h-[max(12rem,calc(100dvh-26rem-var(--safe-bottom)))] md:[&_svg]:max-h-none";
+export const BOARD_FIT = "[&_svg]:max-h-[max(9.5rem,calc(100dvh-26rem-var(--safe-bottom)))] md:[&_svg]:max-h-none";
 
 export default function TutorBoard({ raw, locked, more, newest, speech }: TutorBoardProps) {
   const { t } = useI18n();

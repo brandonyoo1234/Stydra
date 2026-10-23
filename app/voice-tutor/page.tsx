@@ -62,7 +62,7 @@ import { replyBoard, type ReplyBoard } from "@/lib/reply-board";
 // ~94px short). An unlocked board is capped like a locked one but has no Unlock line, so its slot follows the window (360x740: 378px). A wide screen keeps its old flow.
 const TutorBoard = dynamic(() => import("@/components/TutorBoard"), {
   ssr: false,
-  loading: () => <div aria-hidden data-board-pending className="mt-3 min-h-[28rem] group-data-[board-unlocked]/board:min-h-[max(12rem,min(28rem,calc(100dvh-22.5rem)))] md:hidden" />,
+  loading: () => <div aria-hidden data-board-pending className="mt-3 min-h-[max(16.5rem,min(28rem,calc(100dvh-18.25rem)))] group-data-[board-unlocked]/board:min-h-[max(12rem,min(28rem,calc(100dvh-22.5rem)))] md:hidden" />,
 });
 
 /**
