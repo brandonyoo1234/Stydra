@@ -16983,3 +16983,9 @@ Reviewed SHIP, empty diff, no push, no gate. CLS at 360 stays 0.080: shifter 1 (
 Known and left: shifter 1 (0.049) needs a ~200px taller idle stage (redesign).
 
 Next: w76 (`.claude/million/waves/w76.js`, committed, not launched): raise the loading slot to ~28rem. No model calls.
+
+## Session 86 — w76, voice-board loading slot 22rem to 28rem, landed
+
+Reviewed SHIP. `app/voice-tutor/page.tsx` slot `min-h-[22rem]` to `min-h-[28rem]` (md:hidden, inside the test's 20-29rem range). CLS at 360: locked board 0.080 to 0.065, unlocked 0.063 to 0.053; talk row stays 572-668. Gate: tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271. (Build agent died on an API outage after editing; the edit was committed by the orchestrator.)
+
+Known and left: shifter 1 (0.049, stage grows when the reply arrives) needs a ~200px taller idle stage (redesign); `controlsClear` is false on the unlocked board before and after (not caused by w76).
