@@ -17004,3 +17004,9 @@ Build `41d46766`: picture-cap floor 12rem to 9.5rem (`components/TutorBoard.tsx`
 CLS before to after: 360x740 locked 0.065 / unlocked 0.039 (unchanged); 360x640 locked 0.098 to 0.058, unlocked 0.021; 320x568 locked 0.124 to 0.041 (Unlock link now clear), unlocked 0.018 to 0.
 
 Known and left: 667x375 landscape: nav + pinned talk row take 161px of 375, step controls/Unlock sit under the row until scroll (layout redesign: unpin or shrink the row under `(orientation:landscape) and (max-height:480px)`); shifter 1 (stage grows on reply) redesign.
+
+## Session 89 — w79, landscape phone, landed
+
+Build `0128d750`, reviewed SHIP: under `(orientation:landscape) and (max-width:767px) and (max-height:480px)` the talk row (`app/voice-tutor/page.tsx`) is `static` instead of sticky. 667x375: controlsClear/unlockClear false to true, CLS 0.006/0.005 unchanged, talk row now in flow (reached by scroll; scroll not tested). Portrait unchanged (360x740 0.039/0.065, 360x640 0.021/0.058, 320x568 0/0.041). Gate: tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271.
+
+Known and left: landscape phones >=768 wide (844x390, 932x430) keep the sticky row, unmeasured; shifter 1 (stage grows on reply) redesign.
