@@ -16967,3 +16967,11 @@ Branch `million/w73-voice-cls` (f5e5e71d), reviewed SHIP, fast-forwarded to main
 Known and left: CLS on `/`, `/try`, `/pricing`, `/auth` at 360 never measured.
 
 Next: w74 (`.claude/million/waves/w74.js`, committed, not launched): CLS sweep at 360, fix the worst shifter. No model calls.
+
+## Session 84 — w74, CLS sweep at 360, nothing to fix
+
+Reviewed SHIP, empty diff, branch deleted, no push. CLS at 360 signed-out (observer, 4s settle + scroll): `/` 0, `/try` (render only) 0, `/pricing` 0, `/auth` 0 — before and after identical. Shots in ~/.stydra-waves/w74/. No gate (no code change).
+
+Known and left: /voice-tutor residual CLS 0.080 at 360 (two status/prose shifts, 0.049 and 0.031).
+
+Next: w75 (`.claude/million/waves/w75.js`, committed, not launched): remove the /voice-tutor residual shifts. No model calls.
