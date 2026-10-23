@@ -1,6 +1,6 @@
 export const meta = {
   name: 'w77-voice-unlocked-controls',
-  description: 'w77 (Mac, small, Pro plan): clear the unlocked board's step controls from the pinned talk row at 360. Local only, no model calls.',
+  description: 'w77 (Mac, small, Pro plan): clear the unlocked board step controls from the pinned talk row at 360. Local only, no model calls.',
   phases: [{ title: 'Build' }, { title: 'Review' }],
 }
 
