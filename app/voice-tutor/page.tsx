@@ -1594,7 +1594,7 @@ Cover these, in order: ${topics.join(", ")}`;
             so the board scrolls under it. Where it fits it stays in place. */}
         <div
           data-talk-row=""
-          className="sticky bottom-[calc(4.5rem+var(--safe-bottom))] z-10 flex items-center justify-center gap-6 py-3 md:bottom-0 md:pb-[calc(0.75rem+var(--safe-bottom))]"
+          className="sticky bottom-[calc(4.5rem+var(--safe-bottom))] z-10 [@media(orientation:landscape)_and_(max-width:767px)_and_(max-height:480px)]:static flex items-center justify-center gap-6 py-3 md:bottom-0 md:pb-[calc(0.75rem+var(--safe-bottom))]"
           style={{ background: S.bg }}
         >
           {active && (
