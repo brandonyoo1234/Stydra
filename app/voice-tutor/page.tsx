@@ -58,10 +58,11 @@ import { replyBoard, type ReplyBoard } from "@/lib/reply-board";
 // The chunk lands after the reply (and a locked board's words) are already on
 // screen, so until it does the slot holds roughly the board's height on a
 // phone. Without it the board arrived and pushed the status, controls and
-// talk row down ~300px (CLS 0.37 at 360). A wide screen keeps its old flow.
+// talk row down ~300px (CLS 0.37 at 360). 28rem matches a locked board at 360 (22rem left it
+// ~94px short). A wide screen keeps its old flow.
 const TutorBoard = dynamic(() => import("@/components/TutorBoard"), {
   ssr: false,
-  loading: () => <div aria-hidden data-board-pending className="mt-3 min-h-[22rem] md:hidden" />,
+  loading: () => <div aria-hidden data-board-pending className="mt-3 min-h-[28rem] md:hidden" />,
 });
 
 /**
