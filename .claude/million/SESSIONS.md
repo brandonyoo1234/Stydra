@@ -16989,3 +16989,11 @@ Next: w76 (`.claude/million/waves/w76.js`, committed, not launched): raise the l
 Reviewed SHIP. `app/voice-tutor/page.tsx` slot `min-h-[22rem]` to `min-h-[28rem]` (md:hidden, inside the test's 20-29rem range). CLS at 360: locked board 0.080 to 0.065, unlocked 0.063 to 0.053; talk row stays 572-668. Gate: tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271. (Build agent died on an API outage after editing; the edit was committed by the orchestrator.)
 
 Known and left: shifter 1 (0.049, stage grows when the reply arrives) needs a ~200px taller idle stage (redesign); `controlsClear` is false on the unlocked board before and after (not caused by w76).
+
+## Session 87 — w77, unlocked-board controls clear of the talk row at 360, landed
+
+Reviewed SHIP; orchestrator added one fix (slot floor `max(12rem, ...)` for windows under ~540px). The w72 picture cap (`BOARD_FIT`, phone only, renamed from `LOCKED_FIT`) now applies to every board; the unlocked loading slot follows the window, `max(12rem,min(28rem,100dvh-22.5rem))`.
+Measured at 360x740: unlocked controlsClear false to true (controls y 561-605 to 450-494), CLS 0.053 to 0.039; locked unchanged (0.065, clear). Talk row 560-656, nav 675.
+Gate: tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271.
+
+Known and left: shifter 1 (stage grows when the reply arrives, ~0.04-0.05) needs a ~200px taller idle stage (redesign); short/landscape phones (<540px tall) unmeasured.
