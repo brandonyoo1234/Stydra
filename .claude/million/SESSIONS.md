@@ -16975,3 +16975,11 @@ Reviewed SHIP, empty diff, branch deleted, no push. CLS at 360 signed-out (obser
 Known and left: /voice-tutor residual CLS 0.080 at 360 (two status/prose shifts, 0.049 and 0.031).
 
 Next: w75 (`.claude/million/waves/w75.js`, committed, not launched): remove the /voice-tutor residual shifts. No model calls.
+
+## Session 85 — w75, /voice-tutor residual CLS, no change
+
+Reviewed SHIP, empty diff, no push, no gate. CLS at 360 stays 0.080: shifter 1 (0.049, stage grows when the reply arrives) is a redesign; shifter 2 (0.031, real locked board ~94px taller than the 22rem slot) needs a taller slot.
+
+Known and left: shifter 1 (0.049) needs a ~200px taller idle stage (redesign).
+
+Next: w76 (`.claude/million/waves/w76.js`, committed, not launched): raise the loading slot to ~28rem. No model calls.
