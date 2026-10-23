@@ -59,10 +59,10 @@ import { replyBoard, type ReplyBoard } from "@/lib/reply-board";
 // screen, so until it does the slot holds roughly the board's height on a
 // phone. Without it the board arrived and pushed the status, controls and
 // talk row down ~300px (CLS 0.37 at 360). 28rem matches a locked board at 360 (22rem left it
-// ~94px short). A wide screen keeps its old flow.
+// ~94px short). An unlocked board is capped like a locked one but has no Unlock line, so its slot follows the window (360x740: 378px). A wide screen keeps its old flow.
 const TutorBoard = dynamic(() => import("@/components/TutorBoard"), {
   ssr: false,
-  loading: () => <div aria-hidden data-board-pending className="mt-3 min-h-[28rem] md:hidden" />,
+  loading: () => <div aria-hidden data-board-pending className="mt-3 min-h-[28rem] group-data-[board-unlocked]/board:min-h-[min(28rem,calc(100dvh-22.5rem))] md:hidden" />,
 });
 
 /**
@@ -1537,7 +1537,7 @@ Cover these, in order: ${topics.join(", ")}`;
           {latestBoard?.boardId ? (
             // Narrower on a wide screen so the whole board and the controls
             // under it fit one 800px-tall window; a phone gets the full width.
-            <div className="mx-auto w-full md:max-w-[340px]">
+            <div className="group/board mx-auto w-full md:max-w-[340px]" data-board-unlocked={latestBoard.boardLocked ? undefined : ""}>
               <TutorBoard raw={latestBoard.board} locked={latestBoard.boardLocked} more={latestBoard.boardMore}
                 newest speech={boardSpeechFor(latestBoard.boardId)} />
               {/* The reply in words, when the board is not going to carry it:
