@@ -17022,3 +17022,9 @@ Known and left: plans step skippable? (owner); landscape >=768 wide phones; shif
 Build `30647cca`, reviewed SHIP. Audit of 6 exit risks at 360x740 (TikTok/IG user agent) in `~/.stydra-waves/w81/AUDIT.md`. Fixed risk 1: the plans screen after signup read as a paywall; heading now "You're in — your free plan is ready" (`plansHeading`, all ten locales) and "Continue with Free" is a full-width button (`components/OnboardingPlans.tsx`). Gate: tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271. CLS 0 on all screens walked.
 
 Known and left (risks 2-6, unfixed): in-app-browser "Open in Safari" banner as loud as "Start review"; sample-notes door last on /try; username step before any value; signup banner below the fold; landing hero doesn't say why Stydra beats ChatGPT/Quizlet. Sample output judged from code (no /api/try call).
+
+## Session 92 — w82, exit risks 2, 3, 5, 6 landed
+
+Build `fdbb278a`, reviewed SHIP. (2) `BrowserHint` buttons now btn-ghost. (5) the TikTok/IG webview banner sits above the /auth form (Open in Safari at y=267 at 360). (3) /try shows the sample-notes door first, btn-glow; race logic untouched. (6) new hero line `landing.hero.edge`: "Other apps generate. Stydra teaches: it explains every wrong answer and plans your exam prep." (ten locales, first-paint list). Tests adjusted to follow (auth-login-tap, tap-target, try-topic-copy ghost count 6 to 5); HANDOFF-CONVERSION.md key count 1,605. Gate: tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271. CLS unchanged on /, /try, /auth (0; /try sample 0.023 pre-existing).
+
+Known and left: risk 4 (username step before value, one tap); the hero claim is comparative copy, owner to confirm; hero line pushes the CTA down slightly.
