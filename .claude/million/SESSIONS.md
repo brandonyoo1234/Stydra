@@ -17016,3 +17016,9 @@ Known and left: landscape phones >=768 wide (844x390, 932x430) keep the sticky r
 Reviewed SHIP, empty diff, no gate. Signed-out phone path is already short: landing to first demo card 2 taps / 2 screens; landing to a first pack with an account 7 taps (Create account, email+password+Sign up, name Continue, plans Continue with Free, sample/topic). CLS 0 on /, /try, /auth, name and plans steps; tap targets fine (the 43px Sign up is a harness artifact, `.btn-glow` floors 44px on coarse pointers). Only candidate left: make the plans step skippable, a product decision (owner). Detail in ~/.stydra-waves/w80/RESULT.md.
 
 Known and left: plans step skippable? (owner); landscape >=768 wide phones; shifter 1 redesign. Layout and friction are no longer the lever: next gains need traffic (ads/content, owner budget) or the owner calls carried in the funnel notes.
+
+## Session 91 — w81, cold-visitor exit audit, risk 1 fixed and landed
+
+Build `30647cca`, reviewed SHIP. Audit of 6 exit risks at 360x740 (TikTok/IG user agent) in `~/.stydra-waves/w81/AUDIT.md`. Fixed risk 1: the plans screen after signup read as a paywall; heading now "You're in — your free plan is ready" (`plansHeading`, all ten locales) and "Continue with Free" is a full-width button (`components/OnboardingPlans.tsx`). Gate: tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271. CLS 0 on all screens walked.
+
+Known and left (risks 2-6, unfixed): in-app-browser "Open in Safari" banner as loud as "Start review"; sample-notes door last on /try; username step before any value; signup banner below the fold; landing hero doesn't say why Stydra beats ChatGPT/Quizlet. Sample output judged from code (no /api/try call).
