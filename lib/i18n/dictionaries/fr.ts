@@ -1131,7 +1131,7 @@ const fr: Dictionary = {
   onboarding: {
     // w64 onboarding-plans-step: the one-time plans step after a new
     // account saves its name (components/OnboardingPlans.tsx).
-    plansHeading: "Choisissez votre plan",
+    plansHeading: "C’est fait — votre plan gratuit est prêt",
     plansSub: "Vous êtes sur le plan Gratuit. Passez à un plan supérieur maintenant, ou continuez et changez quand vous voulez.",
     plansStayFree: "Continuer en Gratuit",
     enterUsername: "Veuillez saisir un nom d’utilisateur.",

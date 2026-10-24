@@ -204,11 +204,11 @@ export default function OnboardingPlans({
       {/* Pinned, so the way past the prices is on screen at any height and in
           any language without scrolling to find it. Small and plain: a text
           button, not a second call to action, but labelled for what it does. */}
-      <div className="sticky bottom-0 border-t px-4 pt-1.5 text-center"
-        style={{ background: S.bg, borderColor: S.border, paddingBottom: "calc(6px + var(--safe-bottom))" }}>
+      <div className="sticky bottom-0 border-t px-4 pt-2.5 text-center"
+        style={{ background: S.bg, borderColor: S.border, paddingBottom: "calc(10px + var(--safe-bottom))" }}>
         <button type="button" data-stay-free onClick={onContinue}
-          className="min-h-11 px-4 text-sm font-medium underline underline-offset-4"
-          style={{ color: S.muted }}>
+          className="btn-ghost mx-auto min-h-11 w-full max-w-sm px-4 text-sm font-medium"
+          style={{ color: S.text }}>
           {t("onboarding.plansStayFree")}
         </button>
       </div>

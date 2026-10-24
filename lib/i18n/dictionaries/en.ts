@@ -1460,7 +1460,7 @@ const en = {
   onboarding: {
     // w64 onboarding-plans-step: the one-time plans step after a new
     // account saves its name (components/OnboardingPlans.tsx).
-    plansHeading: "Choose your plan",
+    plansHeading: "You’re in — your free plan is ready",
     plansSub: "You’re on Free. Upgrade now for more, or keep going and upgrade whenever you like.",
     plansStayFree: "Continue with Free",
     enterUsername: "Please enter a username.",

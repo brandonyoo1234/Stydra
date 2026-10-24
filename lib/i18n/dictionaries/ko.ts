@@ -1199,7 +1199,7 @@ const ko: Dictionary = {
   onboarding: {
     // w64 onboarding-plans-step: the one-time plans step after a new
     // account saves its name (components/OnboardingPlans.tsx).
-    plansHeading: "플랜 선택",
+    plansHeading: "가입 완료 — 무료 플랜이 준비되었습니다",
     plansSub: "지금은 무료 플랜입니다. 지금 업그레이드해 더 많이 쓰거나, 계속 진행하고 원할 때 업그레이드하세요.",
     plansStayFree: "무료로 계속하기",
     enterUsername: "사용자 이름을 입력해 주세요.",

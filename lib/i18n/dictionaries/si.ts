@@ -1136,7 +1136,7 @@ const si: Dictionary = {
   onboarding: {
     // w64 onboarding-plans-step: the one-time plans step after a new
     // account saves its name (components/OnboardingPlans.tsx).
-    plansHeading: "ඔබේ සැලැස්ම තෝරන්න",
+    plansHeading: "ඔබ ඇතුළත් වී ඇත — ඔබේ නොමිලේ සැලැස්ම සූදානම්",
     plansSub: "ඔබ දැන් නොමිලේ සැලැස්මේ සිටී. වැඩිපුර ලබා ගැනීමට දැන් උසස් කරන්න, නැතහොත් දිගටම යන්න — ඕනෑම වේලාවක උසස් කළ හැක.",
     plansStayFree: "නොමිලේ ඉදිරියට යන්න",
     enterUsername: "කරුණාකර පරිශීලක නාමයක් ඇතුළත් කරන්න.",

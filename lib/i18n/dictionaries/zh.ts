@@ -1096,7 +1096,7 @@ const zh: Dictionary = {
   onboarding: {
     // w64 onboarding-plans-step: the one-time plans step after a new
     // account saves its name (components/OnboardingPlans.tsx).
-    plansHeading: "选择你的方案",
+    plansHeading: "注册成功——你的免费方案已就绪",
     plansSub: "你目前使用免费方案。现在升级获得更多，或继续使用，随时都可以升级。",
     plansStayFree: "继续使用免费版",
     enterUsername: "请输入一个用户名。",
