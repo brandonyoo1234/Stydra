@@ -17010,3 +17010,9 @@ Known and left: 667x375 landscape: nav + pinned talk row take 161px of 375, step
 Build `0128d750`, reviewed SHIP: under `(orientation:landscape) and (max-width:767px) and (max-height:480px)` the talk row (`app/voice-tutor/page.tsx`) is `static` instead of sticky. 667x375: controlsClear/unlockClear false to true, CLS 0.006/0.005 unchanged, talk row now in flow (reached by scroll; scroll not tested). Portrait unchanged (360x740 0.039/0.065, 360x640 0.021/0.058, 320x568 0/0.041). Gate: tsc 0, eslint silent, build 87/87, tests fail 0 / pass 10271.
 
 Known and left: landscape phones >=768 wide (844x390, 932x430) keep the sticky row, unmeasured; shifter 1 (stage grows on reply) redesign.
+
+## Session 90 — w80, signup friction at 360, no change
+
+Reviewed SHIP, empty diff, no gate. Signed-out phone path is already short: landing to first demo card 2 taps / 2 screens; landing to a first pack with an account 7 taps (Create account, email+password+Sign up, name Continue, plans Continue with Free, sample/topic). CLS 0 on /, /try, /auth, name and plans steps; tap targets fine (the 43px Sign up is a harness artifact, `.btn-glow` floors 44px on coarse pointers). Only candidate left: make the plans step skippable, a product decision (owner). Detail in ~/.stydra-waves/w80/RESULT.md.
+
+Known and left: plans step skippable? (owner); landscape >=768 wide phones; shifter 1 redesign. Layout and friction are no longer the lever: next gains need traffic (ads/content, owner budget) or the owner calls carried in the funnel notes.
