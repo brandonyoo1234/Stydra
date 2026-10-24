@@ -2704,6 +2704,40 @@ export default function TryPage() {
                 paragraph under a box still holding the visitor's subject. */}
             {!topicOpen && (
             <>
+            {/* First of the two, and primary: it is the only door that needs
+                nothing from the visitor, and it is drawn only for an empty box,
+                which is when the submit above is dimmed. The photo door follows. */}
+            {!realPackOnScreen && notes.trim().length === 0 && (
+              /* The other door, in a form of its own for the same tap — see
+                 the topic line above. Its replay reads the box as well as the
+                 button: this press writes our paragraph over whatever is in
+                 it, the button is only drawn for an empty one, and the paste
+                 rescue may not have told `notes` yet about what a visitor
+                 typed while the scripts were on their way. */
+              <form
+                action={() => {
+                  setTimeout(() => {
+                    if (doorTaken.current || attempted.current) return;
+                    if (!sampleDoorRef.current || sampleDoorRef.current.disabled) return;
+                    if (notesRef.current?.value.trim()) return;
+                    doorTaken.current = true;
+                    startSample();
+                  }, 0);
+                }}
+                className="contents"
+              >
+              <button
+                type="submit"
+                ref={sampleDoorRef}
+                onClick={(e) => { e.preventDefault(); doorTaken.current = true; startSample(); }}
+                disabled={streaming || reading}
+                className="btn-glow mt-2 min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                {...fpText("growth.try.sampleCta")}
+              >
+                {t("growth.try.sampleCta")}
+              </button>
+              </form>
+            )}
             {!realPackOnScreen && !spentSlot && (
               <>
                 <input
@@ -2761,37 +2795,6 @@ export default function TryPage() {
                   {reading ? t("growth.try.photoReading") : t("growth.try.photoCta")}
                 </label>
               </>
-            )}
-            {!realPackOnScreen && notes.trim().length === 0 && (
-              /* The other door, in a form of its own for the same tap — see
-                 the topic line above. Its replay reads the box as well as the
-                 button: this press writes our paragraph over whatever is in
-                 it, the button is only drawn for an empty one, and the paste
-                 rescue may not have told `notes` yet about what a visitor
-                 typed while the scripts were on their way. */
-              <form
-                action={() => {
-                  setTimeout(() => {
-                    if (doorTaken.current || attempted.current) return;
-                    if (!sampleDoorRef.current || sampleDoorRef.current.disabled) return;
-                    if (notesRef.current?.value.trim()) return;
-                    doorTaken.current = true;
-                    startSample();
-                  }, 0);
-                }}
-                className="contents"
-              >
-              <button
-                type="submit"
-                ref={sampleDoorRef}
-                onClick={(e) => { e.preventDefault(); doorTaken.current = true; startSample(); }}
-                disabled={streaming || reading}
-                className="btn-ghost mt-2 min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
-                {...fpText("growth.try.sampleCta")}
-              >
-                {t("growth.try.sampleCta")}
-              </button>
-              </form>
             )}
             </>
             )}

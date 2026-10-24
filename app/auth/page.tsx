@@ -893,6 +893,12 @@ function AuthForm() {
               : t("auth.signupSubtitle")}
         </p>
 
+        {/* Above the form, not under it: a TikTok/Instagram/Facebook webview has
+            no Google button, and the line below the fold at y~650 was the only
+            way out of it. Still the one sentence, still prepainted; it is
+            hidden in a real browser, so nothing moves there. */}
+        {!midClaim && !holdsStash && <BrowserHint variant="line" prepaint />}
+
         {showGoogle && (
           <div data-auth-google="">
             <button
@@ -1193,7 +1199,6 @@ function AuthForm() {
             with the form rather than six seconds after it, when hydration
             used to draw it as the page's last and largest paint. Only where
             the HTML can already tell it applies: lib/webview-prepaint.ts. */}
-        {!midClaim && !holdsStash && <BrowserHint variant="line" prepaint />}
           </div>
         ) : sessionState === "failed" ? (
           <div className="panel mt-12 p-6 sm:p-8">

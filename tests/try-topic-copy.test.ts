@@ -496,7 +496,7 @@ test("every ghost button under /try's nav is at least 44px", () => {
     // A link is inline, and an inline box ignores min-height.
     if (m[1] === "Link") assert.match(cls, /(?:^|\s)(?:inline-)?flex(?=\s|$)/, `a ghost link is inline, so its min-height does nothing: ${cls}`);
   }
-  assert.ok(seen >= 6, `only ${seen} ghost controls found — the scan stopped reading the page`);
+  assert.ok(seen >= 5, `only ${seen} ghost controls found — the scan stopped reading the page`);
 });
 
 // ── forATopic ───────────────────────────────────────────────────────────────

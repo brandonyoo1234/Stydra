@@ -153,6 +153,7 @@ const zh: Dictionary = {
       ctaPrimary: "免费开始",
       ctaSecondary: "免费体验——无需账号",
       reassurance: "免费方案 · 无需银行卡",
+      edge: "其他应用只负责生成。Stydra 负责教你：解释每一道答错的题，并规划你的备考。",
     },
     demo: {
       caption: "导师的白板，一步一步解一道题。",

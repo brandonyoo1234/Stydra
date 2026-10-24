@@ -97,11 +97,10 @@ test("the region stops short of whatever is drawn under the line", () => {
   const rest = PAGE.slice(PAGE.indexOf("</p>", paragraph), PAGE.indexOf('sessionState === "failed"'));
   const under = [...rest.matchAll(/<p\b[^>]*?role="(?:alert|status)"[^>]*?className="([^"]*)"/g)].map((m) => m[1]);
   assert.deepEqual(under, [], "the error or the message is drawn under the line again, off a small phone's screen");
-  assert.ok(rest.includes('<BrowserHint variant="line"'), "the browser line is no longer what ends the page");
-  const hint = /panel mx-auto \$\{detailed \? "[^"]*" : "([^"]*)"\}/.exec(withoutComments(src("components/BrowserHint.tsx")))?.[1];
-  assert.ok(hint, "components/BrowserHint.tsx no longer sets the line variant's margin where this reads it");
-  const top = /(?<![\w:-])mt-(\d+(?:\.\d+)?)\b/.exec(hint);
-  assert.ok(top && down < Number(top[1]) * STEP, `the region reaches ${down}px down, into the browser line (${hint})`);
+  // The browser line moved above the form (w82: it was the only way out of a
+  // webview, below the fold), so nothing is drawn under this paragraph and the
+  // region has no neighbour to run into.
+  assert.ok(!rest.includes("<BrowserHint"), "the browser line is drawn under the log-in line again; measure the region against its margin");
 });
 
 /**

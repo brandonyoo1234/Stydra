@@ -769,6 +769,9 @@ export default function Home() {
               <p className="mt-5 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }} {...fpText("landing.hero.subtitle")}>
                 {t("landing.hero.subtitle")}
               </p>
+              <p className="mt-3 max-w-[var(--measure)] text-base font-medium leading-relaxed" style={{ color: S.text }} {...fpText("landing.hero.edge")}>
+                {t("landing.hero.edge")}
+              </p>
               <div className="mt-7">
                 <Link
                   href="/try"

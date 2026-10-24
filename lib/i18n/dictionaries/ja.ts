@@ -153,6 +153,7 @@ const ja: Dictionary = {
       ctaPrimary: "無料で始める",
       ctaSecondary: "無料で試す——アカウント不要",
       reassurance: "無料プラン · カード不要",
+      edge: "他のアプリは作るだけ。Stydra は教えます。間違えた問題をすべて解説し、試験対策の計画も立てます。",
     },
     demo: {
       caption: "チューターのホワイトボードが、1問をステップごとに解いていきます。",

@@ -159,6 +159,7 @@ const es: Dictionary = {
       ctaPrimary: "Empezar gratis",
       ctaSecondary: "Pruébalo gratis — sin cuenta",
       reassurance: "Plan gratis · Sin tarjeta",
+      edge: "Otras apps solo generan. Stydra enseña: explica cada respuesta incorrecta y planifica tu preparación del examen.",
     },
     demo: {
       caption: "La pizarra del tutor, resolviendo un problema paso a paso.",

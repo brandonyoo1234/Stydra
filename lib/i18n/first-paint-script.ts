@@ -661,6 +661,7 @@ export const LANDING_FIRST_PAINT_KEYS = [
   "landing.hero.titleStart",
   "landing.hero.titleHighlight",
   "landing.hero.subtitle",
+  "landing.hero.edge",
   "landing.hero.ctaSecondary",
   "landing.hero.reassurance",
   "growth.proof.attributionSub",

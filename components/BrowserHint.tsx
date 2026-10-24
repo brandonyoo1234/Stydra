@@ -402,7 +402,7 @@ export function BrowserHint({
               data-handoff
               onClick={press}
               disabled={handoff === "busy"}
-              className="relative btn-glow mt-2 min-h-11 w-full px-3 py-1.5 text-xs"
+              className="relative btn-ghost mt-2 min-h-11 w-full px-3 py-1.5 text-xs"
             >
               {pressLabel}
             </button>
@@ -479,7 +479,7 @@ export function BrowserHint({
               data-handoff
               onClick={press}
               disabled={handoff === "busy"}
-              className="btn-glow mt-3 min-h-11 w-full sm:mr-2 sm:w-auto px-3 py-1.5 text-xs"
+              className="btn-ghost mt-3 min-h-11 w-full sm:mr-2 sm:w-auto px-3 py-1.5 text-xs"
             >
               {pressLabel}
             </button>
@@ -494,7 +494,7 @@ export function BrowserHint({
             <span
               aria-hidden
               {...{ [ESCAPE_RESERVE_ATTR]: "" }}
-              className="invisible btn-glow mt-3 min-h-11 w-full px-3 py-1.5 text-xs"
+              className="invisible btn-ghost mt-3 min-h-11 w-full px-3 py-1.5 text-xs"
             >
               <style dangerouslySetInnerHTML={{ __html: ESCAPE_RESERVE_CSS }} />
               {" "}
@@ -502,7 +502,7 @@ export function BrowserHint({
           )}
           <button
             onClick={() => void copyLink()}
-            className="btn-glow mt-3 min-h-11 w-full sm:w-auto px-3 py-1.5 text-xs"
+            className="btn-ghost mt-3 min-h-11 w-full sm:w-auto px-3 py-1.5 text-xs"
             {...(fp ? fpText("growth.webview.copyLink") : {})}
           >
             {copyLabel}

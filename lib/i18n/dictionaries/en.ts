@@ -224,6 +224,7 @@ const en = {
       ctaPrimary: "Start free",
       ctaSecondary: "Try it free — no account",
       reassurance: "Free plan · No card required",
+      edge: "Other apps generate. Stydra teaches: it explains every wrong answer and plans your exam prep.",
     },
     demo: {
       caption: "The tutor's whiteboard, working one problem step by step.",

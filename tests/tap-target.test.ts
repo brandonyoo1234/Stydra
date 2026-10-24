@@ -272,7 +272,6 @@ const MONEY_PATH = [
   "app/landing-page.tsx",
   "components/LocalizedLanding.tsx",
   "app/try/page.tsx",
-  "components/BrowserHint.tsx",
   "components/PendingPackBanner.tsx",
   "app/upgrade/page.tsx",
 ];

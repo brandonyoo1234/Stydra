@@ -159,6 +159,7 @@ const fr: Dictionary = {
       ctaPrimary: "Commencer gratuitement",
       ctaSecondary: "Essayer gratuitement — sans compte",
       reassurance: "Plan gratuit · Sans carte",
+      edge: "Les autres applis se contentent de générer. Stydra enseigne : elle explique chaque mauvaise réponse et planifie votre préparation à l’examen.",
     },
     demo: {
       caption: "Le tableau du tuteur, qui résout un problème étape par étape.",

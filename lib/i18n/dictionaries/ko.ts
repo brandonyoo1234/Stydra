@@ -163,6 +163,7 @@ const ko: Dictionary = {
       ctaPrimary: "무료로 시작",
       ctaSecondary: "가입 없이 체험하기",
       reassurance: "무료 요금제 · 카드 등록 불필요",
+      edge: "다른 앱은 만들어 주기만 합니다. Stydra는 가르칩니다. 틀린 문제마다 이유를 설명하고 시험 준비 계획도 세워 줍니다.",
     },
     demo: {
       caption: "튜터의 화이트보드가 한 문제를 단계별로 풀어 갑니다.",
